@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hasStaffAccessToken, loadStaffProfile, logoutStaff, restoreStaffSession, wasStaffLogoutConfirmed, type StaffProfile, type StaffRole, type StaffSession } from "../../auth/staffSession";
 import { BillingAttemptInProgressError, clearStaffBillingAttempts, hasActiveBillingAttemptRequest } from "../../api/billingIdempotency";
 import StaffLogin from "./StaffLogin";
@@ -8,17 +8,12 @@ import BillingWorkspace from "./BillingWorkspace";
 import "./StaffPortal.css";
 
 const roleNames: Record<StaffRole, string> = { RECEPTION: "Reception", NURSE: "Nursing", CHECKOUT: "Checkout" };
-const roleDescriptions: Record<StaffRole, string> = {
-  RECEPTION: "Search patients, register new identities and check in today’s visits to the shared nursing queue.",
-  NURSE: "Review the shared nursing queue, capture clinical intake and hand off each encounter to its assigned Doctor.",
-  CHECKOUT: "Review signed encounters, issue invoices, record payments, process refunds and reconcile balances.",
-};
-
 function StaffApp() {
   const [initialized, setInitialized] = useState(false); const [session, setSession] = useState<StaffSession | null>(null);
   const [profile, setProfile] = useState<StaffProfile | null>(null); const [workspace, setWorkspace] = useState<StaffRole | null>(null); const [error, setError] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const nursingLeaveGuard = useRef<(() => boolean) | null>(null);
 
   useEffect(() => {
     const protectBackNavigation = (event: PageTransitionEvent) => {
@@ -60,7 +55,7 @@ function StaffApp() {
   }, [session, loadProfile]);
 
   async function signOut() {
-    if (signingOut) return;
+    if (signingOut || nursingLeaveGuard.current?.() === false) return;
     if (profile && hasActiveBillingAttemptRequest(profile.staffId)) {
       setError("A payment or refund request is still in progress. Wait for it to finish before signing out.");
       return;
@@ -102,20 +97,26 @@ function StaffApp() {
     try {
       const identity = await loadStaffProfile(); setSession({ ...next, roles: identity.roles }); setProfile(identity); setWorkspace(identity.roles[0] ?? null); setError(""); setLogoutError("");
       window.history.replaceState({}, "", "/staff/dashboard");
-    } catch (cause) { await logoutStaff(); throw new Error(cause instanceof Error ? cause.message : "Could not verify staff account."); }
+    } catch (cause) { await logoutStaff(); throw new Error(cause instanceof Error ? cause.message : "Could not verify staff account.", { cause }); }
   }
 
+  useEffect(() => {
+    if (session && profile && window.location.pathname === "/staff/login") {
+      window.history.replaceState(window.history.state, "", "/staff/dashboard");
+    }
+  }, [session, profile]);
+
   if (!initialized && !session) return <main className="staff-loading"><span className="staff-spinner" />Verifying staff session…</main>;
-  if (!session || !profile) return <StaffLogin onLogin={onLogin} logoutError={logoutError} />;
-  return <div className="staff-shell">
+  if (!session || !profile) return <StaffLogin onLogin={onLogin} logoutError={logoutError} sessionNotice={error} />;
+  const isReception = workspace === "RECEPTION";
+  return <div className={isReception ? "staff-shell staff-shell--reception" : "staff-shell staff-shell--clinical"}>
     <aside className="staff-sidebar"><a className="staff-brand" href="/staff/dashboard"><span aria-hidden="true">✚</span><div><strong>GBK HealthCare</strong><small>CLINIC STAFF</small></div></a>
-      <p className="staff-nav-label">YOUR WORKSPACES</p><nav aria-label="Staff workspaces">{profile.roles.map((role) => <button type="button" key={role} className={workspace === role ? "is-active" : ""} aria-current={workspace === role ? "page" : undefined} onClick={() => setWorkspace(role)}><span aria-hidden="true">{role === "RECEPTION" ? "▣" : role === "NURSE" ? "✚" : "▤"}</span>{roleNames[role]}</button>)}</nav>
+      <p className="staff-nav-label">YOUR WORKSPACES</p><nav aria-label="Staff workspaces">{profile.roles.map((role) => <button type="button" key={role} className={workspace === role ? "is-active" : ""} aria-current={workspace === role ? "page" : undefined} onClick={() => { if (workspace !== role && nursingLeaveGuard.current?.() !== false) setWorkspace(role); }}><span aria-hidden="true">{role === "RECEPTION" ? "▣" : role === "NURSE" ? "✚" : "▤"}</span>{roleNames[role]}</button>)}</nav>
       <div className="staff-sidebar-foot"><span />Authorized role access</div>
     </aside>
-    <main className="staff-main">{signingOut && <div className="portal-logout-pending" role="status" aria-live="polite"><span className="portal-logout-spinner" aria-hidden="true" />Signing out securely…</div>}<header className="staff-topbar"><div><span className="staff-eyebrow">GBK HEALTHCARE · STAFF PORTAL</span><h1>{workspace ? `${roleNames[workspace]} workspace` : "Staff dashboard"}</h1></div><div className="staff-user"><span className="staff-avatar">{profile.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.fullName}</strong><small>{profile.email}</small></span><a className="staff-switch-portal" href="/">Switch Portal</a><button type="button" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button></div></header>
-      <section className="staff-content"><div className="staff-welcome-card"><div><span className="staff-eyebrow">SECURE CLINIC WORKSPACE</span><h2>{workspace ? `Welcome, ${profile.fullName.split(/\s+/)[0]}` : "No active workspace"}</h2><p>{workspace ? roleDescriptions[workspace] : "An administrator must assign a clinic role before you can continue."}</p></div><div className="staff-workspace-mark" aria-hidden="true">{workspace === "NURSE" ? "✚" : workspace === "CHECKOUT" ? "▤" : "▣"}</div></div>
-        <div className="staff-role-cards">{profile.roles.map((role) => <button type="button" key={role} className={`staff-role-card${workspace === role ? " is-selected" : ""}`} onClick={() => setWorkspace(role)}><span>{roleNames[role]}</span><strong>{workspace === role ? "Current workspace" : "Switch workspace"}</strong><small>Access is limited to roles assigned to your account.</small></button>)}</div>
-        {workspace === "RECEPTION" ? <ReceptionWorkspace /> : workspace === "NURSE" ? <NursingWorkspace staffId={profile.staffId} /> : workspace === "CHECKOUT" ? <BillingWorkspace staffId={profile.staffId} /> : <p className="staff-workspace-placeholder">Select a role assigned to your account.</p>}
+    <main className="staff-main">{signingOut && <div className="portal-logout-pending" role="status" aria-live="polite"><span className="portal-logout-spinner" aria-hidden="true" />Signing out securely…</div>}<header className="staff-topbar"><div><span className="staff-eyebrow">GBK HEALTHCARE · STAFF PORTAL</span>{!isReception && <h1>{workspace ? `${roleNames[workspace]} workspace` : "Staff dashboard"}</h1>}</div><div className="staff-user"><span className="staff-avatar">{profile.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.fullName}</strong><small>{profile.email}</small></span><a className="staff-switch-portal" href="/">Switch Portal</a><button type="button" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button></div></header>
+      <section className="staff-content">
+        {isReception ? <ReceptionWorkspace key={profile.staffId} /> : workspace === "NURSE" ? <NursingWorkspace key={profile.staffId} staffId={profile.staffId} leaveGuard={nursingLeaveGuard} /> : workspace === "CHECKOUT" ? <BillingWorkspace key={profile.staffId} staffId={profile.staffId} /> : <p className="staff-workspace-placeholder">Ask an administrator to assign a clinic role to your account.</p>}
         {error && <p className="staff-inline-error" role="alert">{error}</p>}
       </section>
     </main>

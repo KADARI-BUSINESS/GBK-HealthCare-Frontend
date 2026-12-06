@@ -10,6 +10,7 @@ type PaginationProps = {
   pageSizeId: string;
   ariaLabel: string;
   totalLabel: string;
+  pageSizes?: readonly number[];
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
 };
@@ -23,6 +24,7 @@ function Pagination({
   pageSizeId,
   ariaLabel,
   totalLabel,
+  pageSizes = [5, 10, 20, 50],
   onPageChange,
   onPageSizeChange,
 }: PaginationProps) {
@@ -47,10 +49,7 @@ function Pagination({
           }}
           disabled={isLoading}
         >
-          <option value={5}>5</option>
-          <option value={10}>10</option>
-          <option value={20}>20</option>
-          <option value={50}>50</option>
+          {pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
         <span>{totalElements} {totalLabel}</span>
       </div>

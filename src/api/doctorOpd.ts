@@ -32,7 +32,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return await response.json() as T;
 }
-export const getDoctorOpdQueue = () => request<DoctorOpdQueueItem[]>("/queue");
+export const getDoctorOpdQueue = (signal?: AbortSignal) => request<DoctorOpdQueueItem[]>("/queue", { signal });
 export const claimDoctorEncounter = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/claim`, { method: "POST" });
 export const startDoctorConsultation = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/start`, { method: "POST" });
 export const holdDoctorConsultation = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/hold`, { method: "POST" });

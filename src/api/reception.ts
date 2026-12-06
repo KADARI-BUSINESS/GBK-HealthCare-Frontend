@@ -1,5 +1,7 @@
 import { staffAuthenticatedFetch } from "../auth/staffSession";
 import { API_BASE_URL } from "../config/api";
+import { ReceptionRequestError } from "./receptionCheckInAttempt";
+import { receptionDirectoryQueryString, type ReceptionDirectoryQuery } from "./receptionDirectoryQuery";
 
 export type ReceptionPatient = {
   patientId: number;
@@ -9,6 +11,22 @@ export type ReceptionPatient = {
   mobileNumber: string;
   email: string | null;
   registeredVisitDate: string;
+};
+
+export type ReceptionDirectoryPatient = {
+  patientId: number;
+  fullName: string;
+  age: number | null;
+  gender: string | null;
+  mobileNumber: string | null;
+  registeredVisitDate: string | null;
+};
+export type ReceptionDirectoryPage = {
+  records: ReceptionDirectoryPatient[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  totalRegistered: number;
 };
 
 export type ReceptionDoctor = { doctorId: number; fullName: string; specialization: string | null };
@@ -58,7 +76,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await response.json() as { detail?: string; message?: string };
       message = body.detail || body.message || message;
     } catch { /* Keep the safe status-only message. */ }
-    throw new Error(message);
+    throw new ReceptionRequestError(response.status, message);
   }
   if (response.status === 204) return undefined as T;
   return await response.json() as T;
@@ -66,6 +84,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const searchReceptionPatients = (query: string) =>
   request<ReceptionPatient[]>(`/api/reception/patients?query=${encodeURIComponent(query)}`);
+export const getReceptionPatientDirectory = (filters: ReceptionDirectoryQuery, signal?: AbortSignal) =>
+  request<ReceptionDirectoryPage>(`/api/reception/patients/directory?${receptionDirectoryQueryString(filters)}`, { signal });
 export const getReceptionDoctors = () => request<ReceptionDoctor[]>("/api/reception/doctors");
 export const getScheduledFollowUps = (patientId: number) =>
   request<ReceptionFollowUp[]>(`/api/reception/patients/${patientId}/scheduled-follow-ups`);

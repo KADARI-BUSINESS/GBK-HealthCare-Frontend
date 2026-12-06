@@ -1,0 +1,346 @@
+:root {
+  --workspace-canvas: #f7f7fb;
+  --workspace-panel: var(--color-surface);
+  --workspace-text: var(--color-text);
+  --workspace-muted: #525d70;
+  --workspace-border: var(--color-border);
+  --workspace-control-border: #818b9e;
+  --workspace-radius: 12px;
+  --workspace-control-height: 44px;
+}
+
+.workspace-route-loading { display:grid; min-height:100vh; place-items:center; color:var(--workspace-muted); }
+
+:is(.doctor-opd, .staff-shell--clinical, .patient-records, .admin-main) :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+:is(.doctor-opd, .clinical-orders) [hidden] { display: none !important; }
+
+.workspace-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.workspace-section-nav button {
+  min-height: var(--workspace-control-height);
+  padding: 8px 12px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: var(--workspace-panel);
+  color: var(--workspace-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.workspace-section-nav button[aria-pressed="true"] {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+.workspace-draft-state {
+  margin: 8px 0 0;
+  color: #754700;
+  font-size: 13px;
+  font-weight: 650;
+}
+.workspace-clinical-context { display: grid; gap: 16px; }
+.doctor-opd .doctor-opd-intro,
+.staff-shell--clinical :is(.nursing-intro, .billing-heading) {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 8px;
+  background: transparent;
+  box-shadow: none;
+}
+.doctor-opd .doctor-opd-intro h2,
+.staff-shell--clinical :is(.nursing-intro, .billing-heading) h2 {
+  margin: 0;
+  color: var(--workspace-text);
+  font-size: clamp(24px, 2.2vw, 30px);
+}
+.doctor-opd .doctor-opd-intro p,
+.staff-shell--clinical :is(.nursing-intro, .billing-heading) p {
+  color: var(--workspace-muted);
+  font-size: 14px;
+}
+.doctor-opd .doctor-opd-context-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-panel);
+}
+.doctor-opd :is(.doctor-opd-queue, .doctor-opd-workspace, .doctor-opd-panel) {
+  border-color: var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-panel);
+  box-shadow: none;
+}
+.doctor-opd :is(.doctor-opd-card-actions, .doctor-opd-form-actions) button { min-height: var(--workspace-control-height); }
+.doctor-opd .doctor-opd-form-grid textarea { border-color: var(--workspace-control-border); }
+.doctor-opd .doctor-opd-form-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--workspace-panel);
+  border-top: 1px solid var(--workspace-border);
+}
+
+.staff-shell.staff-shell--clinical { background: var(--workspace-canvas); color: var(--workspace-text); }
+.staff-shell--clinical .staff-sidebar { background: var(--sidebar-bg); color: var(--sidebar-text); }
+.staff-shell--clinical .staff-sidebar :is(.staff-brand, nav button) { color: var(--sidebar-text); }
+.staff-shell--clinical .staff-sidebar :is(.staff-nav-label, .staff-sidebar-foot, .staff-brand small, nav button span) { color: var(--sidebar-muted); }
+.staff-shell--clinical .staff-sidebar .staff-brand > span { background: var(--sidebar-logo-bg); }
+.staff-shell--clinical .staff-sidebar nav button { min-height: var(--workspace-control-height); font-size: 14px; }
+.staff-shell--clinical .staff-sidebar nav button.is-active {
+  background: var(--sidebar-active-bg);
+  box-shadow: inset 3px 0 var(--sidebar-indicator);
+}
+.staff-shell--clinical .staff-sidebar nav :focus-visible { outline-color: var(--sidebar-indicator); }
+.staff-shell.staff-shell--clinical .staff-topbar { min-height: 56px; }
+.staff-shell.staff-shell--clinical .staff-content { max-width: none; }
+.staff-shell--clinical :is(.nursing-layout, .billing-layout) > section,
+.staff-shell--clinical :is(.billing-panel, .nursing-summary article, .billing-kpis article) {
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-panel);
+  box-shadow: none;
+}
+.staff-shell--clinical :is(.nursing-summary, .billing-kpis) article strong { color: var(--workspace-text); }
+.staff-shell--clinical .nursing-summary .urgent strong { color: #a32334; }
+.staff-shell--clinical :is(.nursing-intro, .billing-heading, .nursing-queue-list, .nursing-form-actions) button {
+  min-height: var(--workspace-control-height);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.staff-shell--clinical :is(.nursing-intro, .nursing-queue-list) button {
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  white-space: nowrap;
+}
+.staff-shell--clinical .nursing-queue-top strong { font-size: 15px; }
+.staff-shell--clinical :is(.nursing-queue-list small, .nursing-intake-panel header p, .nursing-vitals-grid label, .nursing-textarea, .nursing-state) {
+  color: var(--workspace-muted);
+  font-size: 13px;
+}
+.staff-shell--clinical .nursing-intake-fields :is(input, textarea) {
+  min-height: var(--workspace-control-height);
+  border-color: var(--workspace-control-border);
+  font-size: 14px;
+}
+.staff-shell--clinical :is(.nursing-queue-list, .billing-encounters) > .is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+.staff-shell--clinical :is(.nursing-form-actions .handoff, .billing-primary) {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+.nursing-intake-fields { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+
+.patient-records {
+  padding: clamp(16px, 3vw, 24px);
+  border-color: var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-panel);
+  box-shadow: none;
+}
+.patient-records > p:not(.records-count) { color: var(--workspace-muted); font-size: 14px; }
+.patient-records .records-toolbar { flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.patient-records .records-toolbar :is(input, select) {
+  min-height: var(--workspace-control-height);
+  border-color: var(--workspace-control-border);
+  background: var(--workspace-panel);
+  border-radius: 8px;
+}
+.patient-records .records-toolbar input::placeholder { color: var(--workspace-muted); }
+.patient-records .export-button { background: var(--color-primary); color: var(--color-primary-text); box-shadow: none; }
+
+.admin-main .admin-overview-heading,
+.admin-main .admin-metric-card,
+.admin-main .admin-quick-card {
+  min-height: 0;
+  padding: 16px;
+  border-color: var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-panel);
+  box-shadow: none;
+  transform: none;
+}
+.admin-main :is(.admin-overview-heading, .admin-metric-card)::before,
+.admin-main .admin-metric-card::after { content: none; }
+.admin-main .admin-metric-card strong { margin-top: 8px; }
+.admin-main .admin-metric-card small, .admin-main .admin-overview-heading p { color: var(--workspace-muted); }
+
+@media (min-width: 768px) and (max-width: 960px) {
+  .staff-shell--clinical { grid-template-columns: 176px minmax(0, 1fr); }
+}
+
+@media (max-width: 767px) {
+  .doctor-opd .doctor-opd-context-bar { position: static; }
+  .staff-shell.staff-shell--clinical { grid-template-columns: minmax(0, 1fr); }
+  .staff-shell--clinical .staff-sidebar { min-width: 0; }
+  .staff-shell--clinical .staff-content { padding: 16px; }
+  .staff-shell--clinical .staff-topbar { gap: 8px; flex-wrap: wrap; }
+  .staff-shell--clinical :is(.billing-workspace, .billing-layout, .nursing-layout) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.dashboard .welcome-panel {
+  min-height: 0;
+  gap: 16px;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-panel);
+}
+.dashboard .welcome-copy h1 { color: var(--workspace-text); }
+.dashboard .welcome-copy p { color: var(--workspace-muted); }
+.directory-page, .admin-main :is(.management-page, .admin-staff-list-card, .admin-billing-card) {
+  border-color: var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  box-shadow: none;
+}
+.admin-main :is(.management-page, .admin-staff-page) :is(input, select),
+.admin-main .admin-billing-card :is(input, select, textarea, button) {
+  min-height: var(--workspace-control-height);
+}
+.admin-main :is(.management-page, .admin-staff-page) th {
+  text-align: start;
+}
+
+.admin-main :is(.admin-content, .admin-staff-page, .admin-staff-list-card) {
+  min-inline-size: 0;
+}
+.admin-main .admin-staff-table-wrap {
+  max-inline-size: 100%;
+}
+
+@media (max-width: 760px) {
+  .admin-shell .admin-sidebar:not(.is-open) { visibility: hidden; }
+  .admin-main .admin-heading h1 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell .app-sidebar:not(.is-open) { visibility: hidden; }
+}
+
+/* Shared readable type and spacing across portal-specific layouts. */
+:root {
+  --workspace-heading-size: clamp(24px, 2vw, 28px);
+  --workspace-section-size: 18px;
+  --workspace-body-size: 14px;
+  --workspace-support-size: 13px;
+  --workspace-wide-sidebar: 232px;
+  --workspace-canvas: #f6f7fb;
+  --workspace-sidebar-surface: #1e1938;
+}
+:is(.app-shell, .staff-shell, .admin-shell) { font-size: var(--workspace-body-size); }
+:is(.top-header, .staff-topbar, .admin-topbar) h1 { font-size: var(--workspace-heading-size); line-height: 1.2; }
+:is(.top-header, .staff-topbar, .admin-topbar) { min-height: 64px; }
+:is(.app-sidebar, .admin-shell .admin-sidebar, .staff-shell .staff-sidebar) { background: var(--workspace-sidebar-surface); }
+:is(.sidebar-help-card, .admin-sidebar-note) { display: none; }
+:is(.app-sidebar .sidebar-link, .admin-shell .admin-navigation button, .staff-shell .staff-sidebar nav button) {
+  min-height: 44px;
+  font-size: var(--workspace-body-size);
+}
+:is(.app-sidebar .sidebar-link.active, .admin-shell .admin-navigation button.active, .staff-shell .staff-sidebar nav button.is-active) {
+  box-shadow: inset 3px 0 #beaaff;
+}
+.app-shell .app-main, .admin-shell .admin-content, .staff-shell .staff-content { max-width: none; }
+:is(.patient-records, .directory-page, .admin-main, .reception-workspace) :is(td, th) {
+  font-size: var(--workspace-support-size);
+  line-height: 1.45;
+}
+:is(.patient-records, .directory-page) :is(button, select, input) { min-height: 40px; }
+:is(.doctor-opd, .nursing-workspace, .billing-workspace, .reception-workspace, .admin-overview, .patient-records) :is(header h2, header h3) {
+  font-size: var(--workspace-section-size);
+}
+:is(.nursing-intro, .billing-heading, .doctor-opd-intro, .reception-command-header) p {
+  font-size: var(--workspace-body-size);
+}
+.staff-shell--clinical .nursing-queue-list article { gap: 4px; padding: 10px 12px; }
+.nursing-queue-list .nursing-priority { color: #b91c1c; font-size: 12px; }
+.nursing-queue-list .nursing-emergency-note { font-size: var(--workspace-support-size); }
+.nursing-summary article small, .nursing-history, .nursing-history strong { font-size: var(--workspace-support-size); }
+.staff-shell .billing-encounter-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--workspace-support-size); }
+.staff-shell .billing-encounter-summary strong { color: var(--workspace-text); font-variant-numeric: tabular-nums; }
+.staff-shell .billing-encounters button > strong, .staff-shell .billing-panel header h3 { font-size: 16px; }
+.staff-shell .billing-encounters button small, .staff-shell .billing-status, .staff-shell .billing-muted { font-size: var(--workspace-support-size); }
+.reception-workspace .reception-directory-sort select { min-height: 44px; font-size: var(--workspace-body-size); }
+.consultation-preview { padding: 16px; }
+.consultation-preview h2 { font-size: var(--workspace-section-size); margin: 0; }
+.consultation-preview p { color: var(--workspace-muted); margin: 4px 0; }
+.consultation-preview-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.consultation-preview-counts div { border: 1px solid var(--workspace-border); border-radius: 8px; padding: 8px; }
+.consultation-preview-counts dt { color: var(--workspace-muted); font-size: var(--workspace-support-size); }
+.consultation-preview-counts dd { margin: 0; font-weight: 720; font-size: 22px; }
+.consultation-preview ul { list-style: none; padding: 0; margin: 0; }
+.consultation-preview li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--workspace-border); padding: 8px 0; }
+.consultation-preview li span { color: var(--workspace-muted); }
+
+@media (min-width: 1040px) {
+  .app-shell:not(.sidebar-collapsed) { --sidebar-width: var(--workspace-wide-sidebar); }
+  .admin-shell:not(.is-sidebar-collapsed) .admin-sidebar { width: var(--workspace-wide-sidebar); min-width: var(--workspace-wide-sidebar); }
+  .staff-shell.staff-shell { grid-template-columns: var(--workspace-wide-sidebar) minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  :is(.top-header, .staff-topbar, .admin-topbar) h1 { font-size: 20px; }
+}
+
+.reception-directory-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
+.reception-directory-toolbar .reception-directory-search { flex: 1 1 320px; min-width: 0; margin: 0; }
+.reception-directory-toolbar .reception-directory-sort { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.reception-directory-toolbar .reception-directory-sort label { display: grid; gap: 4px; font-size: var(--workspace-support-size); }
+.reception-drawer .reception-field-hint { font-size: var(--workspace-support-size); }
+.doctor-opd .doctor-opd-context-bar :is(strong, h3) { font-size: 16px; }
+.doctor-opd .doctor-opd-context-bar :is(small, p) { font-size: var(--workspace-support-size); }
+.billing-checkout-summary dt { font-size: var(--workspace-support-size); }
+.billing-checkout-summary dd { font-size: 16px; }
+.billing-checkout-summary .outstanding { color: var(--color-primary-hover); border-color: var(--color-primary-border); }
+
+.dashboard .welcome-copy p { font-size: var(--workspace-body-size); }
+.dashboard .welcome-actions button { min-height: 44px; font-size: var(--workspace-support-size); }
+.dashboard .stat-action { min-height: 40px; font-size: 12px; }
+.dashboard .stat-label { font-size: var(--workspace-support-size); }
+@media (max-width: 420px) {
+  .dashboard .stat-action { white-space: normal; text-align: end; }
+}
+
+:root, :root[data-theme="royal-violet"] {
+  --color-primary: #694bd1;
+  --color-text: #172033;
+  --color-muted: #667085;
+  --sidebar-bg: #1e1938;
+}
+.app-shell .app-sidebar { background: var(--sidebar-bg); }
+:is(.staff-shell .staff-sidebar nav button span, .admin-shell .admin-navigation button > span) { font-size: 17px; }
+.staff-shell .staff-topbar h1,
+.admin-shell .admin-heading h1,
+.reception-workspace .reception-command-header h1 { font-size: var(--workspace-heading-size); }
+.dashboard .welcome-copy h2,
+.staff-shell--clinical :is(.nursing-intro, .billing-heading) h2,
+.admin-main .admin-overview-heading h2 { font-size: 24px; }
+.staff-shell :is(.nursing-queue-panel, .nursing-intake-panel) header h3 { font-size: var(--workspace-section-size); }
+.staff-shell :is(.staff-eyebrow, .nursing-queue-panel header span, .nursing-summary article > span) { font-size: 12px; }
+@media (max-width: 767px) {
+  .staff-shell .staff-topbar h1, .admin-shell .admin-heading h1 { font-size: 20px; }
+  .staff-shell .staff-sidebar nav { flex-wrap: wrap; overflow: visible; }
+  .staff-shell .staff-sidebar nav button { padding-inline: 8px; }
+}

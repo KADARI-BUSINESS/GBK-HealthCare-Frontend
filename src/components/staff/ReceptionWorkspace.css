@@ -1,0 +1,799 @@
+.staff-shell.staff-shell--reception {
+  --reception-bg: #f7f7fb;
+  --reception-muted: #525d70;
+  --reception-control-border: #818b9e;
+  --reception-danger: #a32334;
+  --reception-danger-surface: #fceef0;
+  --reception-radius: 12px;
+  --reception-shadow: 0 1px 2px rgb(30 41 59 / 5%);
+  grid-template-columns: 216px minmax(0, 1fr);
+  background: var(--reception-bg);
+  color: var(--color-text);
+}
+
+.staff-shell--reception .staff-sidebar {
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+}
+
+.staff-shell--reception .staff-sidebar .staff-brand > span { background: var(--sidebar-logo-bg); }
+
+.staff-shell--reception .staff-brand strong { font-size: 16px; }
+
+.staff-shell--reception :is(.staff-nav-label, .staff-sidebar-foot, .staff-brand small, .staff-sidebar nav button, .staff-sidebar nav button span) {
+  color: var(--sidebar-muted);
+}
+
+.staff-shell--reception .staff-nav-label {
+  margin: 24px 8px 8px;
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+
+.staff-shell--reception .staff-sidebar nav { gap: 8px; }
+
+.staff-shell--reception .staff-sidebar nav button {
+  min-height: 44px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.staff-shell--reception .staff-sidebar nav button span {
+  width: 24px;
+  flex: 0 0 24px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.staff-shell--reception .staff-sidebar nav button:hover { background: var(--sidebar-hover-bg); }
+
+.staff-shell--reception .staff-sidebar nav button.is-active {
+  border-color: var(--sidebar-border);
+  background: var(--sidebar-active-bg);
+  box-shadow: inset 3px 0 var(--sidebar-indicator);
+  color: var(--sidebar-active-text);
+}
+
+.staff-shell--reception .staff-sidebar nav button.is-active span { color: var(--sidebar-indicator); }
+
+.staff-shell--reception .staff-topbar {
+  min-height: 56px;
+  padding: 8px 24px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  background: var(--color-surface);
+}
+
+.staff-shell--reception .staff-avatar {
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+
+.staff-shell--reception .staff-user :is(button, .staff-switch-portal) {
+  min-height: 40px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.staff-shell--reception .staff-user > span:nth-child(2) small { color: var(--reception-muted); }
+
+.staff-shell--reception .staff-content {
+  max-width: none;
+  margin: 0;
+  padding: 24px;
+}
+
+.staff-shell--reception .reception-workspace {
+  gap: 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.reception-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.reception-command-header,
+.reception-command-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reception-command-header {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.reception-command-header h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.reception-command-header time {
+  display: block;
+  margin-top: 8px;
+  color: var(--reception-muted);
+  font-size: 14px;
+}
+
+.reception-workspace :is(button, input, select, textarea) { scroll-margin: 16px; }
+
+.staff-shell--reception .staff-sidebar :is(a, button):focus-visible {
+  outline: 2px solid var(--sidebar-indicator);
+  outline-offset: 2px;
+}
+
+.staff-shell--reception :is(.staff-topbar, .reception-workspace) :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.reception-workspace :is(.reception-primary-button, .reception-secondary-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.reception-workspace :is(.reception-command-actions, .reception-search, .reception-form-actions, .reception-patient-results, .reception-panel-heading) button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.reception-workspace :is(.reception-primary-button, .reception-form-actions button:not(.reception-cancel)) {
+  border: 1px solid transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.reception-workspace :is(.reception-primary-button, .reception-form-actions button:not(.reception-cancel)):hover:enabled {
+  background: var(--color-primary-hover);
+}
+
+.reception-workspace .reception-search button {
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+
+.reception-workspace .reception-search button:hover:enabled { border-color: var(--color-primary); }
+
+.reception-workspace :is(.reception-secondary-button, button.reception-cancel, button.reception-text-button, .reception-patient-results article > button) {
+  border: 1px solid var(--reception-control-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.reception-workspace :is(.reception-secondary-button, button.reception-cancel, button.reception-text-button, .reception-patient-results article > button):hover:enabled {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+}
+
+.reception-workspace button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.reception-workspace .reception-queue-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 576px;
+}
+
+.reception-workspace :is(.reception-queue-cards article, .reception-panel) {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--reception-radius);
+  background: var(--color-surface);
+  box-shadow: var(--reception-shadow);
+}
+
+.reception-workspace .reception-queue-cards article {
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.reception-workspace .reception-queue-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+
+.reception-workspace .is-urgent .reception-queue-icon {
+  background: var(--reception-danger-surface);
+  color: var(--reception-danger);
+}
+
+.reception-workspace .reception-queue-cards article.is-urgent {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.reception-workspace .reception-queue-cards article > div { display: grid; gap: 4px; }
+
+.reception-workspace .reception-queue-cards article h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.reception-workspace .reception-queue-cards article strong {
+  grid-row: 1;
+  color: var(--color-text);
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.reception-workspace .reception-queue-cards article.is-urgent strong { color: var(--reception-danger); }
+
+.reception-workspace .reception-panel-heading p,
+.reception-workspace .reception-queue-message {
+  color: var(--reception-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.reception-queue-message { margin: 8px 0 0; }
+.reception-queue-scope { margin-bottom: 8px; font-weight: 600; }
+.reception-workspace .reception-queue-message.is-error { color: var(--reception-danger); }
+
+.reception-workspace .reception-panel { gap: 16px; }
+.reception-workspace .reception-panel-heading { flex-wrap: wrap; }
+.reception-workspace .reception-panel-heading h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 17px;
+  line-height: 1.3;
+}
+.reception-workspace .reception-panel-heading p { margin-top: 4px; }
+
+.reception-workspace :is(.reception-search > label, .reception-fields label, .reception-emergency-note, .reception-panel-heading label) {
+  display: grid;
+  gap: 8px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reception-workspace .reception-search > div { gap: 8px; width: 100%; max-width: 768px; }
+
+.reception-search-control {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.reception-search-control svg {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--reception-muted);
+  pointer-events: none;
+}
+
+.reception-workspace :is(input:not([type="checkbox"]), select, textarea) {
+  min-height: 42px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--reception-control-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.reception-workspace .reception-search-control input {
+  min-height: 44px;
+  padding-inline-start: 48px;
+}
+
+.reception-workspace input::placeholder { color: var(--reception-muted); }
+
+.reception-workspace :is(.reception-patient-results strong, .reception-success strong, .reception-emergency-toggle strong) { font-size: 14px; }
+
+.reception-workspace :is(.reception-patient-results span, .reception-patient-results small, .reception-empty) {
+  color: var(--reception-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.reception-workspace :is(.reception-success span, .reception-success small, .reception-emergency-toggle small, .reception-inline-warning) { font-size: 13px; }
+.reception-workspace .reception-emergency-toggle small { color: #70454b; }
+.reception-workspace .reception-emergency-toggle { max-width: 100%; }
+.reception-workspace .reception-success {
+  padding-inline-end: 64px;
+  border-radius: var(--reception-radius);
+  overflow-wrap: anywhere;
+}
+.reception-workspace .reception-success button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  color: #27684a;
+}
+.reception-workspace .reception-success button:hover { background: #e5f6ec; }
+
+.reception-follow-up-statuses { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.reception-follow-up-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #eff1f5;
+  color: #445064;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.reception-follow-up-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.reception-follow-up-status[data-status="SCHEDULED"] { background: var(--color-primary-light); color: var(--color-primary-hover); }
+.reception-follow-up-status[data-status="CHECKED_IN"] { background: #eaf2ff; color: #234b84; }
+.reception-follow-up-status[data-status="IN_PROGRESS"] { background: #fff3da; color: #754700; }
+.reception-follow-up-status[data-status="COMPLETED"] { background: #e5f6ec; color: #1d6546; }
+.reception-follow-up-status[data-status="MISSED"] { background: var(--reception-danger-surface); color: var(--reception-danger); }
+
+@media (max-width: 960px) {
+  .staff-shell.staff-shell--reception { grid-template-columns: 176px minmax(0, 1fr); }
+  .staff-shell--reception .staff-content { padding: 16px; }
+  .staff-shell--reception .staff-topbar { padding-inline: 16px; }
+}
+
+@media (max-width: 760px) {
+  .staff-shell.staff-shell--reception { grid-template-columns: minmax(0, 1fr); }
+  .staff-shell--reception .staff-sidebar nav { padding: 4px; }
+}
+
+@media (max-width: 560px) {
+  .reception-workspace .reception-queue-cards { gap: 8px; }
+  .reception-workspace .reception-queue-cards article { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .reception-command-actions { width: 100%; }
+  .reception-command-actions button { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reception-workspace button { transition: none; }
+}
+
+.reception-workspace .reception-patient-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reception-workspace .reception-patient-results li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--reception-bg);
+}
+
+.reception-workspace .reception-patient-results li > div { display: grid; gap: 4px; min-width: 0; }
+.reception-workspace .reception-patient-results li strong { font-size: 16px; }
+.reception-search-note { margin: 0; color: var(--reception-muted); }
+.reception-search-error { margin: 0; color: var(--reception-danger); }
+
+.reception-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(100%, 608px);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-start: 1px solid var(--color-border);
+  border-radius: 16px 0 0 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: -16px 0 48px rgb(23 19 41 / 14%);
+}
+
+.reception-drawer[open] { animation: reception-drawer-in 180ms ease-out both; }
+.reception-drawer::backdrop { background: rgb(23 19 41 / 32%); animation: reception-backdrop-in 180ms ease-out both; }
+.reception-drawer[data-closing] { animation: reception-drawer-out 180ms ease-in both; }
+.reception-drawer[data-closing]::backdrop { animation: reception-backdrop-out 180ms ease-in both; }
+@keyframes reception-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes reception-drawer-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes reception-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes reception-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+
+.reception-drawer-form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  font-size: 14px;
+}
+
+.reception-drawer-header,
+.reception-drawer-footer {
+  padding: 16px 24px;
+  background: var(--color-surface);
+}
+
+.reception-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reception-drawer-header h2 { margin: 0; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
+.reception-drawer-header p { margin: 8px 0 0; color: var(--reception-muted); overflow-wrap: anywhere; }
+
+.reception-drawer-close {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.reception-drawer-close:hover:enabled { background: var(--color-primary-light); }
+
+.reception-drawer-body {
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.reception-drawer-fields {
+  display: grid;
+  gap: 24px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reception-drawer-section { display: grid; gap: 16px; }
+.reception-drawer-section + .reception-drawer-section { padding-top: 24px; border-top: 1px solid var(--color-border); }
+.reception-drawer-section h3 { margin: 0; font-size: 17px; }
+.reception-workspace .reception-drawer .reception-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.reception-field-wide { grid-column: 1 / -1; }
+.reception-workspace label > span > span[aria-hidden="true"] { color: var(--reception-danger); }
+.reception-workspace .reception-drawer :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
+.reception-workspace .reception-drawer [aria-invalid="true"] { border-color: var(--reception-danger); }
+
+.reception-field-error { margin: 0; color: var(--reception-danger); font-size: 13px; }
+.reception-drawer-footer {
+  grid-row: 3;
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--color-border);
+}
+.reception-drawer-footer .reception-form-actions { flex-wrap: wrap; gap: 8px; padding: 0; }
+.reception-drawer-error,
+.reception-duplicate-notice {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--reception-danger-surface);
+  color: #8f2432;
+  overflow-wrap: anywhere;
+}
+.reception-duplicate-notice { margin-top: 16px; background: var(--color-primary-light); color: var(--color-text); }
+.reception-duplicate-notice p { margin: 0; }
+.reception-duplicate-notice ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.reception-duplicate-notice li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.reception-duplicate-notice button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .reception-drawer { width: 100%; border: 0; border-radius: 0; }
+  .reception-drawer-header, .reception-drawer-body, .reception-drawer-footer { padding: 16px; }
+  .reception-drawer-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .reception-drawer-footer .reception-form-actions { flex-direction: row; }
+  .reception-drawer-footer .reception-form-actions > button { flex: 1 1 auto; }
+}
+
+@media (max-width: 360px) {
+  .reception-workspace .reception-drawer .reception-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reception-drawer[open], .reception-drawer::backdrop { animation: none; }
+}
+
+.reception-recent-table {
+  position: relative;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 14px;
+}
+.reception-recent-table :is(th, td) {
+  padding: 8px;
+  border-block-start: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.reception-recent-table thead th {
+  background: var(--reception-bg);
+  color: var(--reception-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.reception-recent-table :is(th, td):first-child { padding-inline-start: 12px; }
+.reception-recent-table :is(th, td):last-child { padding-inline-end: 12px; }
+.reception-recent-patient > div { display: flex; gap: 8px; align-items: center; }
+.reception-recent-patient strong { display: block; font-weight: 650; }
+.reception-recent-patient small {
+  display: block;
+  margin-top: 4px;
+  color: var(--reception-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.reception-recent-initials {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-size: 12px;
+}
+.reception-recent-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--reception-bg);
+  color: var(--reception-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.reception-recent-priority::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.reception-recent-priority[data-emergency="true"] { background: var(--reception-danger-surface); color: var(--reception-danger); }
+.reception-recent-mobile-label { display: none; }
+
+@media (max-width: 1050px) {
+  .reception-recent-table,
+  .reception-recent-table tbody { display: block; }
+  .reception-recent-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .reception-recent-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 12px 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .reception-recent-table tbody tr:last-child { padding-bottom: 0; }
+  .reception-recent-table tbody :is(th, td):is(:first-child, :last-child),
+  .reception-recent-table tbody :is(th, td) { display: block; padding: 0; border: 0; }
+  .reception-recent-patient { grid-column: 1 / -1; }
+  .reception-recent-mobile-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--reception-muted);
+    font-size: 13px;
+  }
+}
+
+.reception-view { display: grid; gap: 16px; min-width: 0; }
+.reception-view[hidden] { display: none; }
+
+.reception-command-header .reception-directory-total {
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.reception-directory-total strong { color: var(--color-primary-hover); font-size: 18px; font-variant-numeric: tabular-nums; }
+.reception-workspace .reception-directory-search input { min-height: 44px; width: 100%; }
+.reception-directory-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reception-directory-error button,
+.reception-directory-actions button { min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 650; border-radius: 8px; cursor: pointer; }
+.reception-workspace .records-pagination { flex-wrap: wrap; }
+.reception-workspace .records-pagination :is(button, select) { min-height: 44px; }
+
+@media (max-width: 1050px) {
+  .reception-directory-table .reception-directory-actions { grid-column: 1 / -1; }
+}
+
+.reception-view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reception-view-nav button,
+.reception-follow-up-filters button,
+.reception-follow-up-row-actions button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.reception-view-nav button {
+  border: 1px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--reception-muted);
+}
+
+.reception-view-nav button:hover { background: var(--color-surface); color: var(--color-text); }
+.reception-view-nav button[aria-current="page"] {
+  border-bottom: 2px solid var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+
+.reception-command-header p { margin: 8px 0 0; color: var(--reception-muted); }
+
+.reception-follow-up-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+}
+
+.reception-follow-up-filters label {
+  display: grid;
+  flex: 0 1 200px;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.reception-follow-up-filters label:has(input) { flex-basis: 320px; }
+.reception-workspace .reception-follow-up-filters :is(input, select) { min-height: 44px; width: 100%; }
+.reception-follow-up-filters button { white-space: nowrap; }
+
+.reception-follow-up-row-actions > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reception-follow-up-row-actions button { white-space: nowrap; }
+.reception-follow-up-row-actions button:first-child:not(:only-child) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+.reception-follow-up-row-actions button:hover { border-color: var(--color-primary); }
+
+.reception-follow-up-table time { display: block; font-weight: 600; }
+.reception-follow-up-due,
+.reception-follow-up-row-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--reception-muted);
+  font-size: 13px;
+}
+
+.reception-follow-up-due[data-due="overdue"] { color: var(--reception-danger); font-weight: 650; }
+.reception-follow-up-due[data-due="today"] { color: #754700; font-weight: 650; }
+
+.reception-follow-up-success {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e5f6ec;
+  color: #1d6546;
+}
+
+.reception-follow-up-dialog {
+  width: min(calc(100% - 32px), 480px);
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--reception-radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 16px 48px rgb(23 19 41 / 18%);
+  overflow: auto;
+}
+
+.reception-follow-up-dialog::backdrop { background: rgb(23 19 41 / 32%); }
+.reception-follow-up-dialog-form { display: grid; gap: 16px; }
+.reception-follow-up-dialog-form h3 { margin: 0; font-size: 18px; }
+.reception-follow-up-dialog-form > p:not(.reception-drawer-error) { margin: 0; color: var(--reception-muted); overflow-wrap: anywhere; }
+.reception-follow-up-dialog-form .reception-form-actions { flex-wrap: wrap; gap: 8px; padding: 0; }
+.reception-workspace .reception-follow-up-dialog textarea[aria-invalid="true"] { border-color: var(--reception-danger); }
+
+@media (max-width: 1050px) {
+  .reception-follow-up-table .reception-follow-up-row-actions { grid-column: 1 / -1; }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .reception-follow-up-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 761px) and (max-width: 960px) {
+  .staff-shell--reception .staff-sidebar { padding-inline: 12px; }
+  .staff-shell--reception .staff-sidebar .staff-brand { gap: 8px; padding-inline: 0; }
+  .staff-shell--reception .staff-sidebar .staff-brand > span { width: 32px; height: 32px; flex: 0 0 32px; font-size: 18px; }
+  .staff-shell--reception .staff-brand strong { font-size: 14px; }
+}
+
+@media (max-width: 560px) {
+  .reception-overview > .reception-command-header { order: -2; }
+  .reception-overview > .reception-overview-search { order: -1; }
+  .reception-follow-up-filters label,
+  .reception-follow-up-filters label:has(input) { flex: 1 0 100%; }
+  .reception-follow-up-dialog-form .reception-form-actions { flex-direction: row; }
+  .reception-follow-up-dialog-form .reception-form-actions button { flex: 1 1 auto; }
+  .reception-workspace :is(.reception-search, .reception-follow-up-filters, .reception-drawer, .reception-follow-up-dialog) :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}

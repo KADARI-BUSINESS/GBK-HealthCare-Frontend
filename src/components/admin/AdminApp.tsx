@@ -1,3 +1,4 @@
+import { scheduleEffect } from "../common/scheduleEffect";
 import { useCallback, useEffect, useState } from "react";
 import { hasAdminAccessToken, logoutAdmin, restoreAdminSession, wasAdminLogoutConfirmed } from "../../auth/adminSession";
 import { loadManagedDoctors, loadPendingDoctorApprovals } from "../../api/adminManagement";
@@ -57,7 +58,7 @@ function AdminApp() {
     }
   }, []);
 
-  useEffect(() => { void restore(); }, [restore]);
+  useEffect(() => scheduleEffect(() => { void restore(); }), [restore]);
   useEffect(() => {
     const expired = () => {
       setSession(null);
@@ -104,6 +105,12 @@ function AdminApp() {
     }
   };
 
+  useEffect(() => {
+    if (session && window.location.pathname === "/admin/login") {
+      window.history.replaceState(window.history.state, "", "/admin/dashboard");
+    }
+  }, [session]);
+
   if (!initialized) return <main className="admin-auth-loading"><div className="admin-loader" /><p>Verifying secure Admin session…</p></main>;
   if (!session) return <AdminLogin onLogin={onLogin} sessionError={sessionError} logoutError={logoutError} onRetry={restore} />;
 
@@ -122,12 +129,12 @@ function AdminApp() {
         </div>
         <div className="admin-nav-caption">WORKSPACE</div>
         <nav id="admin-primary-navigation" className="admin-navigation" aria-label="Admin navigation">
-          <button title="Overview" className={section === "overview" ? "active" : ""} onClick={() => navigate("overview")}><span aria-hidden="true">▦</span>Overview</button>
-          <button title="Doctor approvals" className={section === "approvals" ? "active" : ""} onClick={() => navigate("approvals")}><span aria-hidden="true">✓</span>Doctor approvals</button>
-          <button title="Doctor management" className={section === "doctors" ? "active" : ""} onClick={() => navigate("doctors")}><span aria-hidden="true">♙</span>Doctor management</button>
-          <button title="Approval history" className={section === "history" ? "active" : ""} onClick={() => navigate("history")}><span aria-hidden="true">◷</span>Approval history</button>
-          <button title="Staff management" className={section === "staff" ? "active" : ""} onClick={() => navigate("staff")}><span aria-hidden="true">♧</span>Staff management</button>
-          <button title="Billing oversight" className={section === "billing" ? "active" : ""} onClick={() => navigate("billing")}><span aria-hidden="true">₹</span>Billing oversight</button>
+          <button title="Overview" className={section === "overview" ? "active" : ""} aria-current={section === "overview" ? "page" : undefined} onClick={() => navigate("overview")}><span aria-hidden="true">▦</span>Overview</button>
+          <button title="Doctor approvals" className={section === "approvals" ? "active" : ""} aria-current={section === "approvals" ? "page" : undefined} onClick={() => navigate("approvals")}><span aria-hidden="true">✓</span>Doctor approvals</button>
+          <button title="Doctor management" className={section === "doctors" ? "active" : ""} aria-current={section === "doctors" ? "page" : undefined} onClick={() => navigate("doctors")}><span aria-hidden="true">♙</span>Doctor management</button>
+          <button title="Approval history" className={section === "history" ? "active" : ""} aria-current={section === "history" ? "page" : undefined} onClick={() => navigate("history")}><span aria-hidden="true">◷</span>Approval history</button>
+          <button title="Staff management" className={section === "staff" ? "active" : ""} aria-current={section === "staff" ? "page" : undefined} onClick={() => navigate("staff")}><span aria-hidden="true">♧</span>Staff management</button>
+          <button title="Billing oversight" className={section === "billing" ? "active" : ""} aria-current={section === "billing" ? "page" : undefined} onClick={() => navigate("billing")}><span aria-hidden="true">₹</span>Billing oversight</button>
         </nav>
         <div className="admin-sidebar-spacer" />
         <div className="admin-sidebar-note"><span>✦</span><strong>Secure workspace</strong><p>Administrative access is separated from clinical sessions.</p></div>
@@ -154,35 +161,23 @@ function AdminOverview({ onNavigate }: { onNavigate: (section: AdminSection) => 
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
-  useEffect(() => {
-    let active = true;
+  useEffect(() => scheduleEffect((signal) => {
     setSummaryLoading(true);
     setSummaryError("");
     void Promise.all([loadPendingDoctorApprovals(), loadManagedDoctors()])
       .then(([pending, doctors]) => {
-        if (active) setSummary({ pending: pending.length, total: doctors.length, disabled: doctors.filter((doctor) => !doctor.enabled).length });
+        if (!signal.aborted) setSummary({ pending: pending.length, total: doctors.length, disabled: doctors.filter((doctor) => !doctor.enabled).length });
       })
-      .catch((error: unknown) => { if (active) setSummaryError(error instanceof Error ? error.message : "Could not load Admin overview."); })
-      .finally(() => { if (active) setSummaryLoading(false); });
-    return () => { active = false; };
-  }, [retryKey]);
+      .catch((error: unknown) => { if (!signal.aborted) setSummaryError(error instanceof Error ? error.message : "Could not load Admin overview."); })
+      .finally(() => { if (!signal.aborted) setSummaryLoading(false); });
+  }), [retryKey]);
   return (
     <div className="admin-overview">
       <section className="admin-overview-heading" aria-labelledby="admin-overview-title">
         <div className="admin-overview-copy">
           <span className="admin-eyebrow"><i aria-hidden="true" />ADMIN OVERVIEW</span>
-          <h2 id="admin-overview-title">Good to see you.</h2>
+          <h2 id="admin-overview-title">Clinic administration</h2>
           <p>Review doctor registrations and manage access across your clinical team.</p>
-        </div>
-        <div className="admin-overview-art" aria-hidden="true">
-          <svg viewBox="0 0 120 120" fill="none">
-            <circle cx="60" cy="60" r="52" />
-            <circle cx="60" cy="60" r="39" />
-            <path d="M60 8v17m52 35H95M60 112V95M8 60h17" />
-            <rect x="34" y="34" width="52" height="52" rx="18" />
-            <path d="M56 45h8v11h11v8H64v11h-8V64H45v-8h11V45Z" />
-          </svg>
-          <span><strong>GBK</strong><small>CARE COMMAND</small></span>
         </div>
       </section>
       <div className="admin-metric-grid">
@@ -193,7 +188,7 @@ function AdminOverview({ onNavigate }: { onNavigate: (section: AdminSection) => 
       {summaryError && <div className="management-feedback is-error" role="alert"><span aria-hidden="true">!</span>{summaryError}<button onClick={() => setRetryKey((key) => key + 1)}>Retry</button></div>}
       <section className="admin-quick-section" aria-labelledby="admin-quick-title">
         <div className="admin-section-heading">
-          <div><span>WORKSPACE SHORTCUTS</span><h2 id="admin-quick-title">Quick actions</h2></div>
+          <div><h2 id="admin-quick-title">Quick actions</h2></div>
           <p>Jump directly into a key admin workflow.</p>
         </div>
         <div className="admin-quick-grid">
@@ -207,9 +202,12 @@ function AdminOverview({ onNavigate }: { onNavigate: (section: AdminSection) => 
             <span className="admin-quick-copy"><small>CLINICAL DIRECTORY</small><strong>Manage doctor accounts</strong><span>View account access and doctor details.</span></span>
             <span className="admin-quick-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
           </button>
+          <button type="button" className="admin-quick-card" onClick={() => onNavigate("staff")}>
+            <span className="quick-icon violet" aria-hidden="true">♧</span>
+            <span className="admin-quick-copy"><strong>Manage staff access</strong><span>Review accounts and clinic roles.</span></span>
+          </button>
         </div>
       </section>
-      <div className="admin-note-banner"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></svg></span><p>Overview counts are loaded from the Admin doctor management APIs.</p></div>
     </div>
   );
 }

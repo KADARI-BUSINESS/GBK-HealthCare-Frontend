@@ -36,6 +36,10 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   const [selected, setSelected] = useState<CheckoutQueueItem | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [invoiceHistoryState, setInvoiceHistoryState] = useState<"loading" | "ready" | "error">("loading");
+  const [queueKnown, setQueueKnown] = useState(false);
+  const [outstandingKnown, setOutstandingKnown] = useState(false);
+  const selectionRequest = useRef(0);
   const [lines, setLines] = useState<{ serviceId: number; quantity: number }[]>([]);
   const [discount, setDiscount] = useState(0);
   const [amount, setAmount] = useState("");
@@ -43,6 +47,8 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   const [methodLabel, setMethodLabel] = useState("");
   const [reference, setReference] = useState("");
   const [loading, setLoading] = useState(true);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -54,56 +60,107 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   );
   const busyRef = useRef(false);
   const refundPromptRef = useRef(false);
+  const billableServices = services.filter((service) => service.currentPrice !== null);
 
   async function reloadQueue() {
-    const [q, s, o] = await Promise.all([
+    const [queueResult, servicesResult, outstandingResult] = await Promise.allSettled([
       getCheckoutQueue(),
       getServices(),
       getOutstandingInvoices(),
     ]);
-    setQueue(q);
-    setServices(s);
-    setOutstanding(o);
-    setSelected((current) =>
-      current
-        ? q.find((item) => item.patientVisitId === current.patientVisitId) || {
-            ...current,
-            checkoutStatus: "COMPLETE",
-          }
-        : null,
-    );
+    const failures: string[] = [];
+    if (queueResult.status === "fulfilled") {
+      const q = queueResult.value;
+      setQueue(q);
+      setQueueKnown(true);
+      setSelected((current) =>
+        current
+          ? q.find((item) => item.patientVisitId === current.patientVisitId) || current
+          : null,
+      );
+    } else {
+      setQueueKnown(false);
+      failures.push(`Checkout queue: ${queueResult.reason instanceof Error ? queueResult.reason.message : "Could not load checkout queue."}`);
+    }
+    if (servicesResult.status === "fulfilled") {
+      setServices(servicesResult.value);
+      setServicesError("");
+    } else {
+      const message = servicesResult.reason instanceof Error ? servicesResult.reason.message : "Could not load billable services.";
+      setServicesError(message);
+      failures.push(`Billable services: ${message}`);
+    }
+    if (outstandingResult.status === "fulfilled") {
+      setOutstanding(outstandingResult.value);
+      setOutstandingKnown(true);
+    } else {
+      setOutstandingKnown(false);
+      failures.push(`Outstanding invoices: ${outstandingResult.reason instanceof Error ? outstandingResult.reason.message : "Could not load outstanding invoices."}`);
+    }
+    if (failures.length > 0) throw new Error(failures.join(" "));
   }
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getCheckoutQueue(), getServices(), getOutstandingInvoices()])
-      .then(([q, s, o]) => {
+    getCheckoutQueue()
+      .then((result) => {
+        if (alive) { setQueue(result); setQueueKnown(true); }
+      })
+      .catch((cause) => {
+        if (alive) setError(cause instanceof Error ? cause.message : "Could not load checkout queue.");
+      })
+      .finally(() => alive && setLoading(false));
+    getServices()
+      .then((result) => {
         if (alive) {
-          setQueue(q);
-          setServices(s);
-          setOutstanding(o);
+          setServices(result);
+          setServicesError("");
         }
       })
-      .catch((e) =>
-        alive &&
-        setError(e instanceof Error ? e.message : "Could not load billing workspace."),
-      )
-      .finally(() => alive && setLoading(false));
+      .catch((cause) => {
+        if (alive) setServicesError(cause instanceof Error ? cause.message : "Could not load billable services.");
+      })
+      .finally(() => alive && setServicesLoading(false));
+    getOutstandingInvoices()
+      .then((result) => {
+        if (alive) { setOutstanding(result); setOutstandingKnown(true); }
+      })
+      .catch((cause) => {
+        if (alive) setError(cause instanceof Error ? cause.message : "Could not load outstanding invoices.");
+      });
     return () => {
       alive = false;
     };
   }, []);
 
   async function select(item: CheckoutQueueItem) {
+    if (busyRef.current) return;
+    if (selected && selected.patientVisitId !== item.patientVisitId
+      && (lines.length || discount || amount || reference || methodLabel)
+      && !window.confirm("Change encounters and discard the current unsaved billing entries?")) return;
+    const request = ++selectionRequest.current;
+    if (selected?.patientVisitId !== item.patientVisitId) {
+      setLines([]);
+      setDiscount(0);
+      setAmount("");
+      setMethod("CASH");
+      setMethodLabel("");
+      setReference("");
+    }
     setSelected(item);
+    setInvoiceHistoryState("loading");
     setInvoice(null);
     setInvoices([]);
     setError("");
     try {
       const list = await getEncounterInvoices(item.patientVisitId);
+      if (request !== selectionRequest.current) return;
       setInvoices(list);
       setInvoice(list.find((entry) => entry.status !== "VOID") || null);
+      setInvoiceHistoryState("ready");
     } catch (e) {
+      if (request !== selectionRequest.current) return;
+      setInvoiceHistoryState("error");
       setError(e instanceof Error ? e.message : "Could not load invoice history.");
     }
   }
@@ -127,8 +184,11 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
     setSuccess("");
     try {
       await task();
-      await syncInvoices(selected.patientVisitId);
       setSuccess(message);
+      await syncInvoices(selected.patientVisitId).catch(() => {
+        setInvoiceHistoryState("error");
+        setError("Billing action completed. Reload the encounter to verify its current invoices.");
+      });
       return true;
     } catch (e) {
       if (e instanceof BillingApiError && e.status === 409) {
@@ -149,14 +209,17 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   }
 
   function addLine() {
-    setLines((current) => [...current, { serviceId: services[0]?.id || 0, quantity: 1 }]);
+    const service = billableServices[0];
+    if (!service) return;
+    setLines((current) => [...current, { serviceId: service.id, quantity: 1 }]);
   }
 
   const preview = lines.reduce((sum, row) => {
     const service = services.find((item) => item.id === row.serviceId);
-    if (!service?.currentPrice) return sum;
-    const base = service.currentPrice * row.quantity;
-    return sum + base + (base * (service.taxRatePercent || 0)) / 100;
+    if (!service || service.currentPrice === null) return sum;
+    const base = Math.round((service.currentPrice * row.quantity + Number.EPSILON) * 100) / 100;
+    const tax = Math.round((base * (service.taxRatePercent || 0) / 100 + Number.EPSILON) * 100) / 100;
+    return sum + base + tax;
   }, 0);
 
   async function draft(e: FormEvent) {
@@ -450,29 +513,36 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
     <section className="billing-workspace">
       <div className="billing-heading">
         <div>
-          <span className="staff-eyebrow">ENCOUNTER CHECKOUT</span>
-          <h2>Billing workspace</h2>
+          <h2>Billing and checkout</h2>
           <p>
             Record clinic payments and reconcile outstanding balances. Payments are
             recorded manually; this workspace does not contact a payment gateway.
           </p>
         </div>
-        <button type="button" onClick={() => void reloadQueue()}>
+        <button
+          type="button"
+          onClick={() => {
+            setError("");
+            void reloadQueue().catch((cause) =>
+              setError(cause instanceof Error ? cause.message : "Could not refresh billing workspace."),
+            );
+          }}
+        >
           Refresh
         </button>
       </div>
       <div className="billing-kpis">
         <article>
           <span>Encounters awaiting checkout</span>
-          <strong>{queue.length}</strong>
+          <strong>{queueKnown ? queue.length : "Unavailable"}</strong>
         </article>
         <article>
           <span>Outstanding invoices</span>
-          <strong>{outstanding.length}</strong>
+          <strong>{outstandingKnown ? outstanding.length : "Unavailable"}</strong>
         </article>
         <article>
           <span>Outstanding balance</span>
-          <strong>₹{outstanding.reduce((total, item) => total + item.outstandingAmount, 0).toFixed(2)}</strong>
+          <strong>{outstandingKnown ? `₹${outstanding.reduce((total, item) => total + item.outstandingAmount, 0).toFixed(2)}` : "Unavailable"}</strong>
         </article>
       </div>
       {error && (
@@ -492,7 +562,9 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
             <h3>Checkout review</h3>
             <span>{queue.length}</span>
           </header>
-          {queue.length === 0 ? (
+          {!queueKnown ? (
+            <p className="billing-muted">The checkout queue could not be verified. Refresh to try again.</p>
+          ) : queue.length === 0 ? (
             <p className="billing-muted">No signed encounters are awaiting checkout.</p>
           ) : (
             <div className="billing-encounters">
@@ -500,6 +572,8 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                 <button
                   type="button"
                   key={item.patientVisitId}
+                  disabled={busy}
+                  aria-pressed={selected?.patientVisitId === item.patientVisitId}
                   className={
                     selected?.patientVisitId === item.patientVisitId ? "is-selected" : ""
                   }
@@ -510,10 +584,13 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                     Patient #{item.patientId} · Visit #{item.patientVisitId} ·{" "}
                     {item.assignedDoctorName || "Doctor not recorded"}
                   </small>
-                  <small>
-                    {item.patientMobile || "No mobile"} · {item.invoiceStatus || "No invoice"} ·
-                    {" "}due ₹{item.outstandingBalance.toFixed(2)}
-                  </small>
+                  <span className="billing-encounter-summary">
+                    <span>{item.invoiceStatus?.replaceAll("_", " ") || "No invoice"}</span>
+                    <strong>{item.invoiceId != null && Number.isFinite(item.outstandingBalance)
+                      ? `₹${item.outstandingBalance.toFixed(2)} due`
+                      : "Balance unavailable"}</strong>
+                  </span>
+                  <small>{item.checkoutReady ? "Ready for checkout" : "Checkout pending"}</small>
                 </button>
               ))}
             </div>
@@ -525,6 +602,10 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
             <p className="billing-muted">
               Select an encounter to review its invoice and payments.
             </p>
+          ) : invoiceHistoryState === "loading" ? (
+            <p role="status">Loading invoice history for the selected encounter…</p>
+          ) : invoiceHistoryState === "error" ? (
+            <button type="button" onClick={() => void select(selected)}>Reload invoice history</button>
           ) : (
             <>
               <header>
@@ -543,6 +624,21 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                   onSubmit={(event) => void draft(event)}
                 >
                   <h4>Create invoice draft</h4>
+                  {servicesLoading && (
+                    <p className="billing-muted" role="status">
+                      Loading billable services…
+                    </p>
+                  )}
+                  {servicesError && (
+                    <p className="staff-inline-error" role="alert">
+                      Could not load billable services: {servicesError}
+                    </p>
+                  )}
+                  {!servicesLoading && !servicesError && billableServices.length === 0 && (
+                    <p className="billing-muted" role="status">
+                      No active billable services with a configured price are available. Ask an Admin to activate a service and set its price.
+                    </p>
+                  )}
                   {lines.map((line, index) => (
                     <div className="billing-line-editor" key={index}>
                       <select
@@ -563,7 +659,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                           <option
                             key={service.id}
                             value={service.id}
-                            disabled={!service.currentPrice}
+                            disabled={service.currentPrice === null}
                           >
                             {service.name} ·{" "}
                             {service.currentPrice === null
@@ -604,7 +700,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                     type="button"
                     className="billing-secondary"
                     onClick={addLine}
-                    disabled={!services.length}
+                    disabled={servicesLoading || billableServices.length === 0}
                   >
                     Add line item
                   </button>
@@ -621,7 +717,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                   </label>
                   <div className="billing-total">
                     Preview total{" "}
-                    <strong>₹{Math.max(0, preview - discount).toFixed(2)}</strong>
+                    <strong>₹{Math.max(0, Math.round((preview - discount + Number.EPSILON) * 100) / 100).toFixed(2)}</strong>
                   </div>
                   <button type="submit" disabled={busy || lines.length === 0}>
                     Save invoice draft
@@ -917,7 +1013,10 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                       onClick={() => {
                         if (window.confirm("Complete checkout for this encounter?")) {
                           void act(
-                            () => completeCheckout(invoice.id),
+                            async () => {
+                              await completeCheckout(invoice.id);
+                              setSelected((current) => current ? { ...current, checkoutStatus: "COMPLETE" } : current);
+                            },
                             "Checkout completed.",
                           );
                         }
@@ -933,7 +1032,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
         </section>
       </div>
 
-      {selected && (
+      {selected && invoiceHistoryState === "ready" && (
         <section className="billing-panel billing-checkout-review">
           <header>
             <div>
@@ -951,23 +1050,23 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
           <dl className="billing-checkout-summary">
             <div>
               <dt>Invoice total</dt>
-              <dd>₹{selected.invoiceTotal.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.invoiceTotal) ? `₹${selected.invoiceTotal.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Paid (net)</dt>
-              <dd>₹{selected.amountPaid.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.amountPaid) ? `₹${selected.amountPaid.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Refunds</dt>
-              <dd>₹{selected.refundedAmount.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.refundedAmount) ? `₹${selected.refundedAmount.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Adjustments</dt>
-              <dd>₹{selected.adjustmentAmount.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.adjustmentAmount) ? `₹${selected.adjustmentAmount.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div className="outstanding">
               <dt>Outstanding</dt>
-              <dd>₹{selected.outstandingBalance.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.outstandingBalance) ? `₹${selected.outstandingBalance.toFixed(2)}` : "Unavailable"}</dd>
             </div>
           </dl>
           {!selected.checkoutReady && (
@@ -983,7 +1082,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
         </section>
       )}
 
-      {invoices.length > 1 && (
+      {invoiceHistoryState === "ready" && invoices.length > 1 && (
         <section className="billing-panel">
           <h3>Invoice history</h3>
           {invoices.map((historyInvoice) => (
@@ -991,6 +1090,8 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
               type="button"
               className="billing-history-row"
               key={historyInvoice.id}
+              disabled={busy}
+              aria-pressed={invoice?.id === historyInvoice.id}
               onClick={() => setInvoice(historyInvoice)}
             >
               {historyInvoice.invoiceNumber} · {historyInvoice.status} · ₹

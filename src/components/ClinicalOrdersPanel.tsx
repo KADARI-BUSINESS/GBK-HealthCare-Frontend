@@ -1,3 +1,4 @@
+import { clinicCalendarDate } from "./common/clinicCalendarDate";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -21,15 +22,20 @@ import "./ClinicalOrdersPanel.css";
 const emptyItem = (): PrescriptionItem => ({
   medicineName: "",
   dosage: "",
-  route: "Oral",
+  route: "",
   frequency: "",
   duration: "",
   quantity: 1,
   instructions: "",
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: clinicCalendarDate(),
 });
-type Props = { queueEntryId: number; encounterStatus: string };
-function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
+function editableItem(item: PrescriptionItem): PrescriptionItem {
+  const copy = { ...item };
+  delete copy.id;
+  return copy;
+}
+type Props = { queueEntryId: number; encounterStatus: string; onDraftActivity: (active: boolean) => void };
+function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }: Props) {
   const [tab, setTab] = useState<
     "prescriptions" | "investigations" | "referrals"
   >("prescriptions");
@@ -43,6 +49,13 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [prescriptionDirty, setPrescriptionDirty] = useState(false);
+  const [investigationDirty, setInvestigationDirty] = useState(false);
+  const [referralDirty, setReferralDirty] = useState(false);
+  useEffect(() => {
+    onDraftActivity(busy || prescriptionDirty || investigationDirty || referralDirty);
+    return () => onDraftActivity(false);
+  }, [busy, investigationDirty, onDraftActivity, prescriptionDirty, referralDirty]);
   const canOrder = [
     "IN_CONSULTATION",
     "ON_HOLD",
@@ -91,8 +104,8 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
     setMessage("");
     try {
       await task();
-      await reload();
       setMessage(success);
+      await reload().catch(() => setError("The order was saved, but the order list could not refresh."));
       return true;
     } catch (e) {
       setError(
@@ -104,16 +117,20 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
     }
   }
   function startEdit(p?: Prescription) {
+    if (prescriptionDirty && !window.confirm("Discard the current unsaved prescription changes?")) return;
+    setPrescriptionDirty(false);
     setEditing(p?.status === "DRAFT" ? p.id : null);
     setSupersedes(null);
     setNotes(p?.notes || "");
-    setItems(p?.items.map(({ id: _id, ...item }) => item) || [emptyItem()]);
+    setItems(p?.items.map(editableItem) || [emptyItem()]);
   }
   function replace(p: Prescription) {
+    if (prescriptionDirty && !window.confirm("Discard the current unsaved prescription changes?")) return;
+    setPrescriptionDirty(true);
     setEditing(null);
     setSupersedes(p.id);
     setNotes(p.notes || "");
-    setItems(p.items.map(({ id: _id, ...item }) => item));
+    setItems(p.items.map(editableItem));
     setTab("prescriptions");
   }
   async function savePrescription(e: FormEvent) {
@@ -130,6 +147,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
       setSupersedes(null);
       setItems([emptyItem()]);
       setNotes("");
+      setPrescriptionDirty(false);
     }, "Prescription draft saved.");
   }
   async function saveInvestigation(e: FormEvent<HTMLFormElement>) {
@@ -147,8 +165,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
           }),
         "Investigation order created.",
       )
-    )
+    ) {
       form.reset();
+      setInvestigationDirty(false);
+    }
   }
   async function saveReferral(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -166,8 +186,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
           }),
         "Referral created.",
       )
-    )
+    ) {
       form.reset();
+      setReferralDirty(false);
+    }
   }
   return (
     <section
@@ -218,10 +240,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
           </button>
         ))}
       </nav>
-      {tab === "prescriptions" && (
-        <div className="clinical-orders-content">
+      <div className="clinical-orders-content" hidden={tab !== "prescriptions"}>
           <form
             className="clinical-order-form"
+            onChange={() => setPrescriptionDirty(true)}
             onSubmit={(e) => void savePrescription(e)}
           >
             <h5>
@@ -257,7 +279,6 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
                     <input
                       required
                       maxLength={120}
-                      placeholder="e.g. 500 mg"
                       value={item.dosage}
                       onChange={(e) =>
                         setItems((v) =>
@@ -288,7 +309,6 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
                     <input
                       required
                       maxLength={120}
-                      placeholder="e.g. twice daily"
                       value={item.frequency}
                       onChange={(e) =>
                         setItems((v) =>
@@ -306,7 +326,6 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
                     <input
                       required
                       maxLength={80}
-                      placeholder="e.g. 5 days"
                       value={item.duration}
                       onChange={(e) =>
                         setItems((v) =>
@@ -376,9 +395,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
                   <button
                     className="clinical-link-button"
                     type="button"
-                    onClick={() =>
-                      setItems((v) => v.filter((_, i) => i !== index))
-                    }
+                    onClick={() => {
+                      setPrescriptionDirty(true);
+                      setItems((v) => v.filter((_, i) => i !== index));
+                    }}
                   >
                     Remove medicine
                   </button>
@@ -388,7 +408,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
             <button
               className="clinical-link-button"
               type="button"
-              onClick={() => setItems((v) => [...v, emptyItem()])}
+              onClick={() => { setPrescriptionDirty(true); setItems((v) => [...v, emptyItem()]); }}
             >
               + Add medicine
             </button>
@@ -484,11 +504,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
             )}
           </div>
         </div>
-      )}
-      {tab === "investigations" && (
-        <div className="clinical-orders-content">
+      <div className="clinical-orders-content" hidden={tab !== "investigations"}>
           <form
             className="clinical-order-form"
+            onChange={() => setInvestigationDirty(true)}
             onSubmit={(e) => void saveInvestigation(e)}
           >
             <h5>New investigation</h5>
@@ -578,11 +597,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
             ))}
           </div>
         </div>
-      )}
-      {tab === "referrals" && (
-        <div className="clinical-orders-content">
+      <div className="clinical-orders-content" hidden={tab !== "referrals"}>
           <form
             className="clinical-order-form"
+            onChange={() => setReferralDirty(true)}
             onSubmit={(e) => void saveReferral(e)}
           >
             <h5>New referral</h5>
@@ -653,7 +671,6 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus }: Props) {
             ))}
           </div>
         </div>
-      )}
     </section>
   );
 }

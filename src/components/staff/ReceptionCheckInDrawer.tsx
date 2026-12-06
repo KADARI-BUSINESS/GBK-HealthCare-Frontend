@@ -1,0 +1,423 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { FocusEvent, FormEvent, KeyboardEvent, RefObject } from "react";
+import type { CheckInDetails } from "./recentCheckInHistory";
+import { createReceptionCheckInAttempt } from "../../api/receptionCheckInAttempt";
+import {
+  createReceptionCheckIn,
+  getScheduledFollowUps,
+  searchReceptionPatients,
+  type CheckInResult,
+  type NewPatientDraft,
+  type ReceptionDoctor,
+  type ReceptionFollowUp,
+  type ReceptionPatient,
+} from "../../api/reception";
+
+type Props = {
+  patient: CheckInPatient | null;
+  sourceFollowUp?: { followUpId: number; assignedDoctorId: number | null };
+  visitDate: string;
+  doctors: ReceptionDoctor[];
+  doctorsLoading: boolean;
+  preferredDoctorId: number | null;
+  trigger: HTMLElement;
+  fallbackFocus: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  onSuccess: (result: CheckInResult, details: CheckInDetails) => void;
+};
+
+export type CheckInPatient = Pick<ReceptionPatient, "patientId" | "fullName"> &
+  Partial<Pick<ReceptionPatient, "mobileNumber" | "age" | "gender">>;
+
+type VisitType = "NEW" | "FOLLOW_UP";
+type Field = HTMLInputElement | HTMLSelectElement;
+
+function fieldError(field: Field) {
+  if (field.name === "fullName" && !field.value.trim()) return "Enter the patient's full name.";
+  if (field.validity.patternMismatch) return "Enter a valid 10-digit Indian mobile number.";
+  if (field.name === "age" && !field.validity.valid) return "Enter a whole-number age from 0 to 130.";
+  if (field.validity.typeMismatch) return "Enter a valid email address.";
+  if (field.validity.valueMissing) return "This field is required.";
+  return field.validity.valid ? "" : field.validationMessage;
+}
+
+export default function ReceptionCheckInDrawer({
+  patient, sourceFollowUp, visitDate, doctors, doctorsLoading, preferredDoctorId, trigger, fallbackFocus, onClose, onSuccess,
+}: Props) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const initialFocus = useRef<HTMLInputElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  const previousField = useRef<HTMLElement | null>(null);
+  const errorNotice = useRef<HTMLParagraphElement>(null);
+  const duplicateNotice = useRef<HTMLParagraphElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const followUpRequest = useRef<Promise<ReceptionFollowUp[]> | null>(null);
+  const requestInFlight = useRef(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const [initialKey] = useState(() => crypto.randomUUID());
+  const requestKey = useRef(initialKey);
+  const duplicateCheckKey = useRef<string | null>(null);
+
+  const [selected, setSelected] = useState(patient);
+  const [draft, setDraft] = useState({
+    fullName: "", age: "", gender: "Male" as NewPatientDraft["gender"], visitDate, phone: "", email: "",
+  });
+  const [visitType, setVisitType] = useState<VisitType>(sourceFollowUp ? "FOLLOW_UP" : "NEW");
+  const [doctorId, setDoctorId] = useState<string | null>(null);
+  const [followUps, setFollowUps] = useState<ReceptionFollowUp[] | null>(null);
+  const [followUpId, setFollowUpId] = useState("");
+  const [followUpError, setFollowUpError] = useState("");
+  const [emergencyPriority, setEmergencyPriority] = useState(false);
+  const [emergencyNote, setEmergencyNote] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [attempt] = useState(() => createReceptionCheckInAttempt(createReceptionCheckIn));
+  const [recovering, setRecovering] = useState(false);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [duplicates, setDuplicates] = useState<ReceptionPatient[]>([]);
+  const defaultDoctor = doctors.find((doctor) => doctor.doctorId === sourceFollowUp?.assignedDoctorId)
+    ?? doctors.find((doctor) => doctor.doctorId === preferredDoctorId) ?? doctors[0];
+  const assignedDoctorId = doctorId ?? (defaultDoctor ? String(defaultDoctor.doctorId) : "");
+  const isNew = selected === null;
+  const blocked = submitting || closing;
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const fallback = fallbackFocus.current;
+    const root = document.documentElement;
+    const originalOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    element.showModal();
+    if (initialFocus.current) initialFocus.current.focus();
+    else element.querySelector<HTMLElement>("select:not(:disabled)")?.focus();
+    return () => {
+      window.clearTimeout(closeTimer.current);
+      element.close();
+      root.style.overflow = originalOverflow;
+      queueMicrotask(() => {
+        if (element.open) return;
+        const target = trigger.isConnected ? trigger : fallback;
+        if (target?.isConnected) target.focus();
+      });
+    };
+  }, [fallbackFocus, trigger]);
+
+  useLayoutEffect(() => {
+    if (!confirmDiscard) return;
+    const frame = requestAnimationFrame(() => keepEditing.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [confirmDiscard]);
+
+  useEffect(() => {
+    if (!selected || visitType !== "FOLLOW_UP") return;
+    let active = true;
+    followUpRequest.current ??= getScheduledFollowUps(selected.patientId);
+    void followUpRequest.current.then((items) => {
+      if (!active) return;
+      const options = sourceFollowUp ? items.filter((item) => item.followUpId === sourceFollowUp.followUpId) : items;
+      setFollowUps(options);
+      setFollowUpId(options[0] ? String(options[0].followUpId) : "");
+    }).catch((cause) => {
+      if (!active) return;
+      setFollowUps([]);
+      setFollowUpError(cause instanceof Error ? cause.message : "Could not load scheduled follow-ups.");
+    });
+    return () => { active = false; };
+  }, [selected, sourceFollowUp, visitType]);
+
+  useEffect(() => {
+    if (error) errorNotice.current?.focus();
+  }, [error]);
+
+  useEffect(() => {
+    if (!submitting && !recovering) return;
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [submitting, recovering]);
+
+  useEffect(() => {
+    if (duplicates.length) duplicateNotice.current?.focus();
+  }, [duplicates]);
+
+  function finish(callback: () => void) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      callback();
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = window.setTimeout(callback, 180);
+  }
+
+  function resumeEditing() {
+    setConfirmDiscard(false);
+    requestAnimationFrame(() => previousField.current?.focus());
+  }
+
+  function requestClose() {
+    if (requestInFlight.current || blocked || attempt.hasUnconfirmedAttempt()) return;
+    if (!dirty) {
+      finish(onClose);
+      return;
+    }
+    previousField.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setConfirmDiscard(true);
+  }
+
+  function handleEscape() {
+    if (confirmDiscard && !closing) resumeEditing();
+    else requestClose();
+  }
+
+  function handleDialogKeys(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      handleEscape();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>(
+      "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)",
+    )].filter((element) => element.getClientRects().length > 0);
+    const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
+    if (document.activeElement === edge || focusable.length === 0) {
+      event.preventDefault();
+      (event.shiftKey ? focusable.at(-1) : focusable[0])?.focus();
+    }
+  }
+
+  function change() {
+    requestKey.current = crypto.randomUUID();
+    setDirty(true);
+    setDuplicates([]);
+  }
+
+  function updateDraft<K extends keyof typeof draft>(name: K, value: (typeof draft)[K]) {
+    change();
+    setDraft((current) => ({ ...current, [name]: value }));
+  }
+
+  function validate(field: Field) {
+    setFields((current) => ({ ...current, [field.name]: fieldError(field) }));
+  }
+
+  function inputFeedback(name: string) {
+    return {
+      "aria-labelledby": `${titleId}-${name}-label`,
+      "aria-invalid": Boolean(fields[name]) || undefined,
+      "aria-describedby": fields[name] ? `${titleId}-${name}-error` : undefined,
+      onBlur: (event: FocusEvent<Field>) => {
+        if (event.currentTarget.value || fields[name]) validate(event.currentTarget);
+      },
+      onInput: (event: FormEvent<Field>) => {
+        if (fields[name]) validate(event.currentTarget);
+      },
+    };
+  }
+
+  function message(name: string) {
+    return fields[name] && <span className="reception-field-error" id={`${titleId}-${name}-error`}>{fields[name]}</span>;
+  }
+
+  function selectExistingPatient(match: ReceptionPatient) {
+    change();
+    setSelected(match);
+    setVisitType("NEW");
+    setFields({});
+    setError("");
+    requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("[name=visitType]")?.focus());
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (requestInFlight.current || blocked || confirmDiscard) return;
+    const retrying = attempt.hasUnconfirmedAttempt();
+    if (!retrying) {
+      if (doctorsLoading || !doctors.length || duplicates.length) return;
+      const controls = [...event.currentTarget.querySelectorAll<Field>("input, select")].filter((field) => field.willValidate);
+      const validation = Object.fromEntries(controls.map((field) => [field.name, fieldError(field)]));
+      setFields(validation);
+      const firstInvalid = controls.find((field) => validation[field.name]);
+      if (firstInvalid) {
+        requestAnimationFrame(() => firstInvalid.focus());
+        return;
+      }
+      if (visitType === "FOLLOW_UP" && !followUpId) return;
+    }
+
+    requestInFlight.current = true;
+    setSubmitting(true);
+    setError("");
+    const key = requestKey.current;
+    try {
+      if (!retrying && isNew && duplicateCheckKey.current !== key) {
+        const matches = await searchReceptionPatients(draft.phone);
+        const exactMatches = matches.filter((match) => match.mobileNumber.replace(/\D/g, "").slice(-10) === draft.phone);
+        if (exactMatches.length) {
+          setDuplicates(exactMatches);
+          return;
+        }
+        duplicateCheckKey.current = key;
+      }
+      const result = await (retrying ? attempt.retry() : attempt.submit({
+        encounterType: visitType, assignedDoctorId: Number(assignedDoctorId), requestKey: key,
+        ...(selected ? { patientId: selected.patientId } : { newPatient: { ...draft, age: Number(draft.age), email: draft.email.trim() || undefined } }),
+        ...(visitType === "FOLLOW_UP" ? { followUpId: Number(followUpId) } : {}),
+        emergencyPriority, emergencyNote: emergencyPriority ? emergencyNote.trim() || undefined : undefined,
+      }));
+      setRecovering(false);
+      const details: CheckInDetails = {
+        confirmedAt: new Date().toISOString(),
+        age: selected ? selected.age : Number(draft.age),
+        gender: selected ? selected.gender : draft.gender,
+      };
+      finish(() => onSuccess(result, details));
+    } catch (cause) {
+      const unconfirmed = attempt.hasUnconfirmedAttempt();
+      setRecovering(unconfirmed);
+      setError(cause instanceof TypeError
+        ? unconfirmed ? "Connection interrupted during check-in." : "Could not reach the server. Check your connection and try again."
+        : cause instanceof Error ? cause.message : "Patient check-in failed. Try again.");
+    } finally {
+      requestInFlight.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="reception-drawer" data-closing={closing || undefined}
+      aria-labelledby={titleId} aria-describedby={descriptionId} onKeyDown={handleDialogKeys}
+      onCancel={(event) => { event.preventDefault(); handleEscape(); }}>
+      <form className="reception-drawer-form" noValidate onSubmit={(event) => void submit(event)}>
+        <p className="reception-visually-hidden" role="status">{submitting ? "Submitting check-in…" : ""}</p>
+        <header className="reception-drawer-header">
+          <div>
+            <h2 id={titleId}>{confirmDiscard ? "Discard changes?" : isNew ? "New patient" : `Check in ${selected.fullName}`}</h2>
+            <p id={descriptionId}>{confirmDiscard ? "The information entered for this check-in will be cleared." : isNew ? "Register a patient and create their first visit." : [`Patient ID ${selected.patientId}`, selected.mobileNumber].filter(Boolean).join(" · ")}</p>
+          </div>
+          {!confirmDiscard && <button type="button" className="reception-drawer-close" aria-label="Close check-in drawer" disabled={blocked || recovering} onClick={requestClose}>×</button>}
+        </header>
+
+        <div className="reception-drawer-body" hidden={confirmDiscard}>
+          <fieldset className="reception-drawer-fields" disabled={blocked || recovering}>
+            {isNew && <section className="reception-drawer-section" aria-label="Patient information">
+              <h3>Patient information</h3>
+              <div className="reception-fields">
+                <label className="reception-field-wide"><span id={`${titleId}-fullName-label`}>Full name <span aria-hidden="true">*</span></span>
+                  <input ref={initialFocus} name="fullName" value={draft.fullName} onChange={(event) => updateDraft("fullName", event.target.value)} maxLength={120} required {...inputFeedback("fullName")} />
+                  {message("fullName")}
+                </label>
+                <label><span id={`${titleId}-age-label`}>Age <span aria-hidden="true">*</span></span>
+                  <input name="age" type="number" value={draft.age} onChange={(event) => updateDraft("age", event.target.value)} min={0} max={130} step={1} required {...inputFeedback("age")} />
+                  {message("age")}
+                </label>
+                <label><span>Gender <span aria-hidden="true">*</span></span>
+                  <select name="gender" value={draft.gender} onChange={(event) => updateDraft("gender", event.target.value as NewPatientDraft["gender"])} required>
+                    <option>Male</option><option>Female</option><option>Other</option>
+                  </select>
+                </label>
+                <label><span id={`${titleId}-phone-label`}>Mobile number <span aria-hidden="true">*</span></span>
+                  <input name="phone" type="tel" value={draft.phone} onChange={(event) => updateDraft("phone", event.target.value)} pattern="[6-9][0-9]{9}" maxLength={10} required {...inputFeedback("phone")} />
+                  {message("phone")}
+                </label>
+                <label><span id={`${titleId}-email-label`}>Email (optional)</span>
+                  <input name="email" type="email" value={draft.email} onChange={(event) => updateDraft("email", event.target.value)} maxLength={160} {...inputFeedback("email")} />
+                  {message("email")}
+                </label>
+              </div>
+            </section>}
+
+            <section className="reception-drawer-section" aria-label="Visit information">
+              <h3>Visit information</h3>
+              <div className="reception-fields">
+                {isNew && <label><span id={`${titleId}-visitDate-label`}>Visit date <span aria-hidden="true">*</span></span>
+                  <input name="visitDate" type="date" value={draft.visitDate} onChange={(event) => updateDraft("visitDate", event.target.value)} required {...inputFeedback("visitDate")} />
+                  {message("visitDate")}
+                </label>}
+                <label>Visit type
+                  <select name="visitType" value={visitType} disabled={isNew || Boolean(sourceFollowUp)} onChange={(event) => {
+                    change();
+                    followUpRequest.current = null;
+                    setVisitType(event.target.value as VisitType);
+                    setFollowUps(null);
+                    setFollowUpId("");
+                    setFollowUpError("");
+                  }}>
+                    <option value="NEW">New visit</option><option value="FOLLOW_UP">Follow-up visit</option>
+                  </select>
+                </label>
+                <label className={isNew ? "reception-field-wide" : undefined}><span id={`${titleId}-doctorId-label`}>Assign Doctor <span aria-hidden="true">*</span></span>
+                  <select name="doctorId" value={assignedDoctorId} onChange={(event) => { change(); setDoctorId(event.target.value); }} required {...inputFeedback("doctorId")}>
+                    <option value="">{doctorsLoading ? "Loading Doctors…" : "Select an approved Doctor"}</option>
+                    {doctors.map((doctor) => <option key={doctor.doctorId} value={doctor.doctorId}>{doctor.fullName}{doctor.specialization ? ` · ${doctor.specialization}` : ""}</option>)}
+                  </select>
+                  {message("doctorId")}
+                </label>
+                {visitType === "FOLLOW_UP" && <label className="reception-field-wide"><span id={`${titleId}-followUpId-label`}>Scheduled follow-up <span aria-hidden="true">*</span></span>
+                  <select name="followUpId" value={followUpId} disabled={Boolean(sourceFollowUp)} onChange={(event) => { change(); setFollowUpId(event.target.value); }} required {...inputFeedback("followUpId")}>
+                    <option value="">{followUps === null ? "Loading scheduled follow-ups…" : "Select the scheduled follow-up"}</option>
+                    {followUps?.map((item) => <option key={item.followUpId} value={item.followUpId}>{item.followUpDate}</option>)}
+                  </select>
+                  {message("followUpId")}
+                </label>}
+              </div>
+              {followUpError && <p className="reception-field-error" role="alert">{followUpError}</p>}
+              {visitType === "FOLLOW_UP" && followUps?.length === 0 && !followUpError && <p className="reception-empty" role="status">
+                {sourceFollowUp ? "This follow-up is no longer available for check-in. Close the drawer and refresh follow-ups." : "No unlinked scheduled follow-ups are available for this patient."}
+              </p>}
+              {!doctorsLoading && doctors.length === 0 && <p className="reception-inline-warning" role="alert">No approved and enabled Doctors are available. Ask an administrator to review Doctor status.</p>}
+              <label className="reception-emergency-toggle">
+                <input type="checkbox" checked={emergencyPriority} onChange={(event) => { change(); setEmergencyPriority(event.target.checked); }} />
+                <span><strong>Emergency priority</strong><small>Place this patient ahead in the nursing queue.</small></span>
+              </label>
+              {emergencyPriority && <label className="reception-emergency-note">Emergency note (optional)
+                <textarea value={emergencyNote} onChange={(event) => { change(); setEmergencyNote(event.target.value); }} rows={3} maxLength={1500} placeholder="Briefly describe the urgent concern" />
+              </label>}
+            </section>
+          </fieldset>
+          {duplicates.length > 0 && <div className="reception-duplicate-notice">
+            <p ref={duplicateNotice} tabIndex={-1} role="alert">This mobile number matches an existing record. Use that record if it belongs to this patient.</p>
+            <ul>{duplicates.map((match) => <li key={match.patientId}>
+              <span><strong>{match.fullName}</strong> · ID {match.patientId}</span>
+              <button type="button" className="reception-secondary-button" disabled={blocked} aria-label={`Use existing record for ${match.fullName}, patient ID ${match.patientId}`}
+                onClick={() => selectExistingPatient(match)}>Use existing record</button>
+            </li>)}</ul>
+          </div>}
+        </div>
+
+        <footer className="reception-drawer-footer">
+          {!confirmDiscard && (error || recovering) && <p ref={errorNotice} tabIndex={-1} className="reception-drawer-error" role="alert">
+            {recovering && <>Check-in is unconfirmed. Retry the same check-in. If it still cannot be confirmed, ask an administrator to reconcile it before creating another visit. </>}
+            {error}
+          </p>}
+          <div className="reception-form-actions">
+            {confirmDiscard ? <>
+              <button type="button" ref={keepEditing} className="reception-primary-button" disabled={closing} onClick={resumeEditing}>Keep editing</button>
+              <button type="button" className="reception-cancel" disabled={closing} onClick={() => finish(onClose)}>Discard changes</button>
+            </> : <>
+              <button type="button" className="reception-cancel" disabled={blocked || recovering} onClick={requestClose}>Cancel</button>
+              {duplicates.length > 0
+                ? <button type="button" className="reception-secondary-button" disabled={blocked} onClick={() => {
+                  duplicateCheckKey.current = requestKey.current;
+                  setDuplicates([]);
+                  requestAnimationFrame(() => submitButton.current?.focus());
+                }}>Different patient</button>
+                : <button ref={submitButton} type="submit" className="reception-primary-button" disabled={blocked || (!recovering && (doctorsLoading || !doctors.length || (visitType === "FOLLOW_UP" && (!followUps?.length || Boolean(followUpError)))))}>
+                  {submitting ? "Checking in…" : recovering ? "Retry same check-in" : isNew ? "Register & check in" : "Confirm check-in"}
+                </button>}
+            </>}
+          </div>
+        </footer>
+      </form>
+    </dialog>
+  );
+}

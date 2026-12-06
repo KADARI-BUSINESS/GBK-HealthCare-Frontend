@@ -1,4 +1,4 @@
-﻿import {
+import {
   Fragment,
   memo,
   useCallback,
@@ -162,7 +162,7 @@ function PatientRecords({
   const columns = useColumnVisibility("doctor", doctorId, "patient-records", patientRecordColumns);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
 
@@ -207,6 +207,54 @@ function PatientRecords({
     Record<number, string>
   >({});
 
+  const visitRequest = useRef<AbortController | null>(null);
+  const historyPatientId = useRef<number | null>(null);
+  useEffect(() => () => visitRequest.current?.abort(), []);
+
+  const loadPatientVisits = useCallback(async (patient: Patient) => {
+    visitRequest.current?.abort();
+    const controller = new AbortController();
+    visitRequest.current = controller;
+    const { signal } = controller;
+    const headers = { Accept: "application/json", Authorization: `Bearer ${accessToken}` };
+    setIsLoadingVisits(true);
+    setVisitError("");
+    setFollowUpLoadError("");
+    setFollowUpsByVisit({});
+    try {
+      const response = await authenticatedFetch(`${PATIENT_API_URL}/${patient.id}/visits`, { headers, signal });
+      if (!response.ok) throw new Error(`Unable to load visit history (HTTP ${response.status}).`);
+      const loadedVisits: unknown = await response.json();
+      if (!Array.isArray(loadedVisits)) throw new Error("The server returned an unexpected visit history.");
+      if (signal.aborted) return;
+      setVisits(loadedVisits as PatientVisit[]);
+      if (loadedVisits.length > 0) {
+        try {
+          const followUps = await authenticatedFetch(`${FOLLOW_UP_API_URL}/patients/${patient.id}/follow-ups`, { headers, signal });
+          if (!followUps.ok) throw new Error(`Unable to load follow-ups (HTTP ${followUps.status}).`);
+          const data: unknown = await followUps.json();
+          if (!Array.isArray(data)) throw new Error("The server returned an unexpected follow-up list.");
+          const grouped: Record<number, PatientFollowUp[]> = {};
+          for (const item of data as PatientFollowUp[]) (grouped[item.visitId] ??= []).push(item);
+          if (!signal.aborted) setFollowUpsByVisit(grouped);
+        } catch (error) {
+          if (!signal.aborted) setFollowUpLoadError(error instanceof Error ? error.message : "Unable to load follow-up information.");
+        }
+      }
+    } catch (error) {
+      if (!signal.aborted) setVisitError(error instanceof Error ? error.message : "Unable to load visit history.");
+    } finally {
+      if (!signal.aborted) setIsLoadingVisits(false);
+    }
+  }, [accessToken]);
+
+  const viewPatientHistory = useCallback(async (patient: Patient) => {
+    historyPatientId.current = patient.id;
+    setSelectedPatient(patient);
+    setVisits([]);
+    await loadPatientVisits(patient);
+  }, [loadPatientVisits]);
+
   useEffect(() => {
     const controller = new AbortController();
     const sequence = ++requestSequence.current;
@@ -217,7 +265,7 @@ function PatientRecords({
 
       try {
         let deepLinkedPatient: Patient | null = null;
-        if (initialPatientId) {
+        if (initialPatientId || initialVisitId) {
           let patientId = initialPatientId;
           if (initialVisitId) {
             const visitResponse = await authenticatedFetch(
@@ -245,6 +293,7 @@ function PatientRecords({
               throw new Error("The requested visit could not be verified.");
             patientId = visit.patientId;
           }
+          if (!patientId) throw new Error("The requested patient could not be verified.");
           const patientResponse = await authenticatedFetch(
             `${PATIENT_API_URL}/${patientId}`,
             {
@@ -359,6 +408,7 @@ function PatientRecords({
     selectedGender,
     initialPatientId,
     initialVisitId,
+    viewPatientHistory,
   ]);
 
   const startRecord = totalElements === 0 ? 0 : currentPage * pageSize + 1;
@@ -367,108 +417,6 @@ function PatientRecords({
     setSearchTerm(value);
     setCurrentPage(0);
   }, []);
-
-  async function loadVisitFollowUps(patientId: number) {
-    setFollowUpLoadError("");
-    const response = await authenticatedFetch(
-      `${FOLLOW_UP_API_URL}/patients/${patientId}/follow-ups`,
-      {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(
-        `Unable to load follow-ups for patient ${patientId} (HTTP ${response.status}).`,
-      );
-    }
-
-    const data: unknown = await response.json();
-    if (!Array.isArray(data)) {
-      throw new Error("The server returned an unexpected follow-up list.");
-    }
-
-    const next: Record<number, PatientFollowUp[]> = {};
-    (data as PatientFollowUp[]).forEach((followUp) => {
-      (next[followUp.visitId] ??= []).push(followUp);
-    });
-
-    setFollowUpsByVisit(next);
-  }
-
-  async function loadPatientVisits(patient: Patient) {
-    setIsLoadingVisits(true);
-
-    setVisitError("");
-
-    setFollowUpLoadError("");
-
-    setFollowUpsByVisit({});
-
-    try {
-      const response = await authenticatedFetch(
-        `${PATIENT_API_URL}/${patient.id}/visits`,
-        {
-          method: "GET",
-
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          `Unable to load visit history (HTTP ${response.status}).`,
-        );
-      }
-
-      const data: unknown = await response.json();
-
-      if (!Array.isArray(data)) {
-        throw new Error("The server returned an unexpected visit history.");
-      }
-
-      const loadedVisits = data as PatientVisit[];
-
-      setVisits(loadedVisits);
-
-      if (loadedVisits.length > 0) {
-        try {
-          await loadVisitFollowUps(patient.id);
-        } catch (error) {
-          setFollowUpLoadError(
-            error instanceof Error
-              ? error.message
-              : "Unable to load follow-up information.",
-          );
-        }
-      }
-    } catch (error) {
-      setVisitError(
-        error instanceof Error
-          ? error.message
-          : "An unexpected error occurred while loading visit history.",
-      );
-    } finally {
-      setIsLoadingVisits(false);
-    }
-  }
-
-  async function viewPatientHistory(patient: Patient) {
-    setSelectedPatient(patient);
-
-    setVisits([]);
-
-    setFollowUpsByVisit({});
-
-    await loadPatientVisits(patient);
-  }
 
   async function saveVisitFollowUp(visit: PatientVisit) {
     const followUpDate = followUpDateInputs[visit.id] ?? "";
@@ -525,7 +473,7 @@ function PatientRecords({
       setFollowUpDateInputs((previous) => ({ ...previous, [visit.id]: "" }));
       setFollowUpNoteInputs((previous) => ({ ...previous, [visit.id]: "" }));
 
-      if (selectedPatient) {
+      if (selectedPatient && historyPatientId.current === selectedPatient.id) {
         await loadPatientVisits(selectedPatient);
       }
     } catch (error) {
@@ -592,13 +540,14 @@ function PatientRecords({
   }
 
   function formatDate(date?: string | null) {
-    if (!date) return "â€”";
+    if (!date) return "—";
 
-    const parts = date.split("-");
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
 
-    if (parts.length !== 3) return date;
+    if (!parts) return date;
 
-    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    const calendarDate = new Date(date + "T00:00:00Z");
+    return Number.isFinite(calendarDate.getTime()) ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(calendarDate) : date;
   }
 
   function getVisitFollowUps(visitId: number) {
@@ -652,11 +601,11 @@ function PatientRecords({
   }
 
   return (
-    <section className="patient-records">
-      <h2>Patient Records</h2>
+    <section className="patient-records" aria-labelledby="patient-records-title">
+      <h2 id="patient-records-title">Patient records</h2>
 
       <p>
-        View registered patients and their read-only clinical visit history.
+        Search your accessible patient records and review prior visits.
       </p>
 
       <div className="records-toolbar">
@@ -690,7 +639,7 @@ function PatientRecords({
               : "Export all matching patient records to CSV"
           }
         >
-          {isExportingCsv ? "Exportingâ€¦" : "Export CSV"}
+          {isExportingCsv ? "Exporting…" : "Export CSV"}
         </button>
         <ColumnVisibilityManager portal="doctor" columns={patientRecordColumns} isVisible={columns.isVisible} visibleCount={columns.visibleCount} onColumnVisibleChange={columns.setColumnVisible} onShowAll={columns.showAll} onReset={columns.resetToDefault} />
       </div>
@@ -707,7 +656,7 @@ function PatientRecords({
           : `Showing ${startRecord}-${endRecord} of ${totalElements} patients`}
         {isLoading && patients.length > 0 && (
           <span className="records-loading-indicator" role="status">
-            Updating recordsâ€¦
+            Updating records…
           </span>
         )}
       </p>
@@ -814,6 +763,9 @@ function PatientRecords({
                               type="button"
                               className="records-retry-button"
                               onClick={() => {
+                                visitRequest.current?.abort();
+                                historyPatientId.current = null;
+                                setIsLoadingVisits(false);
                                 setSelectedPatient(null);
 
                                 setVisits([]);
@@ -895,22 +847,22 @@ function PatientRecords({
 
                                       <p>
                                         <strong>Doctor:</strong>{" "}
-                                        {visit.doctor || "â€”"}
+                                        {visit.doctor || "—"}
                                       </p>
 
                                       <p>
                                         <strong>Chief complaints:</strong>{" "}
-                                        {visit.chiefComplaints || "â€”"}
+                                        {visit.chiefComplaints || "—"}
                                       </p>
 
                                       <p>
                                         <strong>Present illness:</strong>{" "}
-                                        {visit.presentIllness || "â€”"}
+                                        {visit.presentIllness || "—"}
                                       </p>
 
                                       <p>
                                         <strong>Diagnosis:</strong>{" "}
-                                        {visit.diagnosis || "â€”"}
+                                        {visit.diagnosis || "—"}
                                       </p>
 
                                       <h5>Vital Signs</h5>
@@ -918,21 +870,21 @@ function PatientRecords({
                                       <div className="patient-visit-vitals">
                                         <span>
                                           Temperature:{" "}
-                                          {visit.temperature ?? "â€”"} Â°F
+                                          {visit.temperature ?? "—"} °F
                                         </span>
 
                                         <span>
-                                          Pulse: {visit.pulseRate ?? "â€”"} bpm
+                                          Pulse: {visit.pulseRate ?? "—"} bpm
                                         </span>
 
                                         <span>
-                                          SpOâ‚‚: {visit.spo2 ?? "â€”"}%
+                                          SpO₂: {visit.spo2 ?? "—"}%
                                         </span>
 
                                         <span>
                                           Blood pressure:{" "}
-                                          {visit.bpSystolic ?? "â€”"}/
-                                          {visit.bpDiastolic ?? "â€”"}
+                                          {visit.bpSystolic ?? "—"}/
+                                          {visit.bpDiastolic ?? "—"}
                                         </span>
                                       </div>
 
@@ -940,22 +892,22 @@ function PatientRecords({
 
                                       <p>
                                         <strong>General:</strong>{" "}
-                                        {visit.generalExamination || "â€”"}
+                                        {visit.generalExamination || "—"}
                                       </p>
 
                                       <p>
                                         <strong>Heart:</strong>{" "}
-                                        {visit.heartExamination || "â€”"}
+                                        {visit.heartExamination || "—"}
                                       </p>
 
                                       <p>
                                         <strong>Lungs:</strong>{" "}
-                                        {visit.lungsExamination || "â€”"}
+                                        {visit.lungsExamination || "—"}
                                       </p>
 
                                       <p>
                                         <strong>Abdomen:</strong>{" "}
-                                        {visit.abdomenExamination || "â€”"}
+                                        {visit.abdomenExamination || "—"}
                                       </p>
 
                                       {visit.rectalExamination && (
@@ -967,7 +919,7 @@ function PatientRecords({
 
                                       <h5>Treatment Plan</h5>
 
-                                      <p>{visit.treatmentPlan || "â€”"}</p>
+                                      <p>{visit.treatmentPlan || "—"}</p>
 
                                       <h5>Follow-up Assessment</h5>
 

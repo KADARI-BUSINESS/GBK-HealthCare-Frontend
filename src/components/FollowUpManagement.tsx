@@ -1,3 +1,5 @@
+import { clinicCalendarDate } from "./common/clinicCalendarDate";
+import { scheduleEffect } from "./common/scheduleEffect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FOLLOW_UP_API_URL } from "../config/api";
@@ -64,17 +66,6 @@ const FOLLOW_UP_FILTERS: { value: FollowUpFilter; label: string }[] = [
   { value: "missed", label: "Missed" },
   { value: "all", label: "All follow-ups" },
 ];
-
-function localDateKey(date: Date): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
 
 function formatDate(value?: string | null): string {
   if (!value) return "—";
@@ -156,7 +147,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
       const items = menuRef.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']:not(:disabled)");
       if (!items?.length) return;
       const current = Array.from(items).indexOf(document.activeElement as HTMLButtonElement);
-      let next = current;
+      let next: number;
       if (event.key === "ArrowDown") next = (current + 1 + items.length) % items.length;
       else if (event.key === "ArrowUp") next = (current - 1 + items.length) % items.length;
       else if (event.key === "Home") next = 0;
@@ -218,9 +209,9 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
       nextRows.sort((a, b) =>
         b.followUp.followUpDate.localeCompare(a.followUp.followUpDate),
       );
-      setRows(nextRows);
+      if (!signal.aborted) setRows(nextRows);
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
+      if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -231,14 +222,12 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
     }
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadFollowUps(controller.signal);
-    return () => controller.abort();
-  }, [accessToken, loadFollowUps, retry]);
+  useEffect(() => scheduleEffect((signal) => { void loadFollowUps(signal); }), [accessToken, loadFollowUps, retry]);
 
-  useEffect(() => {
-    if (!initialFollowUpId || isLoading || errorMessage) return;
+  const visitedTarget = useRef<number | null>(null);
+  useEffect(() => scheduleEffect(() => {
+    if (!initialFollowUpId || isLoading || errorMessage || visitedTarget.current === initialFollowUpId) return;
+    visitedTarget.current = initialFollowUpId;
     setFilter("all");
     const target = rows.find(({ followUp }) => followUp.id === initialFollowUpId);
     if (!target) {
@@ -248,9 +237,9 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
     setTargetMessage("");
     if (target.followUp.status.toUpperCase() === "SCHEDULED") beginReschedule(target);
     window.requestAnimationFrame(() => document.getElementById(`follow-up-${initialFollowUpId}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
-  }, [initialFollowUpId, isLoading, errorMessage, rows]);
+  }), [initialFollowUpId, isLoading, errorMessage, rows]);
 
-  const today = localDateKey(new Date());
+  const today = clinicCalendarDate();
   const visibleRows = useMemo(
     () => rows.filter(({ followUp }) => {
       const status = followUp.status.toUpperCase();
@@ -282,7 +271,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
     setActionError("");
     try {
       let path = `${FOLLOW_UP_API_URL}/follow-ups/${followUpId}`;
-      let method = "PUT";
+      const method = "PUT";
       let body: string | undefined;
       if (action === "reschedule") {
         if (!editDate) {

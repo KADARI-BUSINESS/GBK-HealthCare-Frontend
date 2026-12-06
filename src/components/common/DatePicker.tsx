@@ -50,10 +50,6 @@ export default function DatePicker({ id, value, onChange, label, placeholder = "
   const lastYear = Math.max(new Date().getFullYear() + 50, month.getFullYear());
 
   useEffect(() => {
-    if (value) setMonth(new Date(dateFromKey(value).getFullYear(), dateFromKey(value).getMonth(), 1));
-  }, [value]);
-
-  useEffect(() => {
     if (!open) return;
     const outside = (event: MouseEvent) => {
       if (root.current && event.target instanceof Node && !root.current.contains(event.target)) setOpen(false);
@@ -71,6 +67,16 @@ export default function DatePicker({ id, value, onChange, label, placeholder = "
   }, [open, month, focusDate]);
 
   const isAllowed = (key: string) => (!minDate || key >= minDate) && (!maxDate || key <= maxDate);
+  function toggleCalendar() {
+    if (!open) {
+      const selected = value || today;
+      const focus = minDate && selected < minDate ? minDate : maxDate && selected > maxDate ? maxDate : selected;
+      const date = dateFromKey(focus);
+      setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+      setFocusDate(focus);
+    }
+    setOpen(!open);
+  }
   const choose = (key: string) => {
     if (!isAllowed(key)) return;
     onChange(key);
@@ -97,7 +103,7 @@ export default function DatePicker({ id, value, onChange, label, placeholder = "
 
   return <div className="gbk-date-picker" ref={root}>
     {name && <input type="hidden" name={name} value={value} />}
-    <button ref={trigger} id={id} type="button" className={`follow-up-date-trigger${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}${required ? ", required" : ""}: ${value ? displayDate(value) : placeholder}`} disabled={disabled} onClick={() => { setFocusDate(value || today); setOpen((current) => !current); }}>
+    <button ref={trigger} id={id} type="button" className={`follow-up-date-trigger${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}${required ? ", required" : ""}: ${value ? displayDate(value) : placeholder}`} disabled={disabled} onClick={toggleCalendar}>
       <span className="follow-up-date-trigger-icon" aria-hidden="true">▦</span>
       <span className={value ? "has-date" : "placeholder-date"}>{value ? displayDate(value) : placeholder}</span>
       <span className="follow-up-date-trigger-action">{open ? "Close" : "Select date"}</span>

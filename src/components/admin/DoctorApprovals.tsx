@@ -1,3 +1,4 @@
+import { scheduleEffect } from "../common/scheduleEffect";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminApiError, loadPendingDoctorApprovals, updateDoctorApproval, type AdminDoctor } from "../../api/adminManagement";
 import Pagination from "../common/Pagination";
@@ -14,7 +15,7 @@ const approvalColumns: TableColumn[] = [
 function DoctorApprovals({ adminIdentity }: { adminIdentity: string }) {
   type ApprovalDecision = { doctor: AdminDoctor; approvalStatus: "APPROVED" | "REJECTED" };
   const [doctors, setDoctors] = useState<AdminDoctor[]>([]);
-  const [page, setPage] = useState(0);
+  const [requestedPage, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(5);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -35,15 +36,11 @@ function DoctorApprovals({ adminIdentity }: { adminIdentity: string }) {
     finally { setLoading(false); setRefreshing(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => scheduleEffect(() => { void load(); }), [load]);
 
   const totalPages = Math.ceil(doctors.length / pageSize);
+  const page = Math.min(requestedPage, Math.max(0, totalPages - 1));
   const visibleDoctors = doctors.slice(page * pageSize, (page + 1) * pageSize);
-
-  useEffect(() => {
-    if (totalPages === 0 && page !== 0) setPage(0);
-    else if (totalPages > 0 && page >= totalPages) setPage(totalPages - 1);
-  }, [page, totalPages]);
 
   useEffect(() => {
     const dialog = dialogRef.current;

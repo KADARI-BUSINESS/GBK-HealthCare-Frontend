@@ -1,3 +1,4 @@
+import { scheduleEffect } from "../common/scheduleEffect";
 import { useCallback, useEffect, useState } from "react";
 import { loadApprovalHistory, type AdminApprovalHistory } from "../../api/adminManagement";
 import ColumnVisibilityManager from "../common/ColumnVisibilityManager";
@@ -19,22 +20,23 @@ function DoctorApprovalHistory({ adminIdentity }: { adminIdentity: string }) {
   const [retry, setRetry] = useState(0);
   const columns = useColumnVisibility("admin", adminIdentity, "approval-history", historyColumns);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError("");
     try {
       const result = await loadApprovalHistory(page, 5);
+      if (signal.aborted) return;
       setItems(result.content);
       setHasNext(result.hasNext);
       setTotal(result.totalElements);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load approval history.");
+      if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load approval history.");
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, [page, retry]);
+  }, [page]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => scheduleEffect((signal) => { void load(signal); }), [load, retry]);
 
   return (
     <section className="management-page" aria-labelledby="approval-history-title">

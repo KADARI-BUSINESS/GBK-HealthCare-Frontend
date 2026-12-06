@@ -1,13 +1,15 @@
+import { clinicCalendarDate } from "./components/common/clinicCalendarDate";
+import { getDoctorOpdQueue, type DoctorOpdQueueItem } from "./api/doctorOpd";
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
+import "./DoctorPortal.css";
 import { API_BASE_URL } from "./config/api";
+import { scheduleEffect } from "./components/common/scheduleEffect";
 import DoctorLogin from "./components/DoctorLogin";
 import Navbar from "./components/Navbar";
-import PatientRegistration from "./components/PatientRegistration";
 import PatientRecords from "./components/PatientRecords";
 import FollowUpManagement from "./components/FollowUpManagement";
 import TodaysVisits from "./components/TodaysVisits";
-import DoctorDirectory from "./components/DoctorDirectory";
 import AppearanceSettings from "./components/AppearanceSettings";
 import DoctorOpdWorkspace from "./components/DoctorOpdWorkspace";
 import { ACCENT_THEME_STORAGE_KEY, DEFAULT_ACCENT_THEME, isAccentThemeId, type AccentThemeId } from "./theme";
@@ -19,7 +21,7 @@ import {
   type DashboardStats,
 } from "./dashboardStatsCache";
 
-export type Section = "dashboard" | "registration" | "records" | "follow-ups" | "todays-visits" | "consultation-queue" | "doctors" | "settings";
+export type Section = "dashboard" | "records" | "follow-ups" | "todays-visits" | "consultation-queue" | "settings";
 
 type DashboardActivity = {
   id: number;
@@ -120,14 +122,6 @@ const summaryCards: {
     destination: "todays-visits",
   },
   {
-    label: "Enabled Doctor Accounts",
-    stat: "availableDoctors",
-    icon: "doctor",
-    tone: "teal",
-    action: "View",
-    destination: "doctors",
-  },
-  {
     label: "Pending Follow-ups",
     stat: "pendingFollowUps",
     icon: "clipboard",
@@ -150,7 +144,8 @@ function App() {
   }, [accentTheme]);
   const initialParams = new URLSearchParams(window.location.search);
   const initialSection = initialParams.get("section");
-  const [activeSection, setActiveSection] = useState<Section>(initialSection === "records" || initialSection === "follow-ups" ? initialSection : "dashboard");
+  const [activeSection, setActiveSection] = useState<Section>(initialSection === "records" || initialSection === "follow-ups" || initialSection === "todays-visits" || initialSection === "consultation-queue" ? initialSection : "dashboard");
+  const consultationLeaveGuard = useRef<(() => boolean) | null>(null);
   const [activityTarget, setActivityTarget] = useState<{ type: "patient" | "visit" | "follow-up"; id: number } | null>(() => {
     for (const [key, type] of [["patientId", "patient"], ["visitId", "visit"], ["followUpId", "follow-up"]] as const) {
       const id = Number(initialParams.get(key));
@@ -162,7 +157,7 @@ function App() {
     const restoreLocation = () => {
       const params = new URLSearchParams(window.location.search);
       const section = params.get("section");
-      setActiveSection(section === "records" || section === "follow-ups" ? section : "dashboard");
+      setActiveSection(section === "records" || section === "follow-ups" || section === "todays-visits" || section === "consultation-queue" ? section : "dashboard");
       const pair = params.has("patientId") ? ["patient", "patientId"] as const : params.has("visitId") ? ["visit", "visitId"] as const : params.has("followUpId") ? ["follow-up", "followUpId"] as const : null;
       const id = pair ? Number(params.get(pair[1])) : NaN;
       setActivityTarget(pair && Number.isSafeInteger(id) && id > 0 ? { type: pair[0], id } : null);
@@ -193,8 +188,6 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    setAuthInitialized(false);
-    setAuthError(false);
     void restoreSession().then((session) => {
       if (!active) return;
       if (session) {
@@ -212,16 +205,10 @@ function App() {
   }, [authRetry]);
 
   useEffect(() => {
-    if (!accessToken) {
-      setDoctorProfile(null);
-      setProfileLoading(true);
-      return;
-    }
+    if (!accessToken) return;
 
     let active = true;
     const controller = new AbortController();
-    setDoctorProfile(null);
-    setProfileLoading(true);
 
     authenticatedFetch(`${API_BASE_URL}/api/doctors/me`, {
       headers: { Accept: "application/json" },
@@ -274,7 +261,7 @@ function App() {
   }, []);
 
   async function signOut() {
-    if (signingOut) return;
+    if (signingOut || consultationLeaveGuard.current?.() === false) return;
     setSigningOut(true);
     setProfileMenuOpen(false);
     setLogoutError("");
@@ -351,38 +338,36 @@ function App() {
 
   const pageInfo: Record<Section, { title: string; description: string }> = {
     dashboard: {
-      title: "Dashboard",
+      title: "Overview",
       description: "Overview of your healthcare workspace",
-    },
-    registration: {
-      title: "Patient Registration",
-      description: "Create and maintain patient medical profiles",
     },
     records: {
       title: "Patient Records",
       description: "Search and manage registered patient information",
     },
     "follow-ups": {
-      title: "Follow-up Management",
+      title: "Follow-ups",
       description: "Schedule and manage patient follow-up appointments",
     },
     "todays-visits": {
-      title: "Today's Visits",
+      title: "Consultations",
       description: "Visits recorded for today",
     },
     "consultation-queue": {
-      title: "Consultation Queue",
+      title: "Consultations",
       description: "Assigned outpatient encounters ready for consultation",
-    },
-    doctors: {
-      title: "Doctor Directory",
-      description: "Doctor accounts in the healthcare workspace",
     },
     settings: {
       title: "Account Settings",
       description: "Personalize your healthcare workspace",
     },
   };
+  useEffect(() => {
+    if (doctorProfile && accessToken && ["/login", "/doctor/login"].includes(window.location.pathname)) {
+      window.history.replaceState(window.history.state, "", "/dashboard");
+    }
+  }, [doctorProfile, accessToken]);
+
   if (!authInitialized) {
     return <main className="doctor-login-page" aria-busy="true" aria-live="polite"><div style={{ gridColumn: "1 / -1", display: "grid", placeItems: "center" }}>Restoring secure session…</div></main>;
   }
@@ -391,7 +376,7 @@ function App() {
       <main className="doctor-login-page" aria-live="polite">
         <div style={{ gridColumn: "1 / -1", display: "grid", placeContent: "center", justifyItems: "center", gap: 12 }}>
           <p role="alert">Could not verify your session. Check your connection and try again.</p>
-          <button type="button" onClick={() => setAuthRetry((retry) => retry + 1)}>Retry</button>
+          <button type="button" onClick={() => { setAuthInitialized(false); setAuthError(false); setAuthRetry((retry) => retry + 1); }}>Retry</button>
         </div>
       </main>
     );
@@ -523,7 +508,20 @@ function App() {
           </div>
         </header>
 
-        <main className="page-content">
+        <main className="page-content doctor-portal-content">
+          {(activeSection === "consultation-queue" || activeSection === "todays-visits") && (
+            <nav className="workspace-section-nav doctor-consultation-nav" aria-label="Consultation views">
+              <button type="button" aria-pressed={activeSection === "consultation-queue"} onClick={() => setActiveSection("consultation-queue")}>Assigned queue</button>
+              <button type="button" aria-pressed={activeSection === "todays-visits"} onClick={() => setActiveSection("todays-visits")}>Today's visits</button>
+            </nav>
+          )}
+          <div hidden={activeSection !== "consultation-queue"}>
+            <DoctorOpdWorkspace active={activeSection === "consultation-queue"} leaveGuard={consultationLeaveGuard}
+              onOpenVisit={(id) => {
+                setActivityTarget({ type: "visit", id });
+                setActiveSection("records");
+              }} />
+          </div>
           {activeSection === "dashboard" ? (
             <Dashboard onNavigate={setActiveSection} accessToken={accessToken} doctorEmail={doctorProfile.email} onActivityNavigate={(activity) => {
               const validId = Number.isSafeInteger(activity.entityId) && activity.entityId > 0;
@@ -541,18 +539,14 @@ function App() {
               setActivityTarget({ type, id: activity.entityId });
               setActiveSection(section);
             }} />
-          ) : activeSection === "registration" ? (
-            <PatientRegistration accessToken={accessToken} />
           ) : activeSection === "records" ? (
-            <PatientRecords accessToken={accessToken} doctorId={doctorProfile.doctorId} initialPatientId={activityTarget?.type === "patient" || activityTarget?.type === "visit" ? activityTarget.id : undefined} initialVisitId={activityTarget?.type === "visit" ? activityTarget.id : undefined} />
+            <PatientRecords accessToken={accessToken} doctorId={doctorProfile.doctorId} initialPatientId={activityTarget?.type === "patient" ? activityTarget.id : undefined} initialVisitId={activityTarget?.type === "visit" ? activityTarget.id : undefined} />
           ) : activeSection === "follow-ups" ? (
             <FollowUpManagement accessToken={accessToken} doctorId={doctorProfile.doctorId} initialFollowUpId={activityTarget?.type === "follow-up" ? activityTarget.id : undefined} />
           ) : activeSection === "todays-visits" ? (
             <TodaysVisits accessToken={accessToken} doctorId={doctorProfile.doctorId} />
           ) : activeSection === "consultation-queue" ? (
-            <DoctorOpdWorkspace />
-          ) : activeSection === "doctors" ? (
-            <DoctorDirectory accessToken={accessToken} doctorId={doctorProfile.doctorId} />
+            null
           ) : (
             <AppearanceSettings selectedTheme={accentTheme} onSelectTheme={(theme) => setAccentTheme(theme)} onReset={() => setAccentTheme(DEFAULT_ACCENT_THEME)} />
           )}
@@ -633,6 +627,34 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
     | { status: "error"; message: string }
     | { status: "ready"; stats: DashboardStats }
   >({ status: "loading" });
+  const [dueToday, setDueToday] = useState<number | "unavailable" | null>(null);
+  useEffect(() => scheduleEffect(signal => {
+    void authenticatedFetch(`${API_BASE_URL}/api/follow-ups/upcoming`, { signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Follow-ups unavailable");
+        const rows = await response.json() as { followUpDate: string }[];
+        if (!Array.isArray(rows) || rows.some(row => typeof row?.followUpDate !== "string")) {
+          throw new Error("Unexpected follow-up response");
+        }
+        const today = clinicCalendarDate();
+        if (!signal.aborted) setDueToday(rows.filter(row => row.followUpDate === today).length);
+      })
+      .catch(() => { if (!signal.aborted) setDueToday("unavailable"); });
+  }), [doctorEmail]);
+
+  const [queue, setQueue] = useState<DoctorOpdQueueItem[] | null>(null);
+  const [queueError, setQueueError] = useState(false);
+  const [queueRetry, setQueueRetry] = useState(0);
+
+  useEffect(() => scheduleEffect(signal => {
+    setQueue(null);
+    setQueueError(false);
+    void getDoctorOpdQueue(signal).then(items => {
+      if (!Array.isArray(items)) throw new Error("Unexpected queue response");
+      if (!signal.aborted) setQueue(items);
+    }).catch(() => { if (!signal.aborted) setQueueError(true); });
+  }), [doctorEmail, queueRetry]);
+
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -641,23 +663,24 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
     return () => window.removeEventListener("gbk-dashboard-stats-invalidated", invalidate);
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect((signal) => {
     const cachedStats = getCachedDashboardStats(doctorEmail);
     if (cachedStats) {
       setRequest({ status: "ready", stats: cachedStats });
       return;
     }
-    const controller = new AbortController();
+    setRequest({ status: "loading" });
 
     authenticatedFetch(`${API_BASE_URL}/api/dashboard/stats`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      signal: controller.signal,
+      signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Statistics unavailable (HTTP ${response.status}).`);
         return response.json() as Promise<DashboardStats>;
       })
       .then((data) => {
+        if (signal.aborted) return;
         const fields: (keyof DashboardStats)[] = [
           "totalPatients", "todaysVisits", "availableDoctors",
           "pendingFollowUps", "registeredRecords", "clinicalNotes",
@@ -669,6 +692,7 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
         setRequest({ status: "ready", stats: data });
       })
       .catch((requestError: unknown) => {
+        if (signal.aborted) return;
         if (requestError instanceof DOMException && requestError.name === "AbortError") return;
         setRequest({
           status: "error",
@@ -676,40 +700,49 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
         });
       });
 
-    return () => controller.abort();
-  }, [accessToken, doctorEmail, retry]);
+  }), [accessToken, doctorEmail, retry]);
 
   return (
     <div className="dashboard">
       <section className="welcome-panel">
         <div className="welcome-copy">
-          <span className="welcome-eyebrow">CLINICAL OVERVIEW</span>
-          <h2>Welcome to your healthcare workspace.</h2>
-          <p>
-            Access patient information, register new patients, and keep your
-            clinical workflow organized.
-          </p>
+          <h2>Clinical overview</h2>
+          <p>Review today’s activity and continue your assigned consultations.</p>
         </div>
 
         <div className="welcome-actions">
           <button
             type="button"
             className="button-primary"
-            onClick={() => onNavigate("records")}
+            onClick={() => onNavigate("consultation-queue")}
           >
-            View patients <span aria-hidden="true">→</span>
+            Open consultation queue
           </button>
 
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => onNavigate("registration")}
-          >
-            + New patient
-          </button>
         </div>
       </section>
 
+      <section className="dashboard-panel consultation-preview" aria-labelledby="consultation-preview-heading">
+        <header><div><h2 id="consultation-preview-heading">Assigned consultations</h2><p>Active encounters returned by your consultation queue</p></div></header>
+        {queueError ? <p role="alert">Consultation queue unavailable. <button type="button" onClick={() => setQueueRetry(value => value + 1)}>Retry</button></p>
+          : queue === null ? <p role="status">Loading assigned consultations…</p>
+          : <>
+            <dl className="consultation-preview-counts">
+              <div><dt>Waiting</dt><dd>{queue.filter(item => item.status === "WAITING").length}</dd></div>
+              <div><dt>In progress</dt><dd>{queue.filter(item => item.status === "IN_CONSULTATION").length}</dd></div>
+              <div><dt>On hold</dt><dd>{queue.filter(item => item.status === "ON_HOLD").length}</dd></div>
+            </dl>
+            {queue.some(item => item.status !== "CONSULTATION_SIGNED") ? <ul>{queue.filter(item => item.status !== "CONSULTATION_SIGNED").slice(0, 3).map(item => <li key={item.queueEntryId}>
+              <strong>{item.patientName}</strong>
+              <span>#{item.patientId} · {item.emergencyPriority ? "Emergency · " : ""}{item.status.replaceAll("_", " ").toLowerCase()}</span>
+            </li>)}</ul> : <p>No active consultations are assigned to you.</p>}
+          </>}
+      </section>
+
+      <section className="dashboard-panel doctor-due-today" aria-label="Follow-ups due today">
+        <div><h2>Follow-ups due today</h2><p>Scheduled for the clinic's current date (IST)</p></div>
+        <strong role="status">{dueToday === null ? "Loading" : dueToday === "unavailable" ? "Unavailable" : dueToday}</strong>
+      </section>
       <section className="dashboard-main-grid">
         <div className="dashboard-metrics-column">
       <section className="stats-grid" aria-label="Workspace overview">
@@ -754,53 +787,6 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
           <RecentDoctorActivity accessToken={accessToken} doctorEmail={doctorEmail} onActivityNavigate={onActivityNavigate} />
         </div>
 
-        <article className="dashboard-panel quick-actions-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Quick actions</h2>
-              <p>Common tasks</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="quick-action"
-            onClick={() => onNavigate("registration")}
-          >
-            <span className="quick-action-icon violet">＋</span>
-            <span className="quick-action-copy">
-              <strong>New patient</strong>
-              <small>Register a patient profile</small>
-            </span>
-            <span className="quick-action-arrow">→</span>
-          </button>
-
-          <button
-            type="button"
-            className="quick-action"
-            onClick={() => onNavigate("records")}
-          >
-            <span className="quick-action-icon blue">▤</span>
-            <span className="quick-action-copy">
-              <strong>View patient records</strong>
-              <small>Search existing records</small>
-            </span>
-            <span className="quick-action-arrow">→</span>
-          </button>
-
-          <button
-            type="button"
-            className="quick-action"
-            onClick={() => onNavigate("follow-ups")}
-          >
-            <span className="quick-action-icon violet">▦</span>
-            <span className="quick-action-copy">
-              <strong>Manage follow-ups</strong>
-              <small>View scheduled appointments</small>
-            </span>
-            <span className="quick-action-arrow">→</span>
-          </button>
-        </article>
       </section>
 
 

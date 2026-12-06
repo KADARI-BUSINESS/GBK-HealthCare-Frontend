@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./ConfirmDialog.css";
@@ -36,8 +36,10 @@ function ConfirmDialog({
   const onCancelRef = useRef(onCancel);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
-  busyRef.current = busy;
-  onCancelRef.current = onCancel;
+  useLayoutEffect(() => {
+    busyRef.current = busy;
+    onCancelRef.current = onCancel;
+  }, [busy, onCancel]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,7 +91,11 @@ function ConfirmDialog({
   }, [open]);
 
   function stopDialogKeyPropagation(event: ReactKeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape") event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!busy) onCancel();
+    }
   }
 
   if (!open) return null;

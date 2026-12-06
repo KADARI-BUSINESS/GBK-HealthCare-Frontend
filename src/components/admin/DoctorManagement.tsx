@@ -1,3 +1,4 @@
+import { scheduleEffect } from "../common/scheduleEffect";
 import { useEffect, useRef, useState } from "react";
 import { AdminApiError, loadManagedDoctorsPage, updateDoctorEnabled, type AdminDoctor } from "../../api/adminManagement";
 import Pagination from "../common/Pagination";
@@ -37,8 +38,7 @@ function DoctorManagement({ adminIdentity }: { adminIdentity: string }) {
     return () => window.clearTimeout(timeout);
   }, [searchInput]);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  useEffect(() => scheduleEffect((signal) => {
     const sequence = ++requestSequence.current;
     setLoading(true);
     setError("");
@@ -48,9 +48,9 @@ function DoctorManagement({ adminIdentity }: { adminIdentity: string }) {
       size: pageSize,
       search: search.trim(),
       status: filter,
-      signal: controller.signal,
+      signal,
     }).then((result) => {
-      if (sequence !== requestSequence.current) return;
+      if (signal.aborted || sequence !== requestSequence.current) return;
       if (result.totalPages === 0 && page !== 0) {
         setPage(0);
         return;
@@ -63,20 +63,19 @@ function DoctorManagement({ adminIdentity }: { adminIdentity: string }) {
       setTotalElements(result.totalElements);
       setTotalPages(result.totalPages);
     }).catch((cause: unknown) => {
-      if (controller.signal.aborted || sequence !== requestSequence.current) return;
+      if (signal.aborted || sequence !== requestSequence.current) return;
       setDoctors([]);
       setTotalElements(0);
       setTotalPages(0);
       setError(cause instanceof Error ? cause.message : "Could not load doctor accounts.");
     }).finally(() => {
-      if (sequence === requestSequence.current) {
+      if (!signal.aborted && sequence === requestSequence.current) {
         setLoading(false);
         setRefreshing(false);
       }
     });
 
-    return () => controller.abort();
-  }, [page, pageSize, search, filter, reloadKey]);
+  }), [page, pageSize, search, filter, reloadKey]);
 
   const refresh = () => {
     setRefreshing(true);
