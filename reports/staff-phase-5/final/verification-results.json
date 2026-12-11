@@ -1,0 +1,23 @@
+{
+  "passed": [
+    "exact confirmed visit ID 23 navigated to the matching Nursing encounter",
+    "authorized complaint owner saw patient-reported complaints",
+    "handoff confirmation displayed",
+    "saved intake revision was followed by successful handoff",
+    "save succeeded and failed handoff retained a safe retry",
+    "ambiguous handoff reconciled and did not repeat the handoff mutation",
+    "duplicate confirm click produced one save and one handoff",
+    "another nurse's claim could not be modified or expose complaint",
+    "Reception-only account could not access OPD Queue",
+    "role revocation and session expiry reached the synthetic sign-in state"
+  ],
+  "screenshots": {
+    "intake": "selected-patient-intake-1440x900.png",
+    "complaints": "patient-reported-complaints-1440x900.png",
+    "confirmation": "handoff-confirmation-1440x900.png",
+    "success": "successful-handoff-1440x900.png",
+    "failure": "failed-handoff-1440x900.png",
+    "retry": "failed-handoff-safe-retry-1440x900.png",
+    "mobile": "mobile-intake-390x844.png"
+  }
+}

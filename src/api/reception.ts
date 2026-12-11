@@ -48,6 +48,7 @@ export type CheckInPayload = {
   patientId?: number;
   newPatient?: NewPatientDraft;
   followUpId?: number;
+  patientReportedComplaints?: string;
   emergencyPriority: boolean;
   emergencyNote?: string;
 };
@@ -90,8 +91,27 @@ export const getReceptionDoctors = () => request<ReceptionDoctor[]>("/api/recept
 export const getScheduledFollowUps = (patientId: number) =>
   request<ReceptionFollowUp[]>(`/api/reception/patients/${patientId}/scheduled-follow-ups`);
 export const getReceptionQueueSummary = () => request<ReceptionQueueSummary>("/api/reception/queue-summary");
-export const getReceptionFollowUps = (status?:string) => request<ReceptionFollowUpLifecycle[]>(`/api/reception/follow-ups${status?`?status=${encodeURIComponent(status)}`:""}`);
+export const getReceptionFollowUps = (status?:string, signal?: AbortSignal) => request<ReceptionFollowUpLifecycle[]>(`/api/reception/follow-ups${status?`?status=${encodeURIComponent(status)}`:""}`, { signal });
 export const cancelReceptionFollowUp = (id:number,reason:string) => request<ReceptionFollowUpLifecycle>(`/api/reception/follow-ups/${id}/cancel`,{method:"PUT",body:JSON.stringify({reason})});
 export const markReceptionFollowUpMissed = (id:number,reason:string) => request<ReceptionFollowUpLifecycle>(`/api/reception/follow-ups/${id}/missed`,{method:"PUT",body:JSON.stringify({reason})});
 export const createReceptionCheckIn = (payload: CheckInPayload) =>
   request<CheckInResult>("/api/reception/check-ins", { method: "POST", body: JSON.stringify(payload) });
+
+
+export type CheckInReceipt = Pick<CheckInResult,
+  "patientName" | "visitId" | "visitNumber" | "assignedDoctorName" | "nursingQueueStatus">;
+
+export async function getReceptionCheckInReceipt(requestKey: string, signal?: AbortSignal) {
+  const receipt = await request<CheckInReceipt>("/api/reception/check-ins/receipt", {
+    method: "POST",
+    body: JSON.stringify({ requestKey }),
+    signal,
+  });
+  if (!receipt || !Number.isSafeInteger(receipt.visitId) || receipt.visitId <= 0
+      || !Number.isSafeInteger(receipt.visitNumber) || receipt.visitNumber <= 0
+      || !receipt.patientName?.trim() || !receipt.assignedDoctorName?.trim()
+      || !["WAITING", "CLAIMED", "HANDED_OFF"].includes(receipt.nursingQueueStatus)) {
+    throw new Error("Check-in receipt could not be confirmed.");
+  }
+  return receipt;
+}

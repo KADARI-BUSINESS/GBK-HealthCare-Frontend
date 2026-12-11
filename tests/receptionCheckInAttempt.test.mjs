@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createReceptionCheckInAttempt, ReceptionRequestError } from "../src/api/receptionCheckInAttempt.ts";
+import { checkInReceiptSlot, createReceptionCheckInAttempt, ReceptionRequestError } from "../src/api/receptionCheckInAttempt.ts";
 
 function registration(key = "registration-key") {
   return {
@@ -76,4 +76,64 @@ test("a second submission is blocked synchronously while a send is in flight", a
   resolve({ visitId: 10 });
   await inFlight;
   assert.equal(calls, 1);
+});
+
+test("an initial conflict retains the original lookup key and stays unresolved", async () => {
+  const changes = [];
+  const attempt = createReceptionCheckInAttempt(async () => {
+    throw new ReceptionRequestError(409, "Concurrent check-in");
+  }, {
+    remember: (key) => changes.push(["remember", key]),
+    clear: (key) => changes.push(["clear", key]),
+  });
+  await assert.rejects(attempt.submit(registration()), { status: 409 });
+  assert.equal(attempt.hasUnconfirmedAttempt(), true);
+  assert.deepEqual(changes, [["remember", "registration-key"]]);
+});
+
+test("receipt slots contain only the UUID and are isolated by staff identity", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const key = "00000000-0000-4000-8000-000000000001";
+  const actor = checkInReceiptSlot(7, storage);
+  actor.remember(key);
+  assert.deepEqual([...values.values()], [key]);
+  assert.equal(checkInReceiptSlot(7, storage).read(), key);
+  assert.equal(checkInReceiptSlot(8, storage).read(), null);
+  actor.clear("another-attempt");
+  assert.equal(actor.read(), key);
+  actor.clear(key);
+  assert.equal(actor.read(), null);
+});
+
+test("complaint text survives exact-payload replay while reload recovery stores only the UUID", async () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const key = "00000000-0000-4000-8000-000000000002";
+  const payload = { ...registration(key), patientReportedComplaints: "Synthetic concern\nSecond line" };
+  const originalBody = JSON.stringify(payload);
+  const bodies = [];
+  const attempt = createReceptionCheckInAttempt(async (request) => {
+    bodies.push(JSON.stringify(request));
+    if (bodies.length === 1) throw new TypeError("Connection interrupted");
+    return { visitId: 54 };
+  }, checkInReceiptSlot(7, storage));
+
+  await assert.rejects(attempt.submit(payload), TypeError);
+  payload.patientReportedComplaints = "Different synthetic concern";
+  assert.equal(checkInReceiptSlot(7, storage).read(), key);
+  assert.deepEqual([...values.values()], [key]);
+
+  await attempt.retry();
+
+  assert.deepEqual(bodies, [originalBody, originalBody]);
+  assert.equal(checkInReceiptSlot(7, storage).read(), null);
 });

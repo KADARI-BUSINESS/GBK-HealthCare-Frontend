@@ -660,7 +660,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit }: {
                         item.oxygenSaturation ||
                         item.bpSystolic) && (
                         <p>
-                          <b>Vitals:</b> {item.temperatureC ?? "—"} °C ·{" "}
+                          <b>Vitals:</b> {item.temperatureC ?? "—"} &deg;F ·{" "}
                           {item.pulseRate ?? "—"} bpm · SpO₂{" "}
                           {item.oxygenSaturation ?? "—"}% · BP{" "}
                           {item.bpSystolic ?? "—"}/{item.bpDiastolic ?? "—"}

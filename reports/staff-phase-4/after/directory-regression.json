@@ -1,0 +1,36 @@
+{
+  "passed": [
+    "search by name, patient ID and mobile",
+    "server sorting ascending and descending",
+    "server pagination and 10/20/50 page sizes",
+    "server totals and matching counts",
+    "empty, loading, error and retry states",
+    "shared drawer patient selection and read-only demographics",
+    "complaint, Doctor, follow-up and emergency controls",
+    "complaint text remains out of browser storage",
+    "unsaved check-in navigation protection",
+    "visible keyboard focus"
+  ],
+  "viewportSizes": [
+    {
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "width": 820,
+      "height": 900
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

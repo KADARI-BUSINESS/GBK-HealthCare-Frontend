@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import type { ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 import {
   addAdjustment,
   addPayment,
@@ -29,7 +30,7 @@ import {
 } from "../../api/billingIdempotency";
 import "./BillingReceiptPrint.css";
 
-function BillingWorkspace({ staffId }: { staffId: number }) {
+function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGuardRef: ClinicalLeaveGuard }) {
   const [queue, setQueue] = useState<CheckoutQueueItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [outstanding, setOutstanding] = useState<Invoice[]>([]);
@@ -61,6 +62,23 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   const busyRef = useRef(false);
   const refundPromptRef = useRef(false);
   const billableServices = services.filter((service) => service.currentPrice !== null);
+
+  const hasUnsavedEntries = Boolean(lines.length || discount || amount || reference || methodLabel || method !== "CASH");
+
+  useEffect(() => {
+    leaveGuardRef.current = () => !busyRef.current && !refundPromptRef.current
+      && (!hasUnsavedEntries || window.confirm("Leave without saving your billing entries?"));
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      if (!hasUnsavedEntries && !busyRef.current && !refundPromptRef.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      leaveGuardRef.current = null;
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+    };
+  }, [hasUnsavedEntries, leaveGuardRef]);
 
   async function reloadQueue() {
     const [queueResult, servicesResult, outstandingResult] = await Promise.allSettled([
@@ -136,7 +154,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   async function select(item: CheckoutQueueItem) {
     if (busyRef.current) return;
     if (selected && selected.patientVisitId !== item.patientVisitId
-      && (lines.length || discount || amount || reference || methodLabel)
+      && hasUnsavedEntries
       && !window.confirm("Change encounters and discard the current unsaved billing entries?")) return;
     const request = ++selectionRequest.current;
     if (selected?.patientVisitId !== item.patientVisitId) {

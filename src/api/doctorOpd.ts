@@ -18,6 +18,7 @@ export type NursingIntake = {
   intake: { bpSystolic: number | null; bpDiastolic: number | null; pulseRate: number | null; temperatureC: number | null; respiratoryRate: number | null; oxygenSaturation: number | null; heightCm: number | null; weightKg: number | null; bmi: number | null; allergies: string | null; medicationReconciliation: string | null; nursingNotes: string | null; recordedAt: string; signedAt: string | null };
   nurseStaffId: number; nurseName: string; handoffAt: string;
 };
+// History uses the legacy visit temperature in Fahrenheit under the API field temperatureC.
 export type HistoricalVisit = { visitId: number; visitDate: string | null; chiefComplaints: string | null; presentIllness: string | null; generalExamination: string | null; heartExamination: string | null; lungsExamination: string | null; abdomenExamination: string | null; diagnosis: string | null; treatmentPlan: string | null; temperatureC: number | null; pulseRate: number | null; oxygenSaturation: number | null; bpSystolic: number | null; bpDiastolic: number | null };
 export type ConsultationAddendum = { id: number; patientVisitId: number; doctorId: number; text: string; createdAt: string };
 

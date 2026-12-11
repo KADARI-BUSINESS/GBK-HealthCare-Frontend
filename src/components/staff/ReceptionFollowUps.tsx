@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getReceptionFollowUps, type ReceptionFollowUpLifecycle } from "../../api/reception";
 import ReceptionFollowUpActionDialog, { type FollowUpAction } from "./ReceptionFollowUpActionDialog";
@@ -58,10 +58,7 @@ export default function ReceptionFollowUps({ clinicToday, checkInRevision, onChe
   return (
     <>
       <header className="reception-command-header">
-        <div>
-          <h1 id="reception-follow-up-page-title">Follow-ups</h1>
-          <p>Review scheduled returns, check patients in, and record cancellations or missed appointments.</p>
-        </div>
+        <p>Review scheduled returns, check patients in, and record cancellations or missed appointments.</p>
       </header>
       {notification}
       <section className="reception-panel reception-follow-up-lifecycle" aria-labelledby="reception-follow-up-title">

@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import type { StaffProfile } from "../../auth/staffSession";
+import StaffOverview from "./StaffOverview";
+import ReceptionWorkspace from "./ReceptionWorkspace";
+import BillingWorkspace from "./BillingWorkspace";
+import OpdQueueWorkspace from "./OpdQueueWorkspace";
+import { isReceptionTask, resolveStaffTask, staffTasks, staffTaskUrl, type StaffTask } from "./staffTasks";
+
+const sidebarQuery = "(max-width: 900px)";
+function subscribeToSidebarSize(notify: () => void) {
+  const media = window.matchMedia(sidebarQuery);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+function hasMobileSidebar() { return window.matchMedia(sidebarQuery).matches; }
+
+function StaffIcon({ path }: { path: string }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
+}
+
+function taskFromLocation() { return new URLSearchParams(window.location.search).get("task"); }
+
+export default function StaffShell({ profile, error, signingOut, onSignOut }: {
+  profile: StaffProfile;
+  error: string;
+  signingOut: boolean;
+  onSignOut: () => Promise<void>;
+}) {
+  const [requested, setRequested] = useState(taskFromLocation);
+  const [targetVisitId, setTargetVisitId] = useState<number>();
+  const task = resolveStaffTask(requested, profile.roles);
+  if (requested && requested !== task) {
+    setRequested(null);
+    setTargetVisitId(undefined);
+  }
+  const available = staffTasks.filter(({ role }) => role === null || profile.roles.includes(role));
+  const active = available.find(({ id }) => id === task) ?? staffTasks[0];
+  const [collapsed, setCollapsed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const mobile = useSyncExternalStore(subscribeToSidebarSize, hasMobileSidebar);
+  const overlay = mobile && menuOpen;
+  const historyIndex = useRef<number>(window.history.state?.staffTaskIndex ?? 0);
+  const restoringIndex = useRef<number | null>(null);
+  // Keep the visit identifier in memory. The URL and browser history state contain only task navigation.
+  const nursingTargets = useRef(new Map<number, number>());
+  const receptionGuard = useRef<(() => boolean) | null>(null);
+  const billingGuard = useRef<(() => boolean) | null>(null);
+  const nursingGuard = useRef<(() => boolean) | null>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const focusTitle = useRef(false);
+  const hasReception = profile.roles.includes("RECEPTION");
+  const initials = profile.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+
+  const canLeave = useCallback(() => !signingOut && receptionGuard.current?.() !== false
+    && nursingGuard.current?.() !== false && billingGuard.current?.() !== false, [signingOut]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const currentTask = taskFromLocation();
+    if (url.pathname === "/staff/login" || (currentTask && currentTask !== task)) {
+      window.history.replaceState({ ...window.history.state, staffTaskIndex: historyIndex.current }, "", staffTaskUrl(task));
+    } else if (window.history.state?.staffTaskIndex === undefined) {
+      window.history.replaceState({ ...window.history.state, staffTaskIndex: historyIndex.current }, "");
+    }
+  }, [requested, task]);
+
+  useEffect(() => {
+    function onPopState(event: PopStateEvent) {
+      const index: number | undefined = event.state?.staffTaskIndex;
+      if (restoringIndex.current !== null && index === restoringIndex.current) {
+        restoringIndex.current = null;
+        return;
+      }
+      const nextRequest = taskFromLocation();
+      const next = resolveStaffTask(nextRequest, profile.roles);
+      const nextVisitId = next === "opd-queue" && index !== undefined
+        ? nursingTargets.current.get(index)
+        : undefined;
+      const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
+      if (changesWorkspace && !canLeave()) {
+        if (index !== undefined && index !== historyIndex.current) {
+          restoringIndex.current = historyIndex.current;
+          window.history.go(historyIndex.current - index);
+        } else {
+          window.history.replaceState({ ...window.history.state, staffTaskIndex: historyIndex.current }, "", staffTaskUrl(task));
+        }
+        return;
+      }
+      historyIndex.current = index ?? historyIndex.current;
+      focusTitle.current = changesWorkspace;
+      setMenuOpen(false);
+      setRequested(nextRequest);
+      setTargetVisitId(nextVisitId);
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [canLeave, profile.roles, task, targetVisitId]);
+
+  useEffect(() => {
+    if (!focusTitle.current) return;
+    focusTitle.current = false;
+    title.current?.focus();
+  }, [task, targetVisitId]);
+
+  useEffect(() => {
+    if (!overlay) return;
+    navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      toggle.current?.focus();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [overlay]);
+
+  function openTask(event: MouseEvent<HTMLAnchorElement>, next: StaffTask, visitId?: number) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const nextVisitId = next === "opd-queue" ? visitId : undefined;
+    const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
+    if (resolveStaffTask(next, profile.roles) !== next || restoringIndex.current !== null
+      || (changesWorkspace && !canLeave())) return;
+    setMenuOpen(false);
+    if (!changesWorkspace) {
+      if (overlay) toggle.current?.focus();
+      return;
+    }
+    historyIndex.current += 1;
+    if (nextVisitId === undefined) nursingTargets.current.delete(historyIndex.current);
+    else nursingTargets.current.set(historyIndex.current, nextVisitId);
+    window.history.pushState({ ...window.history.state, staffTaskIndex: historyIndex.current }, "", staffTaskUrl(next));
+    focusTitle.current = true;
+    setRequested(next);
+    setTargetVisitId(nextVisitId);
+  }
+
+  function taskLink(item: typeof staffTasks[number]) {
+    return <a key={item.id} href={staffTaskUrl(item.id).href} onClick={(event) => openTask(event, item.id)}
+      aria-current={item.id === task ? "page" : undefined} aria-label={item.label} title={collapsed && !mobile ? item.label : undefined}>
+      <StaffIcon path={item.icon} /><span>{item.label}</span>
+    </a>;
+  }
+
+  return (
+    <div className="staff-shell staff-shell--clinical staff-task-shell" data-collapsed={!mobile && collapsed} data-menu-open={overlay}>
+      <aside className="staff-task-sidebar" id="staff-task-sidebar" aria-label="Clinic workspace">
+        <div className="staff-task-brand">
+          <span className="staff-task-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+              <path d="M13 5h6v8h8v6h-8v8h-6v-8H5v-6h8V5Z" fill="currentColor" />
+              <circle cx="16" cy="16" r="14" stroke="currentColor" strokeOpacity=".24" />
+            </svg>
+          </span>
+          <span><strong>GBK HealthCare</strong><small>Clinic Workspace</small></span>
+        </div>
+        <nav aria-label="Staff tasks" ref={navigation}>{available.map(taskLink)}</nav>
+        <div className="staff-task-account">
+          <div className="staff-task-identity">
+            <span className="staff-task-avatar" aria-hidden="true">{initials}</span>
+            <span><strong>{profile.fullName}</strong><small>{profile.email}</small></span>
+          </div>
+          <a href="/" aria-label="Switch portal" title={collapsed && !mobile ? "Switch portal" : undefined}>
+            <StaffIcon path="M20 7H4m12-4 4 4-4 4M4 17h16M8 13l-4 4 4 4" /><span>Switch portal</span>
+          </a>
+          <button type="button" aria-label="Sign out" title={collapsed && !mobile ? "Sign out" : undefined}
+            disabled={signingOut} onClick={() => { if (canLeave()) void onSignOut(); }}>
+            <StaffIcon path="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-12 4 4-4 4m-6-4h10" /><span>Sign out</span>
+          </button>
+        </div>
+      </aside>
+      {overlay && <div className="staff-task-backdrop" aria-hidden="true" onClick={() => { setMenuOpen(false); toggle.current?.focus(); }} />}
+      <main className="staff-task-main">
+        {signingOut && <div className="portal-logout-pending" role="status"><span className="portal-logout-spinner" aria-hidden="true" />Signing out securely…</div>}
+        <header className="staff-task-header">
+          <button ref={toggle} type="button" className="staff-task-toggle" aria-controls="staff-task-sidebar"
+            aria-expanded={mobile ? overlay : !collapsed} aria-label={mobile ? (overlay ? "Close navigation" : "Open navigation") : (collapsed ? "Expand sidebar" : "Collapse sidebar")}
+            onClick={() => { if (mobile) setMenuOpen(!overlay); else setCollapsed(!collapsed); }}>
+            <StaffIcon path={overlay ? "M6 6l12 12M18 6 6 18" : "M3 5h18v14H3zm6 0v14m4-9h5m-5 4h5"} />
+          </button>
+          <div className="staff-task-heading" inert={overlay}>
+            <h1 ref={title} id="staff-task-title" tabIndex={-1}>{active.label}</h1>
+            {task === "opd-queue" && <p>Patient flow and clinical intake</p>}
+          </div>
+          <div className="staff-task-header-account" inert={overlay}>
+            <strong>{profile.fullName}</strong><span className="staff-task-avatar" aria-hidden="true">{initials}</span>
+          </div>
+        </header>
+        <div className="staff-task-content" inert={overlay}>
+          {error && <p className="staff-inline-error" role="alert">{error}</p>}
+          {hasReception && <ReceptionWorkspace staffId={profile.staffId} view={isReceptionTask(task) ? task : null}
+            leaveGuardRef={receptionGuard} fallbackFocus={title}
+            onContinueToVitals={profile.roles.includes("NURSE") ? (event, visitId) => openTask(event, "opd-queue", visitId) : undefined} />}
+          {task === "opd-queue" && <OpdQueueWorkspace key={targetVisitId ?? "queue"} roles={profile.roles} staffId={profile.staffId}
+            leaveGuard={nursingGuard} targetVisitId={targetVisitId} onNavigate={openTask} />}
+          {task === "billing" && <BillingWorkspace staffId={profile.staffId} leaveGuardRef={billingGuard} />}
+          {task === "overview" && <StaffOverview key={profile.roles.slice().sort().join(",")} roles={profile.roles} onNavigate={openTask} />}
+        </div>
+      </main>
+    </div>
+  );
+}

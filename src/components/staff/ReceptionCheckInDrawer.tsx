@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, FormEvent, KeyboardEvent, RefObject } from "react";
 import type { CheckInDetails } from "./recentCheckInHistory";
-import { createReceptionCheckInAttempt } from "../../api/receptionCheckInAttempt";
+import { checkInReceiptSlot, createReceptionCheckInAttempt } from "../../api/receptionCheckInAttempt";
 import {
   createReceptionCheckIn,
   getScheduledFollowUps,
@@ -14,6 +14,7 @@ import {
 } from "../../api/reception";
 
 type Props = {
+  staffId: number;
   patient: CheckInPatient | null;
   sourceFollowUp?: { followUpId: number; assignedDoctorId: number | null };
   visitDate: string;
@@ -30,9 +31,14 @@ export type CheckInPatient = Pick<ReceptionPatient, "patientId" | "fullName"> &
   Partial<Pick<ReceptionPatient, "mobileNumber" | "age" | "gender">>;
 
 type VisitType = "NEW" | "FOLLOW_UP";
-type Field = HTMLInputElement | HTMLSelectElement;
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+const complaintLimit = 1000;
+const complaintLimitLabel = complaintLimit.toLocaleString("en-IN");
 
 function fieldError(field: Field) {
+  if (field.name === "patientReportedComplaints" && field.value.length > complaintLimit) {
+    return `Enter ${complaintLimitLabel} characters or fewer.`;
+  }
   if (field.name === "fullName" && !field.value.trim()) return "Enter the patient's full name.";
   if (field.validity.patternMismatch) return "Enter a valid 10-digit Indian mobile number.";
   if (field.name === "age" && !field.validity.valid) return "Enter a whole-number age from 0 to 130.";
@@ -42,7 +48,7 @@ function fieldError(field: Field) {
 }
 
 export default function ReceptionCheckInDrawer({
-  patient, sourceFollowUp, visitDate, doctors, doctorsLoading, preferredDoctorId, trigger, fallbackFocus, onClose, onSuccess,
+  staffId, patient, sourceFollowUp, visitDate, doctors, doctorsLoading, preferredDoctorId, trigger, fallbackFocus, onClose, onSuccess,
 }: Props) {
   const titleId = useId();
   const descriptionId = useId();
@@ -69,13 +75,14 @@ export default function ReceptionCheckInDrawer({
   const [followUps, setFollowUps] = useState<ReceptionFollowUp[] | null>(null);
   const [followUpId, setFollowUpId] = useState("");
   const [followUpError, setFollowUpError] = useState("");
+  const [patientReportedComplaints, setPatientReportedComplaints] = useState("");
   const [emergencyPriority, setEmergencyPriority] = useState(false);
   const [emergencyNote, setEmergencyNote] = useState("");
   const [dirty, setDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [closing, setClosing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [attempt] = useState(() => createReceptionCheckInAttempt(createReceptionCheckIn));
+  const [attempt] = useState(() => createReceptionCheckInAttempt(createReceptionCheckIn, checkInReceiptSlot(staffId)));
   const [recovering, setRecovering] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -210,11 +217,12 @@ export default function ReceptionCheckInDrawer({
     setFields((current) => ({ ...current, [field.name]: fieldError(field) }));
   }
 
-  function inputFeedback(name: string) {
+  function inputFeedback(name: string, ...descriptionIds: string[]) {
+    if (fields[name]) descriptionIds.push(`${titleId}-${name}-error`);
     return {
       "aria-labelledby": `${titleId}-${name}-label`,
       "aria-invalid": Boolean(fields[name]) || undefined,
-      "aria-describedby": fields[name] ? `${titleId}-${name}-error` : undefined,
+      "aria-describedby": descriptionIds.join(" ") || undefined,
       onBlur: (event: FocusEvent<Field>) => {
         if (event.currentTarget.value || fields[name]) validate(event.currentTarget);
       },
@@ -243,7 +251,7 @@ export default function ReceptionCheckInDrawer({
     const retrying = attempt.hasUnconfirmedAttempt();
     if (!retrying) {
       if (doctorsLoading || !doctors.length || duplicates.length) return;
-      const controls = [...event.currentTarget.querySelectorAll<Field>("input, select")].filter((field) => field.willValidate);
+      const controls = [...event.currentTarget.querySelectorAll<Field>("input, select, textarea[name]")].filter((field) => field.willValidate);
       const validation = Object.fromEntries(controls.map((field) => [field.name, fieldError(field)]));
       setFields(validation);
       const firstInvalid = controls.find((field) => validation[field.name]);
@@ -272,6 +280,7 @@ export default function ReceptionCheckInDrawer({
         encounterType: visitType, assignedDoctorId: Number(assignedDoctorId), requestKey: key,
         ...(selected ? { patientId: selected.patientId } : { newPatient: { ...draft, age: Number(draft.age), email: draft.email.trim() || undefined } }),
         ...(visitType === "FOLLOW_UP" ? { followUpId: Number(followUpId) } : {}),
+        patientReportedComplaints: patientReportedComplaints.trim() || undefined,
         emergencyPriority, emergencyNote: emergencyPriority ? emergencyNote.trim() || undefined : undefined,
       }));
       setRecovering(false);
@@ -336,6 +345,16 @@ export default function ReceptionCheckInDrawer({
               </div>
             </section>}
 
+            {selected && <section className="reception-drawer-section" aria-label="Patient information">
+              <h3>Patient information</h3>
+              <dl className="reception-existing-patient">
+                <div><dt>Patient ID</dt><dd>{selected.patientId}</dd></div>
+                {selected.age != null && <div><dt>Age</dt><dd>{selected.age}</dd></div>}
+                {selected.gender && <div><dt>Gender</dt><dd>{selected.gender}</dd></div>}
+                {selected.mobileNumber && <div><dt>Mobile number</dt><dd>{selected.mobileNumber}</dd></div>}
+              </dl>
+            </section>}
+
             <section className="reception-drawer-section" aria-label="Visit information">
               <h3>Visit information</h3>
               <div className="reception-fields">
@@ -369,6 +388,20 @@ export default function ReceptionCheckInDrawer({
                   </select>
                   {message("followUpId")}
                 </label>}
+                <label className="reception-field-wide">
+                  <span id={`${titleId}-patientReportedComplaints-label`}>Patient-reported complaints</span>
+                  <textarea className="reception-complaint-input" name="patientReportedComplaints" rows={3} maxLength={complaintLimit}
+                    value={patientReportedComplaints} onChange={(event) => { change(); setPatientReportedComplaints(event.target.value); }}
+                    placeholder="Describe the symptoms or concerns reported by the patient..."
+                    {...inputFeedback("patientReportedComplaints", `${titleId}-complaint-help`, `${titleId}-complaint-count`)} />
+                  <span className="reception-complaint-meta">
+                    <small id={`${titleId}-complaint-help`}>Record what the patient reports, not a clinical diagnosis.</small>
+                    <small id={`${titleId}-complaint-count`} className="reception-complaint-count">
+                      {patientReportedComplaints.length.toLocaleString("en-IN")} / {complaintLimitLabel} characters
+                    </small>
+                  </span>
+                  {message("patientReportedComplaints")}
+                </label>
               </div>
               {followUpError && <p className="reception-field-error" role="alert">{followUpError}</p>}
               {visitType === "FOLLOW_UP" && followUps?.length === 0 && !followUpError && <p className="reception-empty" role="status">
@@ -396,7 +429,7 @@ export default function ReceptionCheckInDrawer({
 
         <footer className="reception-drawer-footer">
           {!confirmDiscard && (error || recovering) && <p ref={errorNotice} tabIndex={-1} className="reception-drawer-error" role="alert">
-            {recovering && <>Check-in is unconfirmed. Retry the same check-in. If it still cannot be confirmed, ask an administrator to reconcile it before creating another visit. </>}
+            {recovering && <>Check-in is unconfirmed. Retry the same check-in. You can also check for a receipt after reloading this tab. If it remains unconfirmed, ask your clinic administrator to reconcile it. </>}
             {error}
           </p>}
           <div className="reception-form-actions">

@@ -1,0 +1,3214 @@
+[
+  {
+    "name": "portal-selection",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "22px",
+        "height": 30
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "portal-selection",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "22px",
+        "height": 30
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "portal-selection",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "22px",
+        "height": 30
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "portal-selection",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "18px",
+        "height": 24
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "portal-selection",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "19px",
+        "height": 26
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "28px",
+        "height": 34
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "28px",
+        "height": 34
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "28px",
+        "height": 34
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "28px",
+        "height": 34
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "28px",
+        "height": 67
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "28px",
+        "height": 67
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "24px",
+        "height": 58
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "14px",
+        "height": 50
+      }
+    },
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "28px",
+        "height": 38
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 79
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "28px",
+        "height": 38
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 79
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "27.32px",
+        "height": 37
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 79
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "22px",
+        "height": 30
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 79
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "21px",
+        "height": 28
+      },
+      "navigation": null,
+      "cell": {
+        "font": "13px",
+        "height": 71
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-patient-history",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "28px",
+        "height": 38
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 80
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-patient-history",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "28px",
+        "height": 38
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 80
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-patient-history",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "27.32px",
+        "height": 37
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 80
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-patient-history",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "22px",
+        "height": 30
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 80
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-patient-history",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "21px",
+        "height": 28
+      },
+      "navigation": null,
+      "cell": {
+        "font": "13px",
+        "height": 72
+      },
+      "input": {
+        "font": "13px",
+        "height": 44
+      }
+    },
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "28px",
+        "height": 38
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 76
+      },
+      "input": null
+    },
+    "title": [
+      "Follow-ups",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "28px",
+        "height": 38
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 76
+      },
+      "input": null
+    },
+    "title": [
+      "Follow-ups",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "27.32px",
+        "height": 37
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 76
+      },
+      "input": null
+    },
+    "title": [
+      "Follow-ups",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "22px",
+        "height": 30
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": {
+        "font": "13px",
+        "height": 76
+      },
+      "input": null
+    },
+    "title": [
+      "Follow-ups",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "21px",
+        "height": 28
+      },
+      "navigation": null,
+      "cell": {
+        "font": "13px",
+        "height": 68
+      },
+      "input": null
+    },
+    "title": [
+      "Follow-ups",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-active-queue",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-active-queue",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-active-queue",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-active-queue",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-active-queue",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-clinical-notes",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-clinical-notes",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-clinical-notes",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-clinical-notes",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-clinical-notes",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-nursing-history",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-nursing-history",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-nursing-history",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-nursing-history",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-nursing-history",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-prescription-editor",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-prescription-editor",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-prescription-editor",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-prescription-editor",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-prescription-editor",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-investigations",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-investigations",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-investigations",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-investigations",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-investigations",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-referrals",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-referrals",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-referrals",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-referrals",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-referrals",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-signed-consultation",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-signed-consultation",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-signed-consultation",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-signed-consultation",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-signed-consultation",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-empty",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-empty",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-empty",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-empty",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-empty",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-error",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "doctor-queue-error",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "doctor-queue-error",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "doctor-queue-error",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "doctor-queue-error",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "doctor-queue-loading",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-loading",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-loading",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-loading",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-queue-loading",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 31
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Overview",
+      "Clinical overview",
+      "Assigned consultations"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-empty-consultation-queue",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-empty-consultation-queue",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "28px",
+        "height": 34
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-empty-consultation-queue",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "27.32px",
+        "height": 33
+      },
+      "section": {
+        "font": "30px",
+        "height": 36
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-empty-consultation-queue",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "24px",
+        "height": 29
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-empty-consultation-queue",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": {
+        "font": "20px",
+        "height": 24
+      },
+      "section": {
+        "font": "24px",
+        "height": 29
+      },
+      "navigation": null,
+      "cell": null,
+      "input": {
+        "font": "13px",
+        "height": 42
+      }
+    },
+    "title": [
+      "Consultations",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  }
+]

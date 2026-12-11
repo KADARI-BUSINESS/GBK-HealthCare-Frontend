@@ -104,3 +104,115 @@ Admin, Doctor and Staff login pages now use the shared UnifiedLogin layout and r
 Frontend lint, all 32 existing Node tests, the production build with a local API override, and Git diff checks in both repositories passed. Local Chrome checks used synthetic authentication responses and covered rejection, retry, success, session restoration, duplicate requests, keyboard submission, focus, password visibility, simulated autofill, reduced motion and navigation. The browser reported no page console errors. The three sign-in screens fit all five requested viewports. Before and after landing page screenshots were pixel-identical at 1440 x 900 and 390 x 844.
 
 The [authentication captures](reports/authentication) contain before and after desktop and mobile screenshots and three additional after sizes for each role. The attachment contained the written brief, so the implemented public landing page served as the visual reference. Saved password-manager entries were not used. Backend source, database, API contracts, role checks, session handling and OPD workflows were outside the change.
+
+## Staff Portal transformation — Phase 0 audit — 6 December 2026
+
+**Disposition: planning documents complete; Phase 1 not started.** Read-only source review covered Staff routing/session/role navigation, Reception check-in/directory/follow-ups, Nursing intake/handoff, Checkout, backend controllers/services/DTOs/security, entity mappings, draft and review SQL, and focused tests.
+
+- Created [Staff Portal architecture audit](STAFF_PORTAL_ARCHITECTURE_AUDIT.md), [UI change list](STAFF_PORTAL_UI_CHANGE_LIST.md), [backend change list](STAFF_PORTAL_BACKEND_CHANGE_LIST.md), [database impact](STAFF_PORTAL_DATABASE_IMPACT.md), and [implementation plan](STAFF_PORTAL_IMPLEMENTATION_PLAN.md).
+- Confirmed existing workflows can be reused sequentially under their respective Reception, Nursing and Checkout role checks. A single staff member must hold each required active role; a unified UI must not bypass service/controller authorization.
+- Main identified gaps: no Staff-wide OPD progress endpoint after Nursing handoff; no Staff follow-up scheduling/rescheduling endpoint; patient-reported complaints are not captured by the Staff check-in UI/contract. Existing visit complaint storage may avoid a new column if its semantics are approved.
+- Check-in idempotency is not reload-durable on the client: the pending payload/request key live only in the open drawer. Plan an approved recovery contract before claiming protection after an ambiguous response plus page/session loss.
+- Both repositories had pre-existing uncommitted changes. They were preserved. No application source changes, tests/builds, database connection/inspection, SQL, migration, production/cloud access, patient-record access, or write workflow were performed. The running profile and selected database catalog remain unverified; any actual DB inspection remains blocked.
+- The incomplete eight-visit batch remains outside scope and untouched. Waiting for explicit owner approval before Phase 1.
+- Confirmed all five planning documents are present and the frontend tracked diff passes `git diff --check`. No application test/build validation was run because this phase produced documentation only.
+
+## Staff Portal ST-02A — Shared shell and task navigation
+
+Implemented the unified role-aware Staff shell on feature/portal-ui. Reception, Nursing and Checkout retain their existing workflow components. Browser history and task changes use the existing Nursing and Reception safeguards and a Billing leave guard. The check-in drawer remains open while an unresolved attempt blocks task navigation.
+
+Frontend lint, all 32 existing Node tests, the production build, both Git diff checks and synthetic Chrome verification passed. The [Phase 2A report](STAFF_PORTAL_PHASE_2A_REPORT.md) records the capability matrix, workflow guards, limitations and screenshots at the five requested sizes.
+
+ST-02B awaits owner visual approval. Backend, database and other portals were outside the change.
+
+## Staff Portal ST-02B — Clinic overview and patient flow
+
+Implemented the approved A + C Overview inside the accepted ST-02A shell. Board and Table use the same role-filtered Nursing and Checkout visits. Reception follow-ups use the clinic date in Asia/Kolkata. The headline metrics and Doctor-stage lanes explicitly show unavailable data where the existing Staff APIs do not cover the required scope. Quick search, recent check-ins, Reception nursing counts and the shared drawer remain available in Patient Check-in.
+
+Frontend lint, 35 Node tests, the production build, both Git diff checks and synthetic Chrome checks passed. The [Phase 2B report](STAFF_PORTAL_PHASE_2B_REPORT.md) contains the API mapping, before and after screenshots, role verification and known limitations.
+
+A + C is the single locked Staff Portal design reference. ST-02B awaits owner verification. ST-03 requires separate authorization.
+
+## Staff Portal ST-03 — Check-in and receipt recovery
+
+Implemented check-in refinements, current queue status at confirmation, role-gated Continue to vitals and a Reception-owned receipt lookup. Verified same-tab recovery using only a staff-scoped opaque UUID. Current visit chief complaints are editable during Doctor consultation, so original patient-reported complaint capture remains blocked on an attribution-preserving storage decision.
+
+The [Phase 3 report](STAFF_PORTAL_PHASE_3_REPORT.md) records the API contract, proposed schema work, task status, test results and desktop/mobile captures. Frontend lint, 37 Node tests, the production build, 28 offline backend tests and both Git diff checks passed. Synthetic browser checks covered the implemented workflows and navigation guards. No database work was performed. ST-04 requires owner verification and a separate instruction.
+
+## ST-03 controlled local verification - startup audit
+
+The current IntelliJ GBK backend remains PID 20184 on port 5000. Reviewed configuration, initialization, account bootstrap and notification paths. The backend safety initializer requires the bundled OPD test datasource and rejects external datasource and SQL initialization settings, even when they request a safe value. The owner launch checklist uses the verified profile and a process-only Spring Boot SQL initialization exclusion.
+
+The authorized local database password and JWT secret were unavailable in the execution shell. The backend remains running without changes. No restart, SQL connection, backup or migration occurred. See the [verification report](ST03_DATABASE_VERIFICATION_REPORT.md) and [owner-operated restart checklist](ST03_MIGRATION_BACKUP_ROLLBACK_PLAN.md#owner-operated-controlled-local-restart).
+
+## ST-03 complaint implementation
+
+The owner reports adding the nullable patient-reported complaints TEXT column manually. The shared Reception drawer accepts the optional 1,000-character statement for either patient path. The backend normalizes the statement, stores it once on the visit with the original check-in actor and timestamp, and compares it during same-key replay. Doctor chief complaints, Nursing notes and receipt output retain their existing behavior.
+
+Frontend lint, 38 Node tests, production build, 51 targeted offline backend tests, and both Git diff checks passed. Desktop and mobile synthetic Chrome checks covered the complaint entry paths, limits, exact retry, receipt recovery, and Continue to vitals. The ORM regression verified that a clinical edit does not overwrite the statement or attribution using an explicitly isolated in-memory H2 datasource. See the [Phase 3 completion report](STAFF_PORTAL_PHASE_3_REPORT.md).
+
+The owner-reported migration target, backup, and effective live backend configuration remain unverified. This pass performed no MySQL connection, migration, deployment or backend restart. Confirm the column on each deployment target and verify the live profile, datasource catalog and Hibernate mode before authenticated integration. ST-04 awaits separate authorization.
+
+## ST-03 interrupted implementation continuation — 6 December 2026
+
+Reviewed the existing Codex implementation in both dirty worktrees; preserved all unrelated changes. The complaint capture, new/existing-patient check-in persistence, insert-only attribution, normalized replay comparison, and staff-owned receipt recovery were already present. The isolated H2 persistence test applies `CamelCaseToUnderscoresNamingStrategy` within its manually built Hibernate registry. Reproducing the failure without that setting raised `SchemaManagementException` creating `idx_patient_visits_assigned_doctor_date`: the SQL referenced `visit_date`, but H2 reported `Column "VISIT_DATE" not found` because standalone Hibernate inferred `visitDate`. Restoring the strategy fixes the mismatch without changing production naming or datasource settings.
+
+Added a focused Reception service test proving a same-key new-patient replay accepts a normalized matching complaint and rejects changed complaint text. Targeted verification passed: 10 frontend Node tests, frontend lint, frontend production build, 50 focused backend tests (including the H2 persistence test, both patient paths, Doctor update protection and receipt security), and `mvn -o -DskipTests compile`. Existing desktop/mobile synthetic browser checks were not rerun in this continuation.
+
+Copilot changed exactly four files: backend `src/test/java/com/gbkhealthcare/patient/ReceptionServiceTest.java`; frontend `STAFF_PORTAL_PHASE_3_REPORT.md`, `STAFF_PORTAL_IMPLEMENTATION_PLAN.md`, and this file. No production code, MySQL connection, migration, patient record, backend process, cloud resource, or database schema was changed. The owner's reported nullable `TEXT` column remains unverified against the effective runtime target. ST-03 implementation and isolated validation are complete; awaiting owner verification. ST-04 is out of scope.
+
+## Staff Portal ST-04 — Patient Directory refinement
+
+The existing Reception Patient Directory now has a compact responsive search/sort toolbar, clearer patient identity and demographics, refined rows, and a consistent violet Check in action. Server-side query, sorting, page sizes, totals, and the shared Reception check-in drawer remain in place. Registered totals are scoped to the current successful response; loading and failed requests do not present stale totals as current.
+
+Synthetic browser checks passed for name/ID/mobile search, ascending/descending sort, server pagination and sizes 10/20/50, server totals, empty/loading/error/retry, shared-drawer patient selection and preserved check-in fields, complaint text exclusion from browser storage, navigation protection, Reception role gating, keyboard focus, and responsive rendering. Frontend Node tests, lint, production build and `git diff --check` passed. Five after captures at 1920 × 1080, 1440 × 900, 1366 × 768, 820 × 900 and 390 × 844 plus the browser evidence are in `reports/staff-phase-4/after/`; existing pre-phase captures remain in `reports/visual-review/after/`. See [the ST-04 report](STAFF_PORTAL_PHASE_4_REPORT.md).
+
+Only frontend directory presentation and synthetic regression coverage changed. The owner accepted the ST-04 visuals and synthetic verification. ST-03 authenticated local integration remains pending.
+
+## Staff Portal ST-05 — Vitals and Doctor handoff
+
+Continue to vitals opens the exact confirmed visit in the existing OPD Queue for combined-role staff, including eligible recovered receipts. Nursing retains the explicit claim step. The current claim owner sees the original patient-reported complaints in the compact Royal Violet intake, with existing vital signs, validation, BMI, allergies, medication reconciliation and Nursing notes.
+
+Save & Send to Doctor uses explicit confirmation and the existing audited Nursing save and handoff operations. The new read-only Nursing context supports safe outcome reconciliation and exposes the complaint to the active claimant.
+
+Verification passed: frontend lint and production build, all frontend Node test files, 140-view synthetic Chrome workspace regression, targeted `NursingServiceTest` and `NursingControllerSecurityTest`, backend compilation, and both Git diff checks. Synthetic captures are in `reports/autonomous-review/final/nursing-*` and `nursing-selected-intake-*`.
+
+No MySQL connection, SQL, migration, live write, backend restart, cloud access or incomplete-batch action occurred. Live authenticated ST-05 verification remains blocked until effective profile/catalog evidence and separate disposable-fixture approval are available. See the [Phase 5 report](STAFF_PORTAL_PHASE_5_REPORT.md) for details and recovery limits. ST-06 awaits owner direction.
+
+## ST-05 final synthetic acceptance verification
+
+The final mocked-browser matrix passed exact confirmed visit-ID navigation, current-claim complaint visibility, handoff confirmation, successful save followed by successful handoff, saved intake followed by failed handoff with safe retry, ambiguous handoff reconciliation, duplicate-confirm prevention, another-nurse claim protection, Reception-only restrictions, and synthetic role revocation/session expiry.
+
+The verifier is `tests/browser/st05-final-verification.cjs`. Results are in `reports/staff-phase-5/final/verification-results.json`, with the six requested workflow/layout captures in `reports/staff-phase-5/final/`. Frontend lint and `git diff --check` passed. No source defect was identified. No live database, backend process, cloud or patient write activity occurred. ST-05 acceptance verification is complete; live integration remains separately gated.
+
+## Staff Portal ST-06 — Complete Patient Flow Board
+
+The existing Clinic Overview now has `GET /api/staff/opd/overview` for active combined-role accounts holding RECEPTION, NURSE and CHECKOUT. The exact IST headline metrics and four Board/Table lanes come from one bounded server snapshot. Partial-role accounts retain their existing task-specific views without clinic-wide aggregates.
+
+Verification passed with frontend lint and production build, all Node tests, 165-view synthetic Chrome regression, 4 focused backend tests, backend compilation and both Git diff checks. Synthetic Board/Table evidence is under `reports/staff-phase-6/final/`.
+
+## OPD patient-flow UX restoration
+
+The OPD Queue was corrected to stop embedding the old Nursing queue as the whole route. It now uses the approved four-lane patient-flow Board/Table and opens the existing Nursing intake workspace only for an authorized Intake action or confirmed check-in visit.
+
+Desktop and mobile approval captures are under `reports/staff-phase-6/opd-ux-restored/`. Synthetic capture and route verification passed with no console problems. No backend rules or database state were changed in this correction.
+
+No MySQL connection, SQL, migration, live write, backend restart or cloud access occurred. Live authenticated ST-06 verification and deployed-schema compatibility remain separately gated. ST-07 was not started.
+
+## Staff Portal — Active encounters and intake UX
+
+Replaced the Nursing encounter cards with a compact, full-width table and search, priority, ownership and doctor filters. Exact check-in visits remain highlighted; intake opens only after the existing claim succeeds. The selected form uses the available width, keeps the current clinical fields and draft guard, and has a sticky action bar. Confirmed handoff returns to Patient Flow and refreshes it. The four OPD Board lanes and Board/Table switch remain intact.
+
+Verification passed: frontend lint, all 41 Node tests, production build, and synthetic browser verification at 1366 × 768, 1440 × 900, 1920 × 1080 and 390 × 844. It checked the exact target visit, emergency-first rows, search, claim protection, no horizontal overflow, the four OPD lanes, and mock-only intake save/handoff followed by return and refresh. Captures are in `reports/staff-phase-7/final/`. No database, backend, existing records or live clinical/financial endpoint was accessed. Awaiting owner visual approval.
+
+## Compact Patient Intake
+
+The Royal Violet intake now uses a 48px header, horizontal patient summary, a 70/30 clinical layout, and a persistent action bar outside the clinical scroll region. Seven primary vitals remain blank on a new intake. Additional clinical notes hold height, BMI, and the existing note fields, with an external allergy alert and a recorded-information indicator. The existing draft, validation, claim, and handoff handlers remain in use.
+
+Verified the rendered production build at localhost:5173 using synthetic Chrome fixtures. The default view fit all four requested desktop sizes and the same widths with 112px reserved for browser chrome. Mobile, long complaint scrolling, collapsed optional-field validation, draft navigation protection, mock save, and mock Doctor handoff passed. TypeScript, production build, ESLint, and all 41 Node tests passed. Captures are in reports/compact-patient-intake/. No live authentication or clinical APIs were used. Awaiting owner visual approval.
+
+## Patient Intake temperature units
+
+Intake opens in Fahrenheit and converts on unit selection. The draft, save payload, and signed handoff use Celsius. Verified against the Java request and entity, which enforce 25-45 Celsius and store two decimal places. The Doctor Portal signed handoff displays Celsius, and relevant history labels the legacy visit field Fahrenheit, consistent with registration and Patient Records. The Java-generated clinical PDF has a separate legacy label and was outside this frontend update.
+
+Synthetic browser verification at localhost:5173 passed for blank unit switching, 98.7 F to 37.06 C and back, Celsius save, reopening in Fahrenheit, clean state after switching units on a saved draft, handoff, and both Doctor Portal temperature displays. Desktop fit and mobile layout passed. ESLint, TypeScript, the production build, and all 41 Node tests passed. Java, schema, and stored data were untouched.

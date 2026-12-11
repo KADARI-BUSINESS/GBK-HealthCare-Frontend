@@ -1,15 +1,20 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent, RefObject } from "react";
 import ReceptionCheckInDrawer, { type CheckInPatient } from "./ReceptionCheckInDrawer";
 import { followUpActions, receptionClinicDate as today } from "./receptionFollowUpRules";
 import ReceptionRecentCheckIns from "./ReceptionRecentCheckIns";
 import { createReceptionQueueRefresh } from "./receptionQueueRefresh";
-import { addRecentCheckIn, type CheckInDetails, type RecentCheckIn } from "./recentCheckInHistory";
+import { addRecentCheckIn, receptionQueueStatusLabel, type CheckInDetails, type RecentCheckIn } from "./recentCheckInHistory";
+import { staffTaskUrl, type ReceptionTask } from "./staffTasks";
+import { checkInReceiptSlot } from "../../api/receptionCheckInAttempt";
+import type { ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 import "./ReceptionWorkspace.css";
 import {
+  getReceptionCheckInReceipt,
   getReceptionDoctors,
   getReceptionQueueSummary,
   searchReceptionPatients,
+  type CheckInReceipt,
   type CheckInResult,
   type ReceptionDoctor,
   type ReceptionFollowUpLifecycle,
@@ -18,12 +23,6 @@ import {
 
 const ReceptionFollowUps = lazy(() => import("./ReceptionFollowUps"));
 const ReceptionPatientDirectory = lazy(() => import("./ReceptionPatientDirectory"));
-const viewTitles = {
-  overview: "reception-title",
-  directory: "reception-directory-page-title",
-  "follow-ups": "reception-follow-up-page-title",
-};
-
 const clinicTimeZone = "Asia/Kolkata";
 const clinicDateLabel = new Intl.DateTimeFormat("en-IN", {
   timeZone: clinicTimeZone, weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -46,7 +45,13 @@ function ReceptionIcon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 
-function ReceptionWorkspace() {
+function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onContinueToVitals }: {
+  staffId: number;
+  onContinueToVitals?: (event: MouseEvent<HTMLAnchorElement>, visitId: number) => void;
+  view: ReceptionTask | null;
+  leaveGuardRef: ClinicalLeaveGuard;
+  fallbackFocus: RefObject<HTMLElement | null>;
+}) {
   const [doctors, setDoctors] = useState<ReceptionDoctor[]>([]);
   const [preferredDoctorId, setPreferredDoctorId] = useState<number | null>(null);
   const [queueRefresh] = useState(() => createReceptionQueueRefresh(getReceptionQueueSummary));
@@ -55,10 +60,7 @@ function ReceptionWorkspace() {
   const [clinicDay, setClinicDay] = useState(() => today());
   const doctorRequest = useRef<Promise<ReceptionDoctor[]> | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const followUpsNav = useRef<HTMLButtonElement>(null);
-  const directoryNav = useRef<HTMLButtonElement>(null);
-  const [view, setView] = useState<keyof typeof viewTitles>("overview");
-  const viewFocus = view === "overview" ? searchInput : view === "directory" ? directoryNav : followUpsNav;
+  const workspace = useRef<HTMLElement>(null);
   const [followUpRevision, setFollowUpRevision] = useState(0);
   const [search, setSearch] = useState("");
   const [patientSearch, setPatientSearch] = useState<
@@ -73,10 +75,16 @@ function ReceptionWorkspace() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<CheckInResult | null>(null);
+  const [success, setSuccess] = useState<CheckInReceipt | null>(null);
+  const [receiptSlot] = useState(() => checkInReceiptSlot(staffId));
+  const [pendingReceipt, setPendingReceipt] = useState(receiptSlot.read);
+  const [receiptStatus, setReceiptStatus] = useState<"ready" | "loading" | "unconfirmed">("ready");
+  const receiptRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => receiptRequest.current?.abort(), []);
   useEffect(() => {
-    void queueRefresh.refresh();
-  }, [queueRefresh]);
+    if (view === "check-in") void queueRefresh.refresh();
+  }, [queueRefresh, view]);
 
   useEffect(() => {
     const updateClinicDay = () => setClinicDay(today());
@@ -89,6 +97,7 @@ function ReceptionWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (!view) return;
     let alive = true;
     doctorRequest.current ??= getReceptionDoctors();
     doctorRequest.current
@@ -99,7 +108,12 @@ function ReceptionWorkspace() {
       .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "Could not load Reception workspace."); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, []);
+  }, [view]);
+
+  useEffect(() => {
+    leaveGuardRef.current = () => !checkIn && !workspace.current?.querySelector("dialog[open]");
+    return () => { leaveGuardRef.current = null; };
+  }, [checkIn, leaveGuardRef]);
 
   function openFollowUpCheckIn(row: ReceptionFollowUpLifecycle, trigger: HTMLElement) {
     if (!followUpActions(row, today()).canCheckIn) return;
@@ -110,8 +124,8 @@ function ReceptionWorkspace() {
     });
   }
 
-  async function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitSearch(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     const query = search.trim();
     if (checkIn || patientSearch.status === "loading" || !query) return;
     setPatientSearch({ status: "loading" });
@@ -137,6 +151,28 @@ function ReceptionWorkspace() {
     }
   }
 
+  async function recoverCheckIn() {
+    if (!pendingReceipt || receiptRequest.current) return;
+    const controller = new AbortController();
+    receiptRequest.current = controller;
+    setReceiptStatus("loading");
+    try {
+      const receipt = await getReceptionCheckInReceipt(pendingReceipt, controller.signal);
+      if (controller.signal.aborted) return;
+      receiptSlot.clear(pendingReceipt);
+      setPendingReceipt(null);
+      setSuccess(receipt);
+      setRecentCheckIns((current) => addRecentCheckIn(current, receipt, { confirmedAt: new Date().toISOString() }));
+      setFollowUpRevision((current) => current + 1);
+      void queueRefresh.refresh(true);
+      requestAnimationFrame(() => fallbackFocus.current?.focus());
+    } catch {
+      if (!controller.signal.aborted) setReceiptStatus("unconfirmed");
+    } finally {
+      receiptRequest.current = null;
+    }
+  }
+
   const queueStatusAnnouncement = queue.status === "ready"
     ? `Waiting today, India Standard Time. Nursing: ${queue.counts.waitingForNursing}. Emergency: ${queue.counts.emergencyWaiting}.`
     : queue.status === "loading" ? "Loading queue counts…" : queue.status === "unavailable" ? "Queue counts are currently unavailable." : "";
@@ -147,24 +183,38 @@ function ReceptionWorkspace() {
   const successNotice = success && <div className="reception-success">
     <strong>Check-in complete</strong>
     <span>{success.patientName} · Visit #{success.visitNumber} · {success.assignedDoctorName}</span>
-    <small>Added to the nursing queue{success.emergencyPriority ? " with emergency priority" : ""}.</small>
+    <small>Queue status at confirmation: {receptionQueueStatusLabel(success.nursingQueueStatus) || "Unavailable"}</small>
+    {onContinueToVitals && Number.isSafeInteger(success.visitId) && success.visitId > 0 &&
+      <a className="reception-vitals-link" href={staffTaskUrl("opd-queue").href}
+        onClick={(event) => onContinueToVitals(event, success.visitId)}>
+        {success.nursingQueueStatus === "HANDED_OFF" ? "View OPD status" : "Continue to vitals"}
+      </a>}
     <button type="button" onClick={() => {
       setSuccess(null);
-      viewFocus.current?.focus();
+      (searchInput.current?.offsetParent ? searchInput.current : fallbackFocus.current)?.focus();
     }} aria-label="Dismiss check-in confirmation">×</button>
   </div>;
 
-  return <section className="reception-workspace" aria-labelledby={viewTitles[view]}>
+  if (!view) return null;
+
+  if (pendingReceipt) return <section ref={workspace} className="reception-workspace" aria-labelledby="staff-task-title">
+    <div className="reception-panel reception-recovery">
+      <h2>Check-in awaiting confirmation</h2>
+      <p>Look up the previous check-in before creating another visit. An unavailable receipt does not establish whether the original check-in succeeded.</p>
+      <p>Reference <code>{pendingReceipt}</code></p>
+      {receiptStatus === "unconfirmed" && <p role="alert">The receipt could not be confirmed. Ask your clinic administrator to reconcile the request using this reference, then check again.</p>}
+      <button type="button" className="reception-primary-button" disabled={receiptStatus === "loading"} onClick={() => void recoverCheckIn()}>
+        {receiptStatus === "loading" ? "Checking receipt..." : "Check receipt"}
+      </button>
+    </div>
+  </section>;
+
+  return <section ref={workspace} className="reception-workspace" aria-labelledby="staff-task-title">
     <p className="reception-visually-hidden" role="status">{success ? `Check-in complete for ${success.patientName}. Visit ${success.visitNumber}.` : ""}</p>
-    <nav className="reception-view-nav" aria-label="Reception views">
-      <button type="button" aria-current={view === "overview" ? "page" : undefined} onClick={() => setView("overview")}>Overview</button>
-      <button ref={directoryNav} type="button" aria-current={view === "directory" ? "page" : undefined} onClick={() => setView("directory")}>Patient Directory</button>
-      <button ref={followUpsNav} type="button" aria-current={view === "follow-ups" ? "page" : undefined} onClick={() => setView("follow-ups")}>Follow-ups</button>
-    </nav>
-    <div className="reception-view reception-overview" hidden={view !== "overview"}>
+    {view === "check-in" && <div className="reception-view reception-check-in">
+      {successNotice}
       <header className="reception-command-header">
         <div>
-          <h1 id="reception-title">Reception</h1>
           <time dateTime={clinicDay}>{clinicDateLabel.format(new Date(clinicDay))}</time>
         </div>
         <div className="reception-command-actions">
@@ -174,6 +224,43 @@ function ReceptionWorkspace() {
           </button>
         </div>
       </header>
+
+      {error && <p className="staff-inline-error" role="alert">{error}</p>}
+
+      <section className="reception-panel reception-overview-search"><div className="reception-panel-heading"><h2>Find a patient</h2></div>
+        <form className="reception-search" onSubmit={(event) => void submitSearch(event)}>
+          <div>
+            <div className="reception-search-control">
+              <ReceptionIcon name="search" />
+              <input id="reception-search" ref={searchInput} aria-label="Patient search" value={search} onChange={(event) => {
+                setSearch(event.target.value);
+                setPatientSearch({ status: "idle" });
+              }} placeholder="Patient ID, name or 10-digit mobile" maxLength={120} readOnly={patientSearch.status === "loading"} required />
+            </div>
+            <button type="submit" disabled={patientSearch.status === "loading"}>{patientSearch.status === "loading" ? "Searching…" : "Search patients"}</button>
+          </div>
+        </form>
+        <p className={patientSearch.status === "ready" && !patientSearch.results.length ? "reception-empty" : searchStatus ? "reception-search-note" : "reception-visually-hidden"} role="status">{searchStatus}</p>
+        {patientSearch.status === "error" && <div className="reception-search-retry">
+          <p className="reception-search-error" role="alert">{patientSearch.message}</p>
+          <button type="button" className="reception-secondary-button" onClick={() => void submitSearch()}>Retry search</button>
+        </div>}
+        {patientSearch.status === "ready" && patientSearch.results.length > 0 &&
+          <ul className="reception-patient-results">
+            {patientSearch.results.map((patient) => <li key={patient.patientId}>
+              <div>
+                <strong>{patient.fullName}</strong>
+                <span>ID {patient.patientId} · {patient.age} yrs · {patient.gender}</span>
+                <small>{patient.mobileNumber}{patient.email ? ` · ${patient.email}` : ""}</small>
+              </div>
+              <button type="button" className="reception-secondary-button" aria-label={`Check in ${patient.fullName}, patient ID ${patient.patientId}`}
+                onClick={(event) => setCheckIn({ patient, trigger: event.currentTarget })}>Check in</button>
+            </li>)}
+          </ul>
+        }
+      </section>
+
+      <ReceptionRecentCheckIns entries={recentCheckIns} />
 
       <section className="reception-queue-summary" aria-labelledby="reception-queue-scope">
         <p id="reception-queue-scope" className="reception-search-note reception-queue-scope">Waiting today · IST</p>
@@ -202,44 +289,10 @@ function ReceptionWorkspace() {
         </p>}
       </section>
 
-      {error && <p className="staff-inline-error" role="alert">{error}</p>}
-
-      <section className="reception-panel reception-overview-search"><div className="reception-panel-heading"><h2>Find a patient</h2></div>
-        <form className="reception-search" onSubmit={(event) => void submitSearch(event)}>
-          <div>
-            <div className="reception-search-control">
-              <ReceptionIcon name="search" />
-              <input id="reception-search" ref={searchInput} aria-label="Patient search" value={search} onChange={(event) => {
-                setSearch(event.target.value);
-                setPatientSearch({ status: "idle" });
-              }} placeholder="Patient ID, name or 10-digit mobile" maxLength={120} readOnly={patientSearch.status === "loading"} required />
-            </div>
-            <button type="submit" disabled={patientSearch.status === "loading"}>{patientSearch.status === "loading" ? "Searching…" : "Search patients"}</button>
-          </div>
-        </form>
-        <p className={patientSearch.status === "ready" && !patientSearch.results.length ? "reception-empty" : searchStatus ? "reception-search-note" : "reception-visually-hidden"} role="status">{searchStatus}</p>
-        {patientSearch.status === "error" && <p className="reception-search-error" role="alert">{patientSearch.message}</p>}
-        {patientSearch.status === "ready" && patientSearch.results.length > 0 &&
-          <ul className="reception-patient-results">
-            {patientSearch.results.map((patient) => <li key={patient.patientId}>
-              <div>
-                <strong>{patient.fullName}</strong>
-                <span>ID {patient.patientId} · {patient.age} yrs · {patient.gender}</span>
-                <small>{patient.mobileNumber}{patient.email ? ` · ${patient.email}` : ""}</small>
-              </div>
-              <button type="button" className="reception-secondary-button" aria-label={`Check in ${patient.fullName}, patient ID ${patient.patientId}`}
-                onClick={(event) => setCheckIn({ patient, trigger: event.currentTarget })}>Check in</button>
-            </li>)}
-          </ul>
-        }
-      </section>
-
-      {successNotice}
-      <ReceptionRecentCheckIns entries={recentCheckIns} />
-    </div>
+    </div>}
     {view === "directory" && <div className="reception-view">
       {successNotice}
-      <Suspense fallback={<header className="reception-command-header"><div><h1 id="reception-directory-page-title">Patient Directory</h1><p role="status">Loading directory…</p></div></header>}>
+      <Suspense fallback={<p role="status">Loading directory...</p>}>
         <ReceptionPatientDirectory onCheckIn={(patient, trigger) => setCheckIn({
           patient: {
             ...patient,
@@ -252,15 +305,13 @@ function ReceptionWorkspace() {
       </Suspense>
     </div>}
     {view === "follow-ups" && <div className="reception-view">
-      <Suspense fallback={<header className="reception-command-header">
-        <div><h1 id="reception-follow-up-page-title">Follow-ups</h1><p role="status">Loading follow-up management…</p></div>
-      </header>}>
+      <Suspense fallback={<p role="status">Loading follow-ups...</p>}>
         <ReceptionFollowUps clinicToday={clinicDay} checkInRevision={followUpRevision} onCheckIn={openFollowUpCheckIn} notification={successNotice} />
       </Suspense>
     </div>}
-    {checkIn && <ReceptionCheckInDrawer patient={checkIn.patient} sourceFollowUp={checkIn.sourceFollowUp} visitDate={today()}
+    {checkIn && <ReceptionCheckInDrawer staffId={staffId} patient={checkIn.patient} sourceFollowUp={checkIn.sourceFollowUp} visitDate={today()}
       doctors={doctors} doctorsLoading={loading} preferredDoctorId={preferredDoctorId} trigger={checkIn.trigger}
-      fallbackFocus={viewFocus} onClose={() => setCheckIn(null)} onSuccess={completeCheckIn} />}
+      fallbackFocus={fallbackFocus} onClose={() => setCheckIn(null)} onSuccess={completeCheckIn} />}
   </section>;
 }
 

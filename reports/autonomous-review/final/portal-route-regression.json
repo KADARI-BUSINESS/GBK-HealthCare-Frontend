@@ -1,0 +1,6 @@
+{
+  "passed": [
+    "verified sessions leave login routes",
+    "Admin back and forward restore the rendered section"
+  ]
+}

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { RecentCheckIn } from "./recentCheckInHistory";
+import { receptionQueueStatusLabel, type RecentCheckIn } from "./recentCheckInHistory";
 
 const confirmationTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
@@ -11,15 +11,6 @@ function initialsFor(name: string) {
     .map((part) => part ? Array.from(part)[0] : "").join("").toLocaleUpperCase();
 }
 
-function initialStatusLabel(status: string | undefined) {
-  switch (status) {
-    case "WAITING":
-    case "WAITING_FOR_NURSING": return "Waiting for nursing";
-    case "CLAIMED": return "Claimed";
-    case "HANDED_OFF": return "Handed off";
-    default: return status?.trim();
-  }
-}
 
 const unavailable = <span aria-label="Unavailable">—</span>;
 
@@ -53,7 +44,7 @@ function ReceptionRecentCheckIns({ entries }: { entries: RecentCheckIn[] }) {
                 typeof entry.age === "number" && Number.isFinite(entry.age) && entry.age >= 0 ? `${entry.age} yrs` : null,
                 entry.gender?.trim(),
               ].filter(Boolean).join(" · ");
-              const patientId = Number.isSafeInteger(entry.patientId) && entry.patientId > 0 ? `ID ${entry.patientId}` : null;
+              const patientId = typeof entry.patientId === "number" && Number.isSafeInteger(entry.patientId) && entry.patientId > 0 ? `ID ${entry.patientId}` : null;
               const priority = typeof entry.emergencyPriority === "boolean"
                 ? <span className="reception-recent-priority" data-emergency={entry.emergencyPriority}>{entry.emergencyPriority ? "Emergency" : "Normal"}</span>
                 : unavailable;
@@ -73,7 +64,7 @@ function ReceptionRecentCheckIns({ entries }: { entries: RecentCheckIn[] }) {
                   <td role="cell"><span className="reception-recent-mobile-label" aria-hidden="true">Assigned doctor</span>{entry.assignedDoctorName?.trim() || unavailable}</td>
                   <td role="cell"><span className="reception-recent-mobile-label" aria-hidden="true">Visit type</span>{type}</td>
                   <td role="cell"><span className="reception-recent-mobile-label" aria-hidden="true">Priority</span>{priority}</td>
-                  <td role="cell"><span className="reception-recent-mobile-label" aria-hidden="true">Status at confirmation</span>{initialStatusLabel(entry.nursingQueueStatus) || unavailable}</td>
+                  <td role="cell"><span className="reception-recent-mobile-label" aria-hidden="true">Status at confirmation</span>{receptionQueueStatusLabel(entry.nursingQueueStatus) || unavailable}</td>
                 </tr>
               );
             })}

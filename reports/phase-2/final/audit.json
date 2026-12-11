@@ -1,0 +1,836 @@
+[
+  {
+    "name": "portal-selection",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "portal-selection",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "portal-selection",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Healthcare,connected.",
+      "One platform. Every role.",
+      "The right tools for your role."
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-login",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Better care begins with better access.",
+      "Doctor Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "staff-login",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "GBK HealthCare",
+      "Staff Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-login",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Care teams, connected with confidence.",
+      "Administrator Sign In"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Dashboard",
+      "Clinical overview",
+      "Recent Doctor Activity"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Dashboard",
+      "Clinical overview",
+      "Recent Doctor Activity"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-dashboard",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Dashboard",
+      "Clinical overview",
+      "Recent Doctor Activity"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-registration",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Patient Registration",
+      "Patient Information",
+      "Vital Signs"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-registration",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Patient Registration",
+      "Patient Information",
+      "Vital Signs"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-registration",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Patient Registration",
+      "Patient Information",
+      "Vital Signs"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-records",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Patient Records",
+      "Patient records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Follow-up Management",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Follow-up Management",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-follow-ups",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Follow-up Management",
+      "Follow-up Management"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Consultation Queue",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Consultation Queue",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "doctor-consultation",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Consultation Queue",
+      "Consultation queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "nursing",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Nursing workspace",
+      "Intake queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "nursing",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Nursing workspace",
+      "Intake queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "nursing",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Nursing workspace",
+      "Intake queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "checkout",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Checkout workspace",
+      "Billing and checkout"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "checkout",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Checkout workspace",
+      "Billing and checkout"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "checkout",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Checkout workspace",
+      "Billing and checkout"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-overview",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-overview",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-overview",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-registration-drawer",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "reception-registration-drawer",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "reception-registration-drawer",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": true
+  },
+  {
+    "name": "patient-directory",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Patient Directory"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "patient-directory",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Patient Directory"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "patient-directory",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Patient Directory"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-follow-ups",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Follow-ups",
+      "Follow-up records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-follow-ups",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Follow-ups",
+      "Follow-up records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-follow-ups",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Follow-ups",
+      "Follow-up records"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-overview",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Admin overview",
+      "Clinic administration",
+      "Quick actions"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-overview",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Admin overview",
+      "Clinic administration",
+      "Quick actions"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-overview",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Admin overview",
+      "Clinic administration",
+      "Quick actions"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-approvals",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Doctor approvals",
+      "Approvals queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-approvals",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Doctor approvals",
+      "Approvals queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-approvals",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Doctor approvals",
+      "Approvals queue"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-doctors",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Doctor management",
+      "Doctor directory"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-doctors",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Doctor management",
+      "Doctor directory"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-doctors",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Doctor management",
+      "Doctor directory"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-history",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Approval history",
+      "Doctor approval history"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-history",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Approval history",
+      "Doctor approval history"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-history",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Approval history",
+      "Doctor approval history"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-staff",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Staff management",
+      "Staff accounts"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-staff",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Staff management",
+      "Staff accounts"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-staff",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Staff management",
+      "Staff accounts"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-billing",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Billing oversight",
+      "Billing catalogue & oversight"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-billing",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Billing oversight",
+      "Billing catalogue & oversight"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "admin-billing",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Billing oversight",
+      "Billing catalogue & oversight"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  }
+]

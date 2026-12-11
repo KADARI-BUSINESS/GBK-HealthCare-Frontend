@@ -1,4 +1,4 @@
-﻿import type { CheckInResult } from "../../api/reception";
+import type { CheckInReceipt, CheckInResult } from "../../api/reception";
 
 export type CheckInDetails = {
   confirmedAt: string;
@@ -6,13 +6,13 @@ export type CheckInDetails = {
   gender?: string;
 };
 
-export type RecentCheckIn = CheckInDetails & Pick<CheckInResult,
-  "visitId" | "patientId" | "patientName" | "assignedDoctorName" | "encounterType" | "emergencyPriority" | "nursingQueueStatus"
->;
+type CheckInSummary = CheckInReceipt & Partial<Pick<CheckInResult, "patientId" | "encounterType" | "emergencyPriority">>;
+
+export type RecentCheckIn = CheckInDetails & Omit<CheckInSummary, "visitNumber">;
 
 export function addRecentCheckIn(
   recent: RecentCheckIn[],
-  result: CheckInResult,
+  result: CheckInSummary,
   details: CheckInDetails,
 ): RecentCheckIn[] {
   if (!Number.isSafeInteger(result.visitId) || result.visitId <= 0 || recent.some((entry) => entry.visitId === result.visitId)) {
@@ -31,4 +31,14 @@ export function addRecentCheckIn(
     gender: details.gender,
     confirmedAt: details.confirmedAt,
   }, ...recent].slice(0, 20);
+}
+
+export function receptionQueueStatusLabel(status: string | undefined) {
+  switch (status) {
+    case "WAITING":
+    case "WAITING_FOR_NURSING": return "Waiting for nursing";
+    case "CLAIMED": return "Claimed";
+    case "HANDED_OFF": return "Handed off";
+    default: return status?.trim();
+  }
 }

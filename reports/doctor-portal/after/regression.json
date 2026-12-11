@@ -1,0 +1,8 @@
+{
+  "passed": [
+    "four primary Doctor destinations",
+    "unsaved draft survives section switching",
+    "synthetic signing remains signed after queue refresh failure",
+    "signed queue rows omit waiting time"
+  ]
+}
