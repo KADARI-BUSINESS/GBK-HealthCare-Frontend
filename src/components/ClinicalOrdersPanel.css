@@ -1,3 +1,403 @@
-.clinical-orders{display:grid;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border,#e5eaf2);color:var(--text-primary,#20243a)}.clinical-orders-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.clinical-orders-heading h4{margin:5px 0;font-size:13px}.clinical-orders-heading p,.clinical-order-history>p{margin:0;color:var(--text-secondary,#737d92);font-size:10px}.clinical-orders-state{padding:6px 9px;border-radius:20px;background:var(--primary-light,#eef0ff);color:var(--primary,#5965cc);font-size:9px;font-weight:750;white-space:nowrap}.clinical-orders-alert,.clinical-orders-success{margin:0;padding:9px;border-radius:8px;background:#fff4f4;color:#9e3947;font-size:10px}.clinical-orders-success{background:#f1faf4;color:#28724b}.clinical-orders-tabs{display:flex;gap:5px;border-bottom:1px solid var(--border,#e5eaf2)}.clinical-orders-tabs button{padding:9px 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-secondary,#737d92);font:inherit;font-size:10px;font-weight:750;cursor:pointer}.clinical-orders-tabs button[aria-pressed=true]{border-color:var(--primary,#5965cc);color:var(--primary,#5965cc)}.clinical-orders-content{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:12px;align-items:start}.clinical-order-form,.clinical-order-history{display:grid;gap:10px;min-width:0}.clinical-order-form h5,.clinical-order-history h5{margin:0;font-size:11px}.clinical-order-form label{display:grid;gap:5px;color:var(--text-primary,#20243a);font-size:9px;font-weight:700}.clinical-order-form input,.clinical-order-form select,.clinical-order-form textarea{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid var(--border,#e5eaf2);border-radius:7px;background:#fff;color:var(--text-primary,#20243a);font:inherit;font-size:10px}.clinical-order-form textarea{resize:vertical}.clinical-order-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.clinical-order-grid .wide{grid-column:1/-1}.medication-item{display:grid;gap:8px;min-width:0;margin:0;padding:10px;border:1px solid var(--border,#e5eaf2);border-radius:9px}.medication-item legend{padding:0 5px;color:var(--primary,#5965cc);font-size:9px;font-weight:800}.clinical-order-form>button,.clinical-order-form button,.clinical-order-record button,.clinical-order-actions button{min-height:30px;padding:0 9px;border:1px solid var(--border,#e5eaf2);border-radius:7px;background:#fff;color:var(--primary,#5965cc);font:inherit;font-size:9px;font-weight:750;cursor:pointer}.clinical-order-form button:disabled,.clinical-order-record button:disabled,.clinical-order-actions button:disabled{opacity:.55;cursor:not-allowed}.clinical-link-button{justify-self:start}.clinical-order-actions{display:flex;flex-wrap:wrap;gap:6px}.clinical-order-record{display:grid;gap:6px;padding:10px;border:1px solid var(--border,#e5eaf2);border-radius:9px;background:color-mix(in srgb,var(--app-bg,#f2f5fa) 40%,#fff)}.clinical-order-record header{display:flex;justify-content:space-between;gap:8px;align-items:center}.clinical-order-record header strong{font-size:10px}.clinical-order-record p,.clinical-order-record small{margin:0;color:var(--text-secondary,#737d92);font-size:9px;line-height:1.5}.clinical-order-badge{padding:4px 7px;border-radius:20px;background:#fff6e8;color:#95651d;font-size:8px;font-weight:800}.clinical-order-badge.signed{background:#eaf7ef;color:#28724b}.clinical-order-badge.draft{background:#edf1f8;color:#5e6d84}
-@media(max-width:760px){.clinical-orders-content{grid-template-columns:1fr}.clinical-orders-heading{flex-direction:column}.clinical-order-grid{grid-template-columns:1fr}.clinical-order-grid .wide{grid-column:auto}.clinical-orders-tabs{overflow-x:auto}.clinical-orders-tabs button{white-space:nowrap}}
-@media print{body *{visibility:hidden!important}.clinical-orders,.clinical-orders *{visibility:visible!important}.clinical-orders{position:absolute;inset:0;padding:20px;border:0}.clinical-orders-tabs,.clinical-order-form,.clinical-order-actions,.clinical-order-record button,.clinical-orders-heading .clinical-orders-state{display:none!important}.clinical-orders-content{display:block}.clinical-order-record{break-inside:avoid}}
+.clinical-orders {
+  display: grid;
+  gap: 10px;
+  color: var(--workspace-text);
+}
+
+.clinical-orders-heading,
+.prescription-draft-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.clinical-orders h4,
+.clinical-orders h5 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.clinical-orders-heading p,
+.clinical-order-history > p,
+.prescription-empty {
+  margin: 4px 0 0;
+  color: var(--workspace-muted);
+  font-size: 13px;
+}
+
+.clinical-orders-state,
+.clinical-order-badge {
+  padding: 4px 8px;
+  border-radius: 99px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.clinical-order-badge.signed,
+.clinical-orders-success {
+  background: #edf8f1;
+  color: #256747;
+}
+
+.clinical-order-badge.draft {
+  background: #fff6e8;
+  color: #785614;
+}
+
+.clinical-orders-alert,
+.clinical-orders-success {
+  margin: 0;
+  padding: 8px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.clinical-orders-alert {
+  background: #fff4f4;
+  color: #9e3947;
+}
+
+.clinical-orders-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--workspace-border);
+}
+
+.clinical-orders-tabs button {
+  padding: 7px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--workspace-muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.clinical-orders-tabs button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+}
+
+.clinical-orders-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.doctor-opd .clinical-orders-content.prescription-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+
+.clinical-order-form,
+.clinical-order-history {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.clinical-order-form label {
+  display: grid;
+  gap: 4px;
+  font-weight: 650;
+}
+
+.clinical-order-form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 7px;
+  background: #fafbfd;
+  color: var(--workspace-text);
+  font: inherit;
+}
+
+.clinical-order-form textarea {
+  resize: vertical;
+}
+
+.clinical-order-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.clinical-order-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.clinical-order-form button:not(.button-primary),
+.clinical-order-record button {
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--color-primary-hover);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.clinical-orders button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.clinical-order-actions,
+.prescription-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.clinical-order-record {
+  display: grid;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: #fafbfd;
+}
+
+.clinical-order-record header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.clinical-order-record p,
+.clinical-order-record small,
+.prescription-draft-heading small {
+  margin: 0;
+  color: var(--workspace-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.clinical-order-record summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.clinical-order-record summary > * {
+  margin-inline-end: 6px;
+}
+
+.prescription-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  color: var(--workspace-text);
+  font-size: 13px;
+}
+
+.prescription-table th,
+.prescription-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--workspace-border);
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.prescription-table thead {
+  background: #f7f8fc;
+}
+
+.prescription-table tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+
+.prescription-table .prescription-row-actions {
+  display: table-cell;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.prescription-draft .prescription-table .prescription-row-actions button {
+  min-height: 32px;
+  margin-inline-end: 3px;
+  font-size: 12px;
+}
+
+.prescription-expanded-row {
+  background: #fafbfd;
+}
+
+.prescription-details {
+  display: grid;
+  gap: 6px;
+  margin-block: 6px;
+  min-width: 0;
+}
+
+.prescription-details header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clinical-order-record details > .prescription-details > header {
+  display: none;
+}
+
+.prescription-details p {
+  margin: 0;
+}
+
+.prescription-notes,
+.medicine-details dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prescription-medicines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 22px;
+}
+
+.prescription-medicines li {
+  padding: 7px 8px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 7px;
+  background: #fff;
+  break-inside: avoid;
+}
+
+.medicine-details dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+
+.medicine-details dt {
+  color: var(--workspace-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.medicine-details dd {
+  margin: 0;
+}
+
+.medicine-instructions {
+  grid-column: 1 / -1;
+}
+
+.rx-print-document {
+  display: none;
+}
+
+@container (max-width: 540px) {
+  .prescription-table,
+  .prescription-table tbody {
+    display: block;
+  }
+
+  .prescription-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .prescription-table tbody {
+    padding: 6px;
+    border-bottom: 1px solid var(--workspace-border);
+  }
+
+  .prescription-table tbody:last-child {
+    border-bottom: 0;
+  }
+
+  .prescription-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .prescription-table tr > * {
+    padding: 3px;
+    border: 0;
+  }
+
+  .prescription-table tbody th,
+  .prescription-table .prescription-row-actions,
+  .prescription-table .prescription-expanded-row td {
+    grid-column: 1 / -1;
+  }
+
+  .prescription-table .prescription-row-actions {
+    width: auto;
+    white-space: normal;
+  }
+
+  .prescription-table td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--workspace-muted);
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 760px) {
+  .clinical-orders-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clinical-order-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  body:has(.rx-print-document) {
+    background: #fff;
+  }
+
+  body:has(.rx-print-document) > :not(.rx-print-document) {
+    display: none !important;
+  }
+
+  .rx-print-document {
+    display: block;
+    padding: 10mm;
+    color: #172033;
+    font: 12pt system-ui, sans-serif;
+  }
+
+  .rx-print-document :is(h1, h2) {
+    margin: 0 0 6px;
+  }
+
+  .rx-print-document .prescription-medicines {
+    display: block;
+  }
+
+  .rx-print-document .prescription-medicines li {
+    margin-bottom: 8px;
+  }
+
+  .rx-print-document .medicine-details dl {
+    font-size: 10pt;
+  }
+}

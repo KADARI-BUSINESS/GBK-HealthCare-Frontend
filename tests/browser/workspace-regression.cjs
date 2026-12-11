@@ -57,11 +57,20 @@ const server = createServer((request, response) => {
  console.log('Attached'); await call('Page.enable'); console.log('Page enabled');
 const transformationMocks = function transformationMocks() {
  const real=window.fetch;
- window.fixture = { writes: [], discardPrompts: 0 };
+ window.fixture = {
+   writes: [], discardPrompts: 0,
+   consultations: {
+     1: { queueEntryId:1,patientVisitId:21,consultationStatus:"DRAFT",chiefComplaints:"Synthetic clinician-presenting complaint.",patientReportedComplaints:"Synthetic original check-in complaint for visit 21." },
+     2: { queueEntryId:2,patientVisitId:22,consultationStatus:"DRAFT",chiefComplaints:"Separate clinician-presenting complaint.",patientReportedComplaints:"Synthetic original check-in complaint for visit 22." },
+     7: { queueEntryId:7,patientVisitId:28,consultationStatus:"SIGNED",patientReportedComplaints:null }
+   },
+   failedConsultationQueueId: null
+ };
  window.confirm=()=>{window.fixture.discardPrompts++;return false;};
  const doctorMail="doctor@example.invalid", staffMail="staff@example.invalid";
  const base={patientId:1,patientAge:40,patientGender:"Other",patientMobile:"9000000001",checkedInAt:"2026-12-05T10:00:00",emergencyPriority:true,emergencyNote:null,waitingSeconds:1490880};
  const doctorQueue=[{...base,queueEntryId:1,patientVisitId:21,patientName:"Consultation fixture",status:"IN_CONSULTATION",encounterType:"NEW"},{...base,patientId:2,queueEntryId:2,patientVisitId:22,patientName:"Second consultation",status:"IN_CONSULTATION",encounterType:"NEW"},{...base,patientId:3,queueEntryId:7,patientVisitId:28,patientName:"Signed fixture",status:"CONSULTATION_SIGNED",encounterType:"NEW"}];
+ window.fixture.doctorQueue=doctorQueue;
  const nurse={...base,queueEntryId:3,patientVisitId:23,patientName:"Nursing fixture",assignedDoctorName:"Test Doctor",status:"CLAIMED",claimedByStaffId:3};
  const intake={recordId:4,queueEntryId:3,nurseStaffId:3,revision:1,recordState:"DRAFT",recordedAt:"2026-12-05T10:00:00",temperatureC:36};
  const bills=[{patientVisitId:31,patientId:1,patientName:"First billing fixture",consultationStatus:"SIGNED",checkoutStatus:"PENDING",outstandingBalance:0,invoiceTotal:0,amountPaid:0,refundedAmount:0,adjustmentAmount:0,checkoutBlockers:[]},{patientVisitId:32,patientId:2,patientName:"Second billing fixture",consultationStatus:"SIGNED",checkoutStatus:"PENDING",outstandingBalance:0,invoiceTotal:0,amountPaid:0,refundedAmount:0,adjustmentAmount:0,checkoutBlockers:[]}];
@@ -73,10 +82,18 @@ const transformationMocks = function transformationMocks() {
    if(p==="/api/auth/staff/refresh") return Response.json({accessToken:"mock",email:staffMail});
    if(p==="/api/doctors/me") return Response.json({doctorId:1,fullName:"Test Doctor",email:doctorMail,specialization:"Test"});
    if(p==="/api/staff/me") return Response.json({staffId:3,fullName:"Test Staff",email:staffMail,roles:new URLSearchParams(location.search).get("fixtureRole")==="nurse"?["NURSE"]:["NURSE","CHECKOUT","RECEPTION"]});
-   if(p==="/api/doctor-opd/queue") return Response.json(doctorQueue);
-   if(p.endsWith("/consultation")) {
-     if(init?.method==="PUT") window.fixture.writes.push(p);
-     return Response.json({consultationStatus:p.includes("/7/")?"SIGNED":"DRAFT",...(init?.body?JSON.parse(init.body):{})});
+   if(p==="/api/doctor-opd/queue") return Response.json(window.fixture.doctorQueue);
+   const consultationPath=p.match(/^\/api\/doctor-opd\/queue\/(\d+)\/consultation$/);
+   if(consultationPath) {
+     const queueId=Number(consultationPath[1]);
+     if(window.fixture.failedConsultationQueueId===queueId) return Response.json({message:"Synthetic consultation unavailable"},{status:503});
+     const response=window.fixture.consultations[queueId] ?? {queueEntryId:queueId,patientVisitId:0,consultationStatus:"DRAFT"};
+     if(init?.method==="PUT") {
+       const body=JSON.parse(init.body);
+       window.fixture.writes.push({path:p,body});
+       Object.assign(response,body);
+     }
+     return Response.json(response);
    }
    if(p.endsWith("/nursing-intake")) return Response.json({intake:{...intake,bpSystolic:120,bpDiastolic:80},nurseName:"Test Nurse",handoffAt:intake.recordedAt});
    if(p==="/api/nursing/queue") return Response.json([nurse]);
@@ -165,7 +182,9 @@ const transformationMocks = function transformationMocks() {
    ? join(process.cwd(),'reports','staff-phase-4','after')
    : stage==='staff-phase-6'
      ? join(process.cwd(),'reports','staff-phase-6','final')
-     : join(process.cwd(),'reports',stage==='doctor-portal' ? 'doctor-portal' : stage==='visual' ? 'visual-review' : 'autonomous-review',stage==='visual' || stage==='doctor-portal' ? 'after' : stage);
+     : stage==='doctor-patient-reported-complaints'
+       ? join(process.cwd(),'reports','doctor-patient-reported-complaints')
+       : join(process.cwd(),'reports',stage==='doctor-portal' ? 'doctor-portal' : stage==='visual' ? 'visual-review' : 'autonomous-review',stage==='visual' || stage==='doctor-portal' ? 'after' : stage);
  require('node:fs').mkdirSync(report,{recursive:true});
  const results=[];
  async function wait(expression){
@@ -374,6 +393,30 @@ const transformationMocks = function transformationMocks() {
  if(stage==='doctor-portal'){
    assert.ok(await evaluate('document.querySelectorAll(".app-sidebar .sidebar-link").length===4 && !document.querySelector(".app-sidebar")?.textContent.includes("Register Patient")'));
    assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-context-bar"))'));
+   assert.ok(await wait('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 21."'));
+   assert.ok(await evaluate('document.querySelector("textarea[name=chiefComplaints]")?.value==="Synthetic clinician-presenting complaint." && !document.querySelector("textarea[name=chiefComplaints]")?.readOnly'));
+   await view("doctor-patient-reported-complaints",".doctor-opd-workspace");
+   await evaluate(`(() => {
+     const field=document.querySelector("textarea[name=chiefComplaints]");
+     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(field,"Synthetic saved presenting complaint.");
+     field.dispatchEvent(new Event("input",{bubbles:true}));
+     [...document.querySelectorAll(".doctor-opd-form-actions button")].find(button=>button.textContent.trim()==="Save draft").click();
+   })()`);
+   assert.ok(await wait('document.querySelector(".doctor-draft-status")?.textContent.includes("Draft saved")'));
+   assert.ok(await evaluate('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 21." && window.fixture.writes.some(write=>write.path==="/api/doctor-opd/queue/1/consultation" && write.body.chiefComplaints==="Synthetic saved presenting complaint." && !Object.hasOwn(write.body,"patientReportedComplaints"))'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('document.querySelector(".doctor-opd-queue-list button").click();true');
+   assert.ok(await wait('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 21." && document.querySelector("textarea[name=chiefComplaints]")?.value==="Synthetic saved presenting complaint."'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('document.querySelectorAll(".doctor-opd-queue-list button")[1].click();true');
+   assert.ok(await wait('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 22."'));
+   assert.ok(await evaluate('!document.querySelector(".doctor-patient-context")?.textContent.includes("visit 21")'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('document.querySelector(".doctor-opd-queue-list button").click();true');
+   assert.ok(await wait('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 21."'));
    await view("doctor-clinical-notes",".doctor-opd-form-grid textarea");
    await evaluate(`(() => {
      const field=document.querySelector(".doctor-opd-form-grid textarea");
@@ -393,15 +436,16 @@ const transformationMocks = function transformationMocks() {
    assert.ok(await evaluate('document.querySelector(".doctor-opd-form-grid textarea").value==="Synthetic draft text"'));
    await evaluate(`(() => {
      const base=window.fetch;
-     let signed=false;
+     let signed=false, failedRefresh=false;
      window.confirm=()=>true;
      window.fetch=(input,init)=>{
        const path=new URL(input,location.href).pathname;
        if(path==="/api/doctor-opd/queue/1/sign" && init?.method==="POST"){
          signed=true;
-         return Promise.resolve(Response.json({consultationStatus:"SIGNED",signedAt:"2026-12-05T12:00:00"}));
+         window.fixture.doctorQueue[0].status="CONSULTATION_SIGNED";
+         return Promise.resolve(Response.json({...window.fixture.consultations[1],consultationStatus:"SIGNED",checkoutStatus:"PENDING",signedAt:"2026-12-05T12:00:00"}));
        }
-       if(signed && path==="/api/doctor-opd/queue") return Promise.resolve(Response.json({message:"Fixture refresh unavailable"},{status:503}));
+       if(signed && !failedRefresh && path==="/api/doctor-opd/queue"){failedRefresh=true;return Promise.resolve(Response.json({message:"Fixture refresh unavailable"},{status:503}));}
        return base(input,init);
      };
      const diagnosis=[...document.querySelectorAll(".doctor-opd-form-grid label")].find(label=>label.textContent.includes("Diagnosis")).querySelector("textarea");
@@ -410,8 +454,23 @@ const transformationMocks = function transformationMocks() {
    })()`);
    assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-form-actions .button-primary:not([disabled])"))'));
    await evaluate('document.querySelector(".doctor-opd-form-actions .button-primary").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".consultation-dialog--review .button-primary:not([disabled])"))'));
+   await evaluate('document.querySelector(".consultation-dialog--review .button-primary").click();true');
    assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-signed-grid")) && document.querySelector(".doctor-opd-error")?.textContent.includes("could not refresh")'));
    assert.ok(await evaluate('!document.querySelector(".doctor-patient-status button")'));
+   assert.ok(await evaluate('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 21." && window.fixture.writes.some(write=>write.path==="/api/doctor-opd/queue/1/consultation" && write.body.chiefComplaints==="Synthetic draft text" && !Object.hasOwn(write.body,"patientReportedComplaints"))'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   await evaluate('[...document.querySelectorAll(".doctor-queue-toolbar button")].find(button=>button.textContent.trim()==="Refresh")?.click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate(`(() => {
+     const filter=document.querySelector(".doctor-queue-toolbar select");
+     filter.value="CONSULTATION_SIGNED";filter.dispatchEvent(new Event("change",{bubbles:true}));
+   })()`);
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('document.querySelector(".doctor-opd-queue-list button").click();true');
+   assert.ok(await wait('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 21." && document.querySelector("textarea[name=chiefComplaints]")?.value==="Synthetic draft text"'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
    await go("/dashboard?section=consultation-queue");
    assert.ok(await wait('Boolean(document.querySelector(".doctor-queue-toolbar select"))'));
    await evaluate(`(() => {
@@ -422,6 +481,30 @@ const transformationMocks = function transformationMocks() {
    assert.ok(await evaluate('document.querySelector(".doctor-opd-queue-list tbody td[data-label=Waiting]")?.textContent.trim() === "\u2014"'));
    assert.ok(await tap(".doctor-opd-queue-list button","View consultation"));
    await view("doctor-signed-consultation",".doctor-opd-signed-grid");
+   assert.ok(await evaluate('document.querySelector(".doctor-patient-context")?.textContent.includes("Not recorded")'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('window.fixture.consultations[7].patientReportedComplaints="   ";document.querySelector(".doctor-opd-queue-list button").click();true');
+   assert.ok(await wait('document.querySelector(".doctor-patient-context")?.textContent.includes("Not recorded")'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('delete window.fixture.consultations[7].patientReportedComplaints;document.querySelector(".doctor-opd-queue-list button").click();true');
+   assert.ok(await wait('document.querySelector(".doctor-patient-context")?.textContent.includes("Patient-reported complaints unavailable.")'));
+   await evaluate('document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate('window.fixture.failedConsultationQueueId=7;document.querySelector(".doctor-opd-queue-list button").click();true');
+   assert.ok(await wait('document.querySelector(".doctor-patient-context")?.textContent.includes("Patient-reported complaints unavailable.") && document.querySelector(".doctor-opd-error")?.textContent.includes("Synthetic consultation unavailable")'));
+   await evaluate('window.fixture.failedConsultationQueueId=null;document.querySelector(".doctor-opd-form-actions button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
+   await evaluate(`(() => {
+     const filter=document.querySelector(".doctor-queue-toolbar select");
+     filter.value="active";filter.dispatchEvent(new Event("change",{bubbles:true}));
+     return true;
+   })()`);
+   assert.ok(await wait('document.querySelector(".doctor-opd-queue-list tbody tr:nth-child(2)")?.textContent.includes("Second consultation")'));
+   await evaluate('document.querySelectorAll(".doctor-opd-queue-list button")[1].click();true');
+   assert.ok(await wait('document.querySelector(".doctor-reported-complaints p")?.textContent==="Synthetic original check-in complaint for visit 22."'));
+   assert.ok(await evaluate('!document.querySelector(".doctor-patient-context")?.textContent.includes("visit 21")'));
    for(const [state,selector] of [["empty",".consultation-preview dl"],["error",".consultation-preview [role=alert]"],["loading",".consultation-preview [role=status]"]]){
      await go("/dashboard?queueState="+state);
      await view("doctor-queue-"+state,selector);

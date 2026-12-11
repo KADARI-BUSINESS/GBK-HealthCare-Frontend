@@ -1,0 +1,205 @@
+.consultation-dialog {
+  width: min(960px, calc(100vw - 32px));
+  max-width: none;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--workspace-border);
+  border-radius: 14px;
+  background: var(--workspace-panel);
+  color: var(--workspace-text);
+  font-family: inherit;
+  box-shadow: 0 24px 70px rgb(22 16 48 / 25%);
+}
+
+.consultation-dialog::backdrop {
+  background: rgb(24 20 43 / 64%);
+}
+
+.consultation-dialog--drawer {
+  inset: 0 0 0 auto;
+  width: min(460px, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 14px 0 0 14px;
+}
+
+.consultation-dialog-layout {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+
+.consultation-dialog--drawer .consultation-dialog-layout {
+  height: 100%;
+  max-height: none;
+}
+
+.consultation-dialog-layout > header,
+.consultation-dialog-layout > footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.consultation-dialog-layout > header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--workspace-border);
+}
+
+.consultation-dialog-layout > header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.consultation-dialog-layout > footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--workspace-border);
+}
+
+.consultation-dialog-layout button {
+  min-height: 42px;
+}
+
+.consultation-dialog-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.consultation-dialog--drawer .consultation-dialog-body {
+  flex: 1;
+}
+
+.medicine-drawer-form,
+.consultation-review-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.medicine-drawer-form .medicine-wide {
+  grid-column: 1 / -1;
+}
+
+.medicine-drawer-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.medicine-drawer-form :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: #fafbfd;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.medicine-drawer-form textarea {
+  resize: vertical;
+}
+
+.consultation-review-content,
+.consultation-review-related {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.consultation-review-content p,
+.consultation-review-fields {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.consultation-review-identity {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-primary-light);
+}
+
+.consultation-review-identity strong {
+  font-size: 17px;
+}
+
+.consultation-review-notice {
+  color: var(--workspace-muted);
+}
+
+.consultation-review-section {
+  padding: 9px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+}
+
+.consultation-review-section > h3 {
+  margin: 0 0 5px;
+  font-size: 15px;
+}
+
+.consultation-review-section .doctor-opd-vitals {
+  margin-bottom: 5px;
+}
+
+.consultation-review-fields dt {
+  font-weight: 650;
+}
+
+.consultation-review-fields dd {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  color: var(--workspace-muted);
+}
+
+.consultation-review-orders {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+
+.consultation-review-related ul {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.consultation-review-related li + li {
+  margin-top: 6px;
+}
+
+.doctor-complaint-count {
+  margin-inline-start: auto;
+  color: var(--workspace-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 610px) {
+  .consultation-dialog:not(.consultation-dialog--drawer) {
+    width: calc(100vw - 16px);
+  }
+
+  .consultation-dialog-layout > :is(header, footer),
+  .consultation-dialog-body {
+    padding-inline: 10px;
+  }
+
+  .consultation-review-fields,
+  .consultation-review-orders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -11,13 +11,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return await response.json() as T;
 }
 const q = (id: number) => `/queue/${id}`;
-export const listPrescriptions = (id: number) => request<Prescription[]>(`${q(id)}/prescriptions`);
+export const listPrescriptions = (id: number, signal?: AbortSignal) => request<Prescription[]>(`${q(id)}/prescriptions`, { signal });
 export const createPrescription = (id: number, data: Omit<Prescription,"id"|"patientVisitId"|"doctorId"|"revision"|"status"|"supersedesPrescriptionId"|"createdAt"|"signedAt"> & { supersedesPrescriptionId?: number | null }) => request<Prescription>(`${q(id)}/prescriptions`, { method:"POST", body:JSON.stringify(data) });
 export const updatePrescription = (id: number, prescriptionId: number, data: { notes: string; items: PrescriptionItem[] }) => request<Prescription>(`${q(id)}/prescriptions/${prescriptionId}`, { method:"PUT", body:JSON.stringify(data) });
 export const signPrescription = (id: number, prescriptionId: number) => request<Prescription>(`${q(id)}/prescriptions/${prescriptionId}/sign`, { method:"POST" });
-export const listInvestigations = (id: number) => request<Investigation[]>(`${q(id)}/investigation-orders`);
+export const listInvestigations = (id: number, signal?: AbortSignal) => request<Investigation[]>(`${q(id)}/investigation-orders`, { signal });
 export const createInvestigation = (id: number, data: {type: Investigation["type"]; name:string; indication:string; priority:Investigation["priority"]}) => request<Investigation>(`${q(id)}/investigation-orders`, {method:"POST",body:JSON.stringify(data)});
 export const setInvestigationStatus = (id:number, orderId:number,status:Investigation["status"]) => request<Investigation>(`${q(id)}/investigation-orders/${orderId}/status`,{method:"PUT",body:JSON.stringify({status})});
-export const listReferrals = (id:number) => request<Referral[]>(`${q(id)}/referrals`);
+export const listReferrals = (id: number, signal?: AbortSignal) => request<Referral[]>(`${q(id)}/referrals`, { signal });
 export const createReferral = (id:number,data:{specialty:string;providerOrFacility:string;clinicalReason:string;priority:Referral["priority"];instructions:string}) => request<Referral>(`${q(id)}/referrals`,{method:"POST",body:JSON.stringify(data)});
 export const setReferralStatus = (id:number,referralId:number,status:Referral["status"]) => request<Referral>(`${q(id)}/referrals/${referralId}/status`,{method:"PUT",body:JSON.stringify({status})});

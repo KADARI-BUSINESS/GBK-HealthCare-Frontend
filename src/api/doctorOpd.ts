@@ -13,7 +13,11 @@ export type ConsultationDraft = {
   lungsExamination: string; abdomenExamination: string; rectalExamination: string; diagnosis: string;
   assessment: string; treatmentPlan: string; doctorNotes: string;
 };
-export type DoctorConsultation = ConsultationDraft & { queueEntryId: number; patientVisitId: number; encounterStatus: string | null; consultationStatus: string | null; signedAt: string | null; checkoutStatus: string | null };
+export type DoctorConsultation = ConsultationDraft & {
+  queueEntryId: number; patientVisitId: number; encounterStatus: string | null;
+  consultationStatus: string | null; signedAt: string | null; checkoutStatus: string | null;
+  readonly patientReportedComplaints?: string | null;
+};
 export type NursingIntake = {
   intake: { bpSystolic: number | null; bpDiastolic: number | null; pulseRate: number | null; temperatureC: number | null; respiratoryRate: number | null; oxygenSaturation: number | null; heightCm: number | null; weightKg: number | null; bmi: number | null; allergies: string | null; medicationReconciliation: string | null; nursingNotes: string | null; recordedAt: string; signedAt: string | null };
   nurseStaffId: number; nurseName: string; handoffAt: string;

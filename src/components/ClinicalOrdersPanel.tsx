@@ -1,5 +1,8 @@
 import { clinicCalendarDate } from "./common/clinicCalendarDate";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
+import MedicineDrawer from "./MedicineDrawer";
+import PrescriptionDetails, { MedicineDetails } from "./PrescriptionDetails";
 import type { FormEvent } from "react";
 import {
   createInvestigation,
@@ -34,15 +37,26 @@ function editableItem(item: PrescriptionItem): PrescriptionItem {
   delete copy.id;
   return copy;
 }
-type Props = { queueEntryId: number; encounterStatus: string; onDraftActivity: (active: boolean) => void };
-function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }: Props) {
+type Props = {
+  queueEntryId: number;
+  encounterStatus: string;
+  checkoutStatus: string | null | undefined;
+  patientName: string;
+  patientId: number;
+  onDraftActivity: (active: boolean) => void;
+};
+function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, patientName, patientId, onDraftActivity }: Props) {
   const [tab, setTab] = useState<
     "prescriptions" | "investigations" | "referrals"
   >("prescriptions");
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [referrals, setReferrals] = useState<Referral[]>([]);
-  const [items, setItems] = useState<PrescriptionItem[]>([emptyItem()]);
+  const [items, setItems] = useState<PrescriptionItem[]>([]);
+  const [medicineEditor, setMedicineEditor] = useState<{ index: number | null; item: PrescriptionItem } | null>(null);
+  const [expandedItem, setExpandedItem] = useState<number | null>(null);
+  const [printing, setPrinting] = useState<Prescription | null>(null);
+  const operation = useRef(false);
   const [notes, setNotes] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [supersedes, setSupersedes] = useState<number | null>(null);
@@ -53,9 +67,28 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
   const [investigationDirty, setInvestigationDirty] = useState(false);
   const [referralDirty, setReferralDirty] = useState(false);
   useEffect(() => {
-    onDraftActivity(busy || prescriptionDirty || investigationDirty || referralDirty);
+    onDraftActivity(busy || Boolean(medicineEditor) || prescriptionDirty || investigationDirty || referralDirty);
     return () => onDraftActivity(false);
-  }, [busy, investigationDirty, onDraftActivity, prescriptionDirty, referralDirty]);
+  }, [busy, investigationDirty, medicineEditor, onDraftActivity, prescriptionDirty, referralDirty]);
+  useEffect(() => {
+    const clearPrint = () => setPrinting(null);
+    window.addEventListener("afterprint", clearPrint);
+    return () => window.removeEventListener("afterprint", clearPrint);
+  }, []);
+
+  function printPrescription(prescription: Prescription) {
+    flushSync(() => setPrinting(prescription));
+    window.print();
+  }
+
+  function applyMedicine(item: PrescriptionItem) {
+    if (!medicineEditor) return;
+    const { index } = medicineEditor;
+    setItems((current) => index === null ? [...current, item] : current.map((row, position) => position === index ? item : row));
+    setExpandedItem(null);
+    setPrescriptionDirty(true);
+    setMedicineEditor(null);
+  }
   const canOrder = [
     "IN_CONSULTATION",
     "ON_HOLD",
@@ -99,6 +132,8 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
     task: () => Promise<unknown>,
     success: string,
   ): Promise<boolean> {
+    if (operation.current) return false;
+    operation.current = true;
     setBusy(true);
     setError("");
     setMessage("");
@@ -113,28 +148,34 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
       );
       return false;
     } finally {
+      operation.current = false;
       setBusy(false);
     }
   }
   function startEdit(p?: Prescription) {
     if (prescriptionDirty && !window.confirm("Discard the current unsaved prescription changes?")) return;
+    setMessage("");
     setPrescriptionDirty(false);
     setEditing(p?.status === "DRAFT" ? p.id : null);
     setSupersedes(null);
     setNotes(p?.notes || "");
-    setItems(p?.items.map(editableItem) || [emptyItem()]);
+    setItems(p?.items.map(editableItem) ?? []);
+    setExpandedItem(null);
   }
   function replace(p: Prescription) {
     if (prescriptionDirty && !window.confirm("Discard the current unsaved prescription changes?")) return;
+    setMessage("");
     setPrescriptionDirty(true);
     setEditing(null);
     setSupersedes(p.id);
     setNotes(p.notes || "");
     setItems(p.items.map(editableItem));
+    setExpandedItem(null);
     setTab("prescriptions");
   }
   async function savePrescription(e: FormEvent) {
     e.preventDefault();
+    if (!canOrder || !items.length || items.length > 30) return;
     const payload = { notes, items };
     await run(async () => {
       if (editing) await updatePrescription(queueEntryId, editing, payload);
@@ -145,7 +186,8 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
         });
       setEditing(null);
       setSupersedes(null);
-      setItems([emptyItem()]);
+      setItems([]);
+      setExpandedItem(null);
       setNotes("");
       setPrescriptionDirty(false);
     }, "Prescription draft saved.");
@@ -200,15 +242,14 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
         <div>
           <h4>Prescriptions & orders</h4>
           <p>
-            Orders are attached to this encounter and available to the future
-            checkout workflow.
+            Manage prescriptions, investigations and referrals for this encounter.
           </p>
         </div>
         <span className="clinical-orders-state">
           Checkout:{" "}
-          {encounterStatus === "CONSULTATION_SIGNED"
-            ? "Ready for checkout"
-            : "Pending consultation"}
+          {encounterStatus !== "CONSULTATION_SIGNED" ? "Pending consultation" :
+            checkoutStatus === "PENDING" ? "Pending" :
+            checkoutStatus === "COMPLETE" ? "Complete" : "Consultation signed"}
         </span>
       </header>
       {error && (
@@ -239,270 +280,83 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
           </button>
         ))}
       </nav>
-      <div className="clinical-orders-content" hidden={tab !== "prescriptions"}>
-          <form
-            className="clinical-order-form"
-            onChange={() => setPrescriptionDirty(true)}
-            onSubmit={(e) => void savePrescription(e)}
-          >
-            <h5>
-              {supersedes
-                ? `Replacement for prescription #${supersedes}`
-                : editing
-                  ? "Edit prescription draft"
-                  : "New prescription draft"}
-            </h5>
-            {items.map((item, index) => (
-              <fieldset className="medication-item" key={index}>
-                <legend>Medicine {index + 1}</legend>
-                <div className="clinical-order-grid">
-                  <label>
-                    Medicine name
-                    <input
-                      required
-                      maxLength={180}
-                      value={item.medicineName}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index
-                              ? { ...x, medicineName: e.target.value }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Dosage
-                    <input
-                      required
-                      maxLength={120}
-                      value={item.dosage}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index ? { ...x, dosage: e.target.value } : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Route
-                    <input
-                      required
-                      maxLength={80}
-                      value={item.route}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index ? { ...x, route: e.target.value } : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Frequency
-                    <input
-                      required
-                      maxLength={120}
-                      value={item.frequency}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index
-                              ? { ...x, frequency: e.target.value }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Duration
-                    <input
-                      required
-                      maxLength={80}
-                      value={item.duration}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index
-                              ? { ...x, duration: e.target.value }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Quantity
-                    <input
-                      required
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={item.quantity}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index
-                              ? { ...x, quantity: Number(e.target.value) }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Start date
-                    <input
-                      required
-                      type="date"
-                      value={item.startDate}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index
-                              ? { ...x, startDate: e.target.value }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label className="wide">
-                    Instructions
-                    <input
-                      maxLength={4000}
-                      value={item.instructions}
-                      onChange={(e) =>
-                        setItems((v) =>
-                          v.map((x, i) =>
-                            i === index
-                              ? { ...x, instructions: e.target.value }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-                {items.length > 1 && (
-                  <button
-                    className="clinical-link-button"
-                    type="button"
-                    onClick={() => {
-                      setPrescriptionDirty(true);
-                      setItems((v) => v.filter((_, i) => i !== index));
-                    }}
-                  >
-                    Remove medicine
-                  </button>
-                )}
-              </fieldset>
-            ))}
-            <button
-              className="clinical-link-button"
-              type="button"
-              onClick={() => { setPrescriptionDirty(true); setItems((v) => [...v, emptyItem()]); }}
-            >
-              + Add medicine
-            </button>
-            <label>
-              Prescription notes
-              <textarea
-                rows={2}
-                maxLength={5000}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </label>
-            <div className="clinical-order-actions">
-              <button type="submit" disabled={busy || !canOrder}>
-                Save draft
-              </button>
-              {editing && (
-                <button
-                  type="button"
-                  onClick={() => startEdit()}
-                  disabled={busy}
-                >
-                  New draft
-                </button>
-              )}
+      <div className="clinical-orders-content prescription-workspace" hidden={tab !== "prescriptions"}>
+        <form className="clinical-order-form prescription-draft" onSubmit={(event) => void savePrescription(event)}>
+          <header className="prescription-draft-heading">
+            <div>
+              <h5>{supersedes ? `Replacement for prescription #${supersedes}` : editing ? "Edit prescription draft" : "New prescription draft"}</h5>
+              <small>{items.length} {items.length === 1 ? "medicine" : "medicines"}</small>
             </div>
-          </form>
-          <div className="clinical-order-history">
-            <h5>Prescription history</h5>
-            {prescriptions.length === 0 ? (
-              <p>No prescriptions have been created for this encounter.</p>
-            ) : (
-              prescriptions.map((p) => (
-                <article className="clinical-order-record" key={p.id}>
-                  <header>
-                    <strong>Prescription v{p.revision}</strong>
-                    <span
-                      className={`clinical-order-badge ${p.status.toLowerCase()}`}
-                    >
-                      {p.status}
-                    </span>
-                  </header>
-                  <p>
-                    {p.items
-                      .map(
-                        (m) =>
-                          `${m.medicineName} · ${m.dosage} · ${m.frequency} · ${m.duration}`,
-                      )
-                      .join("; ")}
-                  </p>
-                  {p.notes && <small>{p.notes}</small>}
-                  <div className="clinical-order-actions">
-                    {p.status === "DRAFT" && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busy || !canOrder}
-                          onClick={() => startEdit(p)}
-                        >
-                          Edit draft
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy || !canOrder}
-                          onClick={() =>
-                            void run(
-                              () => signPrescription(queueEntryId, p.id),
-                              "Prescription signed.",
-                            )
-                          }
-                        >
-                          Sign
-                        </button>
-                      </>
-                    )}
-                    {p.status === "SIGNED" && (
-                      <>
-                        <button type="button" onClick={() => window.print()}>
-                          Print
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy || !canOrder}
-                          onClick={() => replace(p)}
-                        >
-                          Create replacement
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </article>
-              ))
-            )}
+            <button type="button" className="button-primary" disabled={busy || !canOrder || items.length >= 30}
+              onClick={() => { setMessage(""); setMedicineEditor({ index: null, item: emptyItem() }); }}>Add medicine</button>
+          </header>
+          {items.length === 0 ? <p className="prescription-empty">No medicines in this draft.</p> :
+            <table className="prescription-table" aria-label="Draft medicines">
+              <thead><tr><th scope="col">Medicine</th><th scope="col">Dosage</th><th scope="col">Frequency</th>
+                <th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
+              {items.map((item, index) => <tbody key={index}>
+                <tr>
+                  <th scope="row">{item.medicineName}</th>
+                  <td data-label="Dosage">{item.dosage}</td><td data-label="Frequency">{item.frequency}</td>
+                  <td data-label="Duration">{item.duration}</td>
+                  <td className="prescription-row-actions">
+                    <button type="button" aria-label={`Details for ${item.medicineName}`}
+                      aria-expanded={expandedItem === index} onClick={() => setExpandedItem(expandedItem === index ? null : index)}>Details</button>
+                    <button type="button" aria-label={`Edit ${item.medicineName}`} disabled={busy || !canOrder}
+                      onClick={() => setMedicineEditor({ index, item })}>Edit</button>
+                    <button type="button" aria-label={`Remove ${item.medicineName}`} disabled={busy || !canOrder} onClick={() => {
+                      setItems((current) => current.filter((_, position) => position !== index));
+                      setExpandedItem(null);
+                      setPrescriptionDirty(true);
+                    }}>Remove</button>
+                  </td>
+                </tr>
+                {expandedItem === index && <tr className="prescription-expanded-row"><td colSpan={5}><MedicineDetails item={item} /></td></tr>}
+              </tbody>)}
+            </table>}
+          <label>Prescription notes
+            <textarea rows={2} maxLength={5000} value={notes} disabled={busy || !canOrder}
+              onChange={(event) => { setNotes(event.target.value); setPrescriptionDirty(true); }} />
+          </label>
+          <div className="clinical-order-actions">
+            <button type="submit" disabled={busy || !canOrder || !items.length}>Save prescription draft</button>
+            {(editing || supersedes || prescriptionDirty) && <button type="button" onClick={() => startEdit()} disabled={busy}>New draft</button>}
           </div>
+        </form>
+        <div className="clinical-order-history">
+          <h5>Prescription history</h5>
+          {prescriptions.length === 0 ? <p>No prescriptions have been created for this encounter.</p> :
+            prescriptions.map((prescription) => <article className="clinical-order-record" key={prescription.id}>
+              <details>
+                <summary>
+                  <strong>Prescription v{prescription.revision}</strong>
+                  <span className={`clinical-order-badge ${prescription.status.toLowerCase()}`}>{prescription.status}</span>
+                  <span>{prescription.items.length} {prescription.items.length === 1 ? "medicine" : "medicines"}</span>
+                </summary>
+                <PrescriptionDetails prescription={prescription} />
+              </details>
+              <div className="clinical-order-actions">
+                {prescription.status === "DRAFT" ? <>
+                  <button type="button" disabled={busy || !canOrder} onClick={() => startEdit(prescription)}>Edit draft</button>
+                  <button type="button" disabled={busy || !canOrder}
+                    onClick={() => void run(() => signPrescription(queueEntryId, prescription.id), "Prescription signed.")}>Sign prescription</button>
+                </> : <>
+                  <button type="button" onClick={() => printPrescription(prescription)}>Print</button>
+                  <button type="button" disabled={busy || !canOrder} onClick={() => replace(prescription)}>Create replacement</button>
+                </>}
+              </div>
+            </article>)}
         </div>
+      </div>
+      {medicineEditor && <MedicineDrawer item={medicineEditor.item} editing={medicineEditor.index !== null}
+        onApply={applyMedicine} onDismiss={() => setMedicineEditor(null)} />}
+      {printing && createPortal(
+        <section className="rx-print-document" aria-label="Printable signed prescription">
+          <h1>GBK HealthCare</h1>
+          <h2>Signed prescription</h2>
+          <p>{patientName} &middot; Patient #{patientId} &middot; Visit #{printing.patientVisitId} &middot; Doctor #{printing.doctorId}</p>
+          <PrescriptionDetails prescription={printing} />
+        </section>, document.body)}
       <div className="clinical-orders-content" hidden={tab !== "investigations"}>
           <form
             className="clinical-order-form"

@@ -1,0 +1,137 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { listInvestigations, listPrescriptions, listReferrals, type Investigation, type Prescription, type Referral } from "../api/clinicalOrders";
+import type { ConsultationDraft, DoctorOpdQueueItem } from "../api/doctorOpd";
+import ConsultationDialog from "./ConsultationDialog";
+import PrescriptionDetails, { RecordedValue } from "./PrescriptionDetails";
+
+const recordFields = [
+  ["chiefComplaints", "Presenting complaints"],
+  ["presentIllness", "History of present illness"],
+  ["generalExamination", "General examination"],
+  ["heartExamination", "Heart examination"],
+  ["lungsExamination", "Lungs examination"],
+  ["abdomenExamination", "Abdominal examination"],
+  ["rectalExamination", "Rectal examination"],
+  ["diagnosis", "Diagnosis"],
+  ["assessment", "Assessment"],
+  ["treatmentPlan", "Treatment plan and follow-up recommendations"],
+  ["doctorNotes", "Doctor notes"],
+] as const satisfies readonly (readonly [keyof ConsultationDraft, string])[];
+
+type Orders = {
+  prescriptions: Prescription[] | null;
+  investigations: Investigation[] | null;
+  referrals: Referral[] | null;
+};
+
+function ReviewOrders({ label, loading, count, children }: {
+  label: string;
+  loading: boolean;
+  count: number | undefined;
+  children: ReactNode;
+}) {
+  return <section className="consultation-review-section">
+    <h3>{label}</h3>
+    {loading ? <p role="status">Loading {label.toLowerCase()}...</p> :
+      count === undefined ? <p role="status">Could not load {label.toLowerCase()}.</p> :
+      count === 0 ? <p>None recorded.</p> : children}
+  </section>;
+}
+
+export default function ConsultationReview({ encounter, draft, vitals, allergies, busy, error, onDismiss, onConfirm }: {
+  encounter: DoctorOpdQueueItem;
+  draft: ConsultationDraft;
+  vitals: ReactNode;
+  allergies: string | null | undefined;
+  busy: boolean;
+  error: string;
+  onDismiss: () => void;
+  onConfirm: () => void;
+}) {
+  const [orders, setOrders] = useState<Orders | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const id = encounter.queueEntryId;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    const { signal } = controller;
+    void Promise.allSettled([listPrescriptions(id, signal), listInvestigations(id, signal), listReferrals(id, signal)])
+      .then(([prescriptions, investigations, referrals]) => {
+        window.clearTimeout(timeout);
+        if (active) setOrders({
+          prescriptions: prescriptions.status === "fulfilled" && Array.isArray(prescriptions.value) ? prescriptions.value : null,
+          investigations: investigations.status === "fulfilled" && Array.isArray(investigations.value) ? investigations.value : null,
+          referrals: referrals.status === "fulfilled" && Array.isArray(referrals.value) ? referrals.value : null,
+        });
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [encounter.queueEntryId]);
+
+  const loading = orders === null;
+  const draftPrescriptions = orders?.prescriptions?.some((prescription) => prescription.status === "DRAFT");
+
+  return <ConsultationDialog title="Review & sign consultation" variant="review" busy={busy} onDismiss={onDismiss}
+    actions={<>
+      <button type="button" className="button-secondary" disabled={busy} onClick={onDismiss}>Return to editing</button>
+      <button type="button" className="button-primary" disabled={busy || loading} onClick={onConfirm}>
+        {busy ? "Signing..." : "Confirm & sign"}
+      </button>
+    </>}>
+    <div className="consultation-review-content">
+      <section className="consultation-review-identity" aria-label="Patient identity">
+        <strong>{encounter.patientName}</strong>
+        <p>Patient #{encounter.patientId} &middot; Visit #{encounter.patientVisitId}
+          {encounter.patientAge != null && <> &middot; {encounter.patientAge} yrs</>}
+          {encounter.patientGender && <> &middot; {encounter.patientGender}</>}
+          {encounter.emergencyPriority && <> &middot; Emergency priority</>}</p>
+      </section>
+      <p className="consultation-review-notice">Signing makes the clinical record read-only. Use an addendum for corrections. Prescription signing remains a separate action.</p>
+      {error && <p className="doctor-opd-error" role="alert">{error}</p>}
+      <section className="consultation-review-section">
+        <h3>Nursing vitals &amp; allergies</h3>
+        {vitals ? <>{vitals}<p><strong>Allergies</strong> <RecordedValue value={allergies} /></p></> :
+          <p>Nursing handoff unavailable.</p>}
+      </section>
+      <section className="consultation-review-section">
+        <h3>Clinical record</h3>
+        <dl className="consultation-review-fields">
+          {recordFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}
+        </dl>
+      </section>
+      <div className="consultation-review-orders">
+        <ReviewOrders label="Prescriptions" loading={loading} count={orders?.prescriptions?.length}>
+          {draftPrescriptions && <p className="consultation-review-notice">Draft prescriptions remain unsigned after the consultation is signed.</p>}
+          {orders?.prescriptions?.map((prescription) => <PrescriptionDetails key={prescription.id} prescription={prescription} />)}
+        </ReviewOrders>
+        <div className="consultation-review-related">
+          <ReviewOrders label="Investigations" loading={loading} count={orders?.investigations?.length}>
+            <ul>{orders?.investigations?.map((item) => <li key={item.id}>
+              <strong>{item.name}</strong>
+              <p>{item.type} &middot; {item.priority} &middot; {item.status.replaceAll("_", " ")}</p>
+              {item.indication && <p>{item.indication}</p>}
+            </li>)}</ul>
+          </ReviewOrders>
+          <ReviewOrders label="Referrals" loading={loading} count={orders?.referrals?.length}>
+            <ul>{orders?.referrals?.map((item) => <li key={item.id}>
+              <strong>{item.specialty}</strong>
+              <p>{item.priority} &middot; {item.status}{item.providerOrFacility && <> &middot; {item.providerOrFacility}</>}</p>
+              <p>{item.clinicalReason}</p>
+              {item.instructions && <p>{item.instructions}</p>}
+            </li>)}</ul>
+          </ReviewOrders>
+          <section className="consultation-review-section">
+            <h3>Follow-up</h3>
+            {encounter.followUpId != null && <p>Linked appointment #{encounter.followUpId} &middot; <RecordedValue value={encounter.followUpDate} />
+              {encounter.followUpStatus && <> &middot; {encounter.followUpStatus}</>}</p>}
+            <p>Recommendations are included in the treatment plan above. Use the signed visit to schedule the next follow-up.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </ConsultationDialog>;
+}

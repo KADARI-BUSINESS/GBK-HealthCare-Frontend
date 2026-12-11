@@ -256,3 +256,27 @@ Frontend findings: the presenting-complaints field allows 20,000 characters agai
 The original complaint is stored separately on patient_visits and returned by Nursing intake-context only to the current claim owner. At handoff it is not copied to the signed intake snapshot, and neither Doctor response exposes it. Proposed backend work requires approval: include the nullable original complaint in the existing assigned Doctor consultation response. Then render it separately in the context panel. No database change is required if the existing mapped column is present. The effective running schema was not checked because all testing was mocked.
 
 ESLint, TypeScript, production build, all 47 Node tests and the mocked Chrome workflow passed. No application logic, clinical rules, backend, database, or financial data were changed.
+
+## Prescription UX and consultation finalization
+
+Replaced inline medicine forms with an ordered prescription table and Add/Edit drawer. Complete medication details are available in draft rows, prescription history, the consultation review, and a dedicated print document for the selected signed prescription. Separate prescription signing and existing investigation, referral, and follow-up flows remain in use.
+
+Added a read-only consultation review with encounter identity, clinical fields, existing nursing vitals and allergies, saved orders, prescription statuses, and treatment-plan follow-up recommendations. Confirm & sign retains the existing prerequisites and uses an in-flight guard. The UI reports Checkout pending from the confirmed signed response. Draft prescriptions still require their own signing action. The complaint limit is 1,000 characters and the four historical examination fields are visible again.
+
+Verified mocked desktop and mobile workflows with 1, 3, 6 and 10 medicines, including edit/remove, saving, reopening, separate signing, and Chrome PDF rendering. Also verified review cancellation, duplicate confirmation protection, preservation of drafts through anatomy navigation, and pending checkout after confirmed signing. ESLint, TypeScript, production build, 47 Node tests, and the existing Doctor portal browser regression passed. Approval screenshots are in reports/doctor-prescription-finalization/. The original patient-reported complaint still requires the separately approved Doctor API change. No Java or database changes were made.
+
+## Doctor patient-reported complaint integration — blocked
+
+The existing `PatientVisit` entity maps nullable `patient_reported_complaints` as insert-only, but the checked-in patient schema and available SQL migration definitions do not declare this column. The physical `opd-test` schema was not accessed. Per the task boundary, implementation stopped before changing Java response contracts or extending the React panel. The existing uncommitted React type/panel changes remain untouched. No database access, SQL writes, migrations, backend startup, or clinical writes were performed. Resume only after the owner confirms the required column exists in the permitted test schema and provides an aligned schema definition.
+
+## Doctor OPD workspace visual refinement
+
+Refined the existing queue and consultation workspace styling with clearer queue totals, softer clinical panels, improved table hierarchy, visible control focus, and consistent mobile touch targets. Workflow logic and clinical data handling were unchanged. TypeScript project checks passed. The production bundler stopped during transformation with a native memory-allocation failure; ESLint could not load an installed TypeScript rule module. No live clinical checks were run.
+
+## Doctor Consultation patient-reported complaint integration - complete
+
+The Doctor consultation response now carries the nullable original patient-reported complaint from the linked `PatientVisit`. The existing assigned-queue lookup still scopes access by queue entry and authenticated doctor. In the frontend, the complaint remains read-only and separate from the doctor's editable presenting complaints; null and blank values display as not recorded, while a missing field or failed response is shown as unavailable.
+
+Verification passed: 23 targeted backend service/security tests; 47 frontend Node tests; ESLint; TypeScript and production build; and the mocked Doctor Portal browser regression covering present, null, blank, omitted-field, failed-response, and cross-visit cases. No database access or writes, schema changes, migration execution, backend restart, live authenticated checks, commit, or push were performed.
+
+Documentation blocker: the checked-in database migration draft does not declare `patient_visits.patient_reported_complaints`, although the owner confirmed that the nullable TEXT column exists in the local test database. No schema file was changed.

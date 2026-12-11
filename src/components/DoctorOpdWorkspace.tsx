@@ -24,8 +24,11 @@ import {
 } from "../api/doctorOpd";
 import PatientEducationPanel from "./anatomy/PatientEducationPanel";
 import ClinicalOrdersPanel from "./ClinicalOrdersPanel";
+import ConsultationReview from "./ConsultationReview";
 import { useClinicalDraftGuard, type ClinicalLeaveGuard } from "./common/useClinicalDraftGuard";
 import "./DoctorOpdWorkspace.css";
+
+const presentingComplaintsLimit = 1000;
 
 const blankDraft: ConsultationDraft = {
   chiefComplaints: "",
@@ -128,6 +131,8 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const signInFlight = useRef(false);
   const [pendingQueueActions, setPendingQueueActions] = useState<Set<number>>(
     new Set(),
   );
@@ -360,13 +365,9 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     }
   }
   async function sign() {
-    if (
-      !selected || selected.status !== "IN_CONSULTATION" || !draft.diagnosis.trim() || busy || queueActionsInFlight.current.size || orderDraftActive ||
-      !window.confirm(
-        "Sign this consultation? The signed clinical record cannot be edited; corrections must be added as an addendum.",
-      )
-    )
-      return;
+    if (!reviewing || !selected || !consultation || selected.status !== "IN_CONSULTATION" || !draft.diagnosis.trim()
+      || busy || signInFlight.current || queueActionsInFlight.current.size || orderDraftActive) return;
+    signInFlight.current = true;
     setBusy(true);
     setError("");
     setSuccess("");
@@ -375,23 +376,25 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       setConsultation(saved);
       setDraft(consultationDraft(saved));
       const signed = await signConsultation(selected.queueEntryId);
-      if (signed.consultationStatus !== "SIGNED") throw new Error("The server could not confirm signing. Reopen the encounter to verify its status.");
+      if (signed.consultationStatus !== "SIGNED" || signed.queueEntryId !== selected.queueEntryId
+        || signed.patientVisitId !== selected.patientVisitId) throw new Error("The server could not confirm signing. Reopen the encounter to verify its status.");
       setConsultation(signed);
+      setReviewing(false);
       setSelected(current => current?.queueEntryId === selected.queueEntryId
         ? { ...current, status: "CONSULTATION_SIGNED" } : current);
       setQueue(current => current.map(item => item.queueEntryId === selected.queueEntryId
         ? { ...item, status: "CONSULTATION_SIGNED" } : item));
-      setSuccess(
-        selected.encounterType === "FOLLOW_UP"
-          ? "Consultation signed; the linked follow-up is complete. Checkout can now review the encounter."
-          : "Consultation signed. Checkout can now review the encounter.",
-      );
+      const completion = selected.encounterType === "FOLLOW_UP"
+        ? "Consultation signed; the linked follow-up is complete."
+        : "Consultation signed.";
+      setSuccess(signed.checkoutStatus === "PENDING" ? `${completion} Checkout can now review the encounter.` : completion);
       await refresh().catch(() => setError("Consultation signed. The queue could not refresh."));
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not sign consultation.",
       );
     } finally {
+      signInFlight.current = false;
       setBusy(false);
     }
   }
@@ -421,9 +424,13 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     return <label key={key} className={key === "diagnosis" ? "doctor-diagnosis-field" : undefined}>
       <span className="doctor-record-field-label">{label}
         {key === "diagnosis" && <span className="doctor-sign-requirement">Required to sign</span>}
+        {key === "chiefComplaints" && <span id="doctor-complaint-count" className="doctor-complaint-count">
+          {draft.chiefComplaints.length} / {presentingComplaintsLimit}
+        </span>}
       </span>
       <textarea name={key} rows={2} placeholder={placeholder}
-        maxLength={20000} value={draft[key]}
+        maxLength={key === "chiefComplaints" ? presentingComplaintsLimit : 20000}
+        aria-describedby={key === "chiefComplaints" ? "doctor-complaint-count" : undefined} value={draft[key]}
         onChange={(event) => updateDraft(key, event.target.value)}
         disabled={busy || !selected || !["IN_CONSULTATION", "ON_HOLD"].includes(selected.status)} />
     </label>;
@@ -495,6 +502,8 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   );
 
   const canSave = consultation && consultation.consultationStatus !== "SIGNED" && ["IN_CONSULTATION", "ON_HOLD"].includes(selected.status);
+  const reportedComplaints = consultation?.queueEntryId === selected.queueEntryId
+    && consultation.patientVisitId === selected.patientVisitId ? consultation.patientReportedComplaints : undefined;
   const actionPending = busy || pendingQueueActions.size > 0;
   return (
     <section className="doctor-opd doctor-opd-focused" aria-label="Encounter workspace">
@@ -590,6 +599,12 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                           <b>History:</b> {item.presentIllness}
                         </p>
                       )}
+                      {([
+                        ["General examination", item.generalExamination],
+                        ["Heart examination", item.heartExamination],
+                        ["Lungs examination", item.lungsExamination],
+                        ["Abdominal examination", item.abdomenExamination],
+                      ] as const).map(([label, value]) => value && <p key={label}><b>{label}:</b> {value}</p>)}
                       {item.diagnosis && (
                         <p>
                           <b>Diagnosis:</b> {item.diagnosis}
@@ -767,14 +782,22 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                   key={selected.queueEntryId}
                   queueEntryId={selected.queueEntryId}
                   encounterStatus={selected.status}
+                  checkoutStatus={consultation?.checkoutStatus}
+                  patientName={selected.patientName}
+                  patientId={selected.patientId}
                   onDraftActivity={setOrderDraftActive}
                 />
               </section>
                 </div>
                 <aside className="doctor-opd-panel doctor-patient-context" aria-label="Patient context">
                   <div>
-                    <h3>Patient-reported complaints</h3>
-                    <p>Unavailable through the Doctor Portal.</p>
+                    <h3 id="doctor-patient-reported-complaints">Patient-reported complaints</h3>
+                    {reportedComplaints?.trim() ? (
+                      <div className="doctor-reported-complaints" role="region" aria-labelledby="doctor-patient-reported-complaints" tabIndex={0}>
+                        <p>{reportedComplaints}</p>
+                      </div>
+                    ) : <p>{reportedComplaints !== undefined ? "Not recorded"
+                      : !consultation && busy ? "Loading patient-reported complaints…" : "Patient-reported complaints unavailable."}</p>}
                   </div>
                   <div>
                     <h3>Nursing handoff</h3>
@@ -801,10 +824,13 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
           <span className={`doctor-draft-status${dirty ? " workspace-draft-state" : ""}`} role="status">{dirty ? "Unsaved changes" : success === "Consultation draft saved." ? "Draft saved" : ""}</span>
           {canSave && <>
             <button type="submit" form="doctor-consultation-form" className="button-secondary" disabled={actionPending}>{workspaceSection === "orders" ? "Save consultation draft" : "Save draft"}</button>
-            <button type="button" className="button-primary" onClick={() => void sign()}
+            <button type="button" className="button-primary" onClick={() => { setError(""); setReviewing(true); }}
               disabled={actionPending || orderDraftActive || selected.status !== "IN_CONSULTATION" || !draft.diagnosis.trim()}>Review &amp; sign</button>
           </>}
         </div>
+        {reviewing && <ConsultationReview key={selected.queueEntryId} encounter={selected} draft={draft}
+          vitals={intake?.intake ? <ConsultationVitals intake={intake.intake} /> : null} allergies={intake?.intake.allergies}
+          busy={busy} error={error} onDismiss={() => setReviewing(false)} onConfirm={() => void sign()} />}
       </div>
     </section>
   );
