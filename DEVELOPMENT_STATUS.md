@@ -216,3 +216,43 @@ Verified the rendered production build at localhost:5173 using synthetic Chrome 
 Intake opens in Fahrenheit and converts on unit selection. The draft, save payload, and signed handoff use Celsius. Verified against the Java request and entity, which enforce 25-45 Celsius and store two decimal places. The Doctor Portal signed handoff displays Celsius, and relevant history labels the legacy visit field Fahrenheit, consistent with registration and Patient Records. The Java-generated clinical PDF has a separate legacy label and was outside this frontend update.
 
 Synthetic browser verification at localhost:5173 passed for blank unit switching, 98.7 F to 37.06 C and back, Celsius save, reopening in Fahrenheit, clean state after switching units on a saved draft, handoff, and both Doctor Portal temperature displays. Desktop fit and mobile layout passed. ESLint, TypeScript, the production build, and all 41 Node tests passed. Java, schema, and stored data were untouched.
+
+## Doctor Consultation - Approved Design A
+
+Replaced the Doctor queue cards with a full-width assigned table and one contextual action per row. The existing claim and start endpoints must confirm the selected visit before the editable workspace opens. The focused consultation uses a patient strip, Fahrenheit nursing vitals, visible safety alerts, a 75/25 documentation and context layout, and a persistent action bar outside the scrolling clinical content. Existing validation, hold and resume, draft guards, signing, checkout handoff, addenda, history, and clinical orders remain on their existing contracts.
+
+Verified the production build at localhost:5173 with synthetic browser fixtures. Covered denied and successful claims, duplicate clicks, queue search and navigation, Celsius-to-Fahrenheit display, legacy history, tab and cross-patient draft isolation, prescription save, consultation draft save, signed record and checkout readiness, and all requested desktop sizes with 112px reserved for browser chrome plus mobile. The existing Doctor portal regression passed 100 viewport captures, including confirmed signing followed by a failed queue refresh. TypeScript, ESLint, production build, and 41 Node tests passed. Approval screenshots are under reports/doctor-consultation-approved-a/.
+
+The Doctor API does not expose the original check-in complaint or a reliable completed-today count. The queue time comes from the existing Doctor queue timestamp, which is set at handoff. Java, database state, and live clinical or financial endpoints were untouched. Awaiting owner visual approval.
+
+## Clinical Record UX refinement
+
+Grouped the editable record into History & Examination and Diagnosis & Treatment, with Doctor notes across both columns and a shortcut to Clinical orders. Existing field mappings, optional examinations, and signing validation are preserved. Nursing temperature is displayed with one Fahrenheit decimal without changing the source reading.
+
+Verified the production build at localhost:5173 with mocked desktop and mobile data. Checked blank fields, diagnosis gating, optional examination persistence, the orders shortcut, draft save, prescription save, and signing. TypeScript, ESLint, the build, and all 41 Node tests passed. Screenshots are in reports/doctor-clinical-record-refinement/.
+
+The original patient-reported complaint is a separate visit field. Doctor consultation and nursing handoff responses do not include it. The Nursing intake context returns it only for the nurse who owns the active claim. No backend work was performed. Awaiting visual approval.
+
+## Patient Education Phase 1
+
+Added a compact heart card to the Doctor consultation context and a reusable, keyboard-accessible anatomy modal. The renderer and model load on open. The local OrganUI heart GLB matches the published BodyParts3D checksum and is attributed under CC BY 4.0. The thumbnail is a local render of the same mesh. Hotspots use source-mesh vertices for the aortic arch, coronary trees, and ventricular cavity surfaces. Valves are absent from this model. NHLBI reference descriptions are marked pending GBK clinical review.
+
+Mocked Chrome verification covered loading and retry after failed GLB delivery, static fallback, mouse and touch rotation, zoom and reset, label toggling, temporary marks, cavity isolation, dialog focus and Escape, desktop and mobile layout, and preservation of the unsaved consultation draft. No external network requests occurred during the run. The viewport presentation fallback worked after Chrome denied native fullscreen. Lint, TypeScript, production build, and all 41 Node tests passed. Vite reports a size advisory for the lazy renderer chunk. Screenshots are in reports/doctor-patient-education/. Awaiting owner approval.
+
+## Patient Education Phase 2
+
+The consultation context now shows a compact six-thumbnail grid and an expanded picker. Heart, brain, lungs, kidneys, right knee and a digestive overview use the same keyed viewer. Opening either picker loads thumbnails only. Choosing an organ loads its local GLB. Switching resets the view and temporary marks, detaches the previous renderer, and releases its model cache. Consultation draft state remains separate.
+
+Asset credits, licenses, adaptations and SHA-256 hashes are recorded in public/anatomy. The heart, brain, kidneys, right knee and digestive assets use CC BY 4.0. The OrganUI lungs and derived lung images retain CC BY-SA 2.1 Japan. The digestive overview combines five BodyParts3D meshes through PathoAtlas. All six models are available. Educational descriptions await GBK clinical review.
+
+Mocked Chrome testing verified each GLB selection, rotation, zoom, reset, labels, annotations, cross-organ reset, the presentation fallback, keyboard dismissal and focus, static fallback and retry, mobile touch, and preserved consultation drafts. The browser made no external requests. Lint, TypeScript, production build and all 47 Node tests passed. The build retains the lazy renderer size advisory. Approval captures are in reports/doctor-anatomy-library/. Awaiting owner visual approval.
+
+## Doctor Consultation end-to-end verification
+
+Verified the rendered workflow in Chrome with synthetic fixtures and reviewed the matching Java contracts. All 11 clinical fields round-tripped through draft save and reopen. Nursing vitals, allergy and medication information, and nursing notes rendered. The handoff value 37.2 Celsius rendered as 99.0 Fahrenheit, and the legacy history value remained Fahrenheit. Verified two-medicine add, remove, edit, ordered save and separate prescription signing, investigation and referral actions, and scheduling a follow-up from the latest signed visit. Switching through all six anatomy models preserved both unsaved drafts. The native signing confirmation was cancelled and accepted, a second activation was blocked while busy, and exactly one successful sign request led to the signed view and mocked Checkout pending row.
+
+Frontend findings: the presenting-complaints field allows 20,000 characters against the API's 1,000 limit; four historical exam fields returned by the API are omitted in the UI; signed prescription cards and the print view omit route, quantity, start date and administration instructions; Review & Sign launches a confirmation without a combined clinical/prescription review. At 1440x900, the two-medicine editor had 1,270px of content in a 639px scroll region. Route, quantity and start date are required by the current API. The requested screenshots are in reports/doctor-consultation-e2e/.
+
+The original complaint is stored separately on patient_visits and returned by Nursing intake-context only to the current claim owner. At handoff it is not copied to the signed intake snapshot, and neither Doctor response exposes it. Proposed backend work requires approval: include the nullable original complaint in the existing assigned Doctor consultation response. Then render it separately in the context panel. No database change is required if the existing mapped column is present. The effective running schema was not checked because all testing was mocked.
+
+ESLint, TypeScript, production build, all 47 Node tests and the mocked Chrome workflow passed. No application logic, clinical rules, backend, database, or financial data were changed.

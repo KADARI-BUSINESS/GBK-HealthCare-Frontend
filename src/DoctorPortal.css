@@ -6,45 +6,6 @@
 
 .doctor-portal-content .doctor-consultation-nav { margin: 0 0 12px; }
 .doctor-portal-content .dashboard-main-grid { grid-template-columns: minmax(0, 1fr); }
-.doctor-portal-content .doctor-opd-layout { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 16px; }
-.doctor-portal-content .doctor-queue-toolbar { display: grid; gap: 8px; margin-bottom: 12px; }
-.doctor-portal-content .doctor-queue-toolbar label { display: grid; gap: 4px; font-size: 13px; font-weight: 650; }
-.doctor-portal-content .doctor-queue-toolbar :is(input, select) {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 42px;
-  border: 1px solid var(--workspace-control-border);
-  border-radius: 8px;
-  padding: 8px 12px;
-  background: var(--workspace-panel);
-  color: var(--workspace-text);
-  font: inherit;
-}
-.doctor-portal-content .doctor-opd-queue-list { max-height: none; overflow: visible; }
-.doctor-portal-content .doctor-opd-queue-list article { padding: 12px; }
-.doctor-portal-content .doctor-opd-card-top strong { font-size: 15px; }
-.doctor-portal-content .doctor-encounter-summary { margin: 4px 0; color: var(--workspace-muted); font-size: 14px; }
-.doctor-portal-content .doctor-selected-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.doctor-portal-content .doctor-selected-actions button {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-primary-border);
-  border-radius: 8px;
-  background: var(--color-primary-light);
-  color: var(--color-primary-hover);
-  font: inherit;
-  cursor: pointer;
-}
-.doctor-portal-content .doctor-selected-actions button:disabled { opacity: .55; cursor: default; }
-.doctor-portal-content .doctor-optional-exams { margin: 16px 0; }
-.doctor-portal-content .doctor-optional-exams summary { cursor: pointer; padding: 10px 0; font-weight: 650; }
-.doctor-portal-content .doctor-opd-form-grid textarea,
-.doctor-portal-content .clinical-order-grid :is(input, select, textarea) { font-size: 14px; min-height: 42px; }
-.doctor-portal-content .clinical-orders .medication-item { background: var(--workspace-panel); padding: 16px; }
-@media (max-width: 1060px) {
-  .doctor-portal-content .doctor-opd-layout { grid-template-columns: minmax(0, 1fr); }
-}
-
 .doctor-portal-content .doctor-due-today {
   display: flex;
   align-items: center;
@@ -58,6 +19,3 @@
 .app-shell .app-sidebar .sidebar-link-label { font-size: 14px; }
 .doctor-portal-content .clinical-orders :is(label, .clinical-orders-tabs button, .clinical-order-actions button) { font-size: 13px; }
 .doctor-portal-content .clinical-orders :is(.clinical-orders-tabs, .clinical-order-actions) button { min-height: 40px; }
-@media (min-width: 768px) {
-  .doctor-portal-content .doctor-opd .doctor-opd-context-bar { top: 80px; }
-}

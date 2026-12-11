@@ -198,7 +198,6 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, onDraftActivity }:
     >
       <header className="clinical-orders-heading">
         <div>
-          <span className="doctor-opd-eyebrow">CARE PLAN</span>
           <h4>Prescriptions & orders</h4>
           <p>
             Orders are attached to this encounter and available to the future

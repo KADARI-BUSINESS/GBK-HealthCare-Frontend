@@ -411,7 +411,7 @@ const transformationMocks = function transformationMocks() {
    assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-form-actions .button-primary:not([disabled])"))'));
    await evaluate('document.querySelector(".doctor-opd-form-actions .button-primary").click();true');
    assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-signed-grid")) && document.querySelector(".doctor-opd-error")?.textContent.includes("could not refresh")'));
-   assert.ok(await evaluate('!document.querySelector(".doctor-selected-actions")'));
+   assert.ok(await evaluate('!document.querySelector(".doctor-patient-status button")'));
    await go("/dashboard?section=consultation-queue");
    assert.ok(await wait('Boolean(document.querySelector(".doctor-queue-toolbar select"))'));
    await evaluate(`(() => {
@@ -419,8 +419,8 @@ const transformationMocks = function transformationMocks() {
      filter.value="CONSULTATION_SIGNED";filter.dispatchEvent(new Event("change",{bubbles:true}));
    })()`);
    assert.ok(await wait('Boolean(document.querySelector(".doctor-opd-queue-list"))'));
-   assert.ok(await evaluate('!document.querySelector(".doctor-opd-queue-list").textContent.includes("waiting")'));
-   assert.ok(await tap(".doctor-opd-queue-list button","View signed record"));
+   assert.ok(await evaluate('document.querySelector(".doctor-opd-queue-list tbody td[data-label=Waiting]")?.textContent.trim() === "\u2014"'));
+   assert.ok(await tap(".doctor-opd-queue-list button","View consultation"));
    await view("doctor-signed-consultation",".doctor-opd-signed-grid");
    for(const [state,selector] of [["empty",".consultation-preview dl"],["error",".consultation-preview [role=alert]"],["loading",".consultation-preview [role=status]"]]){
      await go("/dashboard?queueState="+state);

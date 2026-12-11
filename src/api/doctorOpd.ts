@@ -33,6 +33,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return await response.json() as T;
 }
+export async function getDoctorTodaysVisitCount(signal: AbortSignal): Promise<number | null> {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/dashboard/stats`, { signal });
+  if (!response.ok) return null;
+  const { todaysVisits } = await response.json() as { todaysVisits?: unknown };
+  return typeof todaysVisits === "number" && Number.isSafeInteger(todaysVisits) && todaysVisits >= 0 ? todaysVisits : null;
+}
+
 export const getDoctorOpdQueue = (signal?: AbortSignal) => request<DoctorOpdQueueItem[]>("/queue", { signal });
 export const claimDoctorEncounter = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/claim`, { method: "POST" });
 export const startDoctorConsultation = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/start`, { method: "POST" });

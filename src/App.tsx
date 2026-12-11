@@ -509,14 +509,15 @@ function App() {
         </header>
 
         <main className="page-content doctor-portal-content">
-          {(activeSection === "consultation-queue" || activeSection === "todays-visits") && (
+          {activeSection === "todays-visits" && (
             <nav className="workspace-section-nav doctor-consultation-nav" aria-label="Consultation views">
-              <button type="button" aria-pressed={activeSection === "consultation-queue"} onClick={() => setActiveSection("consultation-queue")}>Assigned queue</button>
-              <button type="button" aria-pressed={activeSection === "todays-visits"} onClick={() => setActiveSection("todays-visits")}>Today's visits</button>
+              <button type="button" aria-pressed={false} onClick={() => setActiveSection("consultation-queue")}>Assigned queue</button>
+              <button type="button" aria-pressed={true}>Today's visits</button>
             </nav>
           )}
           <div hidden={activeSection !== "consultation-queue"}>
             <DoctorOpdWorkspace active={activeSection === "consultation-queue"} leaveGuard={consultationLeaveGuard}
+              onOpenTodaysVisits={() => setActiveSection("todays-visits")}
               onOpenVisit={(id) => {
                 setActivityTarget({ type: "visit", id });
                 setActiveSection("records");
