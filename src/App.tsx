@@ -431,7 +431,7 @@ function App() {
           </button>
           <div className="top-header-title">
             <span className="header-overline">GBK HEALTHCARE</span>
-            <h1>{currentPage.title}</h1>
+            {activeSection !== "records" && <h1>{currentPage.title}</h1>}
           </div>
 
           <div className="header-actions">

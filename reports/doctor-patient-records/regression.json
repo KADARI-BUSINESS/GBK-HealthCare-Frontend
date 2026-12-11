@@ -1,0 +1,44 @@
+{
+  "passed": [
+    "server-backed patient ID and mobile search with matching counts",
+    "server-backed gender filtering",
+    "10, 20 and 50 row pagination",
+    "empty search result state",
+    "server-filtered CSV export and column customization",
+    "selected patient identity, visit ordering and loading/error states",
+    "cross-patient visit response rejected and retryable",
+    "actual vitals, Fahrenheit display and missing values remain missing",
+    "reports tab exposes only the existing consent-based report flow",
+    "directory search, filter and page size preserved on return",
+    "desktop, tablet and mobile viewport overflow and button-label checks"
+  ],
+  "missing": [
+    "historical prescriptions, respiratory rate, weight, archived investigations and attachments are not exposed by existing authorized APIs"
+  ],
+  "viewportSizes": [
+    {
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "width": 1536,
+      "height": 864
+    },
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "width": 820,
+      "height": 900
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

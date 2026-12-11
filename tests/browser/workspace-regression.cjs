@@ -176,14 +176,18 @@ const transformationMocks = function transformationMocks() {
   };
  }
  await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+transformationMocks.toString()+')();('+matrixMocks.toString().replace('transformationMocks();','')+')()'});
- const dims=[[1920,1080,'wide'],[1440,900,'desktop'],[1366,768,'laptop'],[820,900,'tablet'],[390,844,'mobile']];
  const stage=process.argv[2]||'final';
+ const dims=stage==='doctor-patient-records'
+   ? [[1920,1080,'wide'],[1536,864,'large-desktop'],[1440,900,'desktop'],[1366,768,'laptop'],[820,900,'tablet'],[390,844,'mobile']]
+   : [[1920,1080,'wide'],[1440,900,'desktop'],[1366,768,'laptop'],[820,900,'tablet'],[390,844,'mobile']];
  const report=stage==='directory-after'
    ? join(process.cwd(),'reports','staff-phase-4','after')
    : stage==='staff-phase-6'
      ? join(process.cwd(),'reports','staff-phase-6','final')
      : stage==='doctor-patient-reported-complaints'
        ? join(process.cwd(),'reports','doctor-patient-reported-complaints')
+       : stage==='doctor-patient-records'
+         ? join(process.cwd(),'reports','doctor-patient-records')
        : join(process.cwd(),'reports',stage==='doctor-portal' ? 'doctor-portal' : stage==='visual' ? 'visual-review' : 'autonomous-review',stage==='visual' || stage==='doctor-portal' ? 'after' : stage);
  require('node:fs').mkdirSync(report,{recursive:true});
  const results=[];
@@ -194,6 +198,7 @@ const transformationMocks = function transformationMocks() {
  async function view(name,query){
    const rendered=await wait('Boolean(document.querySelector('+JSON.stringify(query)+')?.getClientRects().length)');
    if(!rendered){results.push({name,rendered:false});return;}
+   if(stage==='doctor-patient-records' && name!=="doctor-patient-records-directory") await evaluate('document.querySelector('+JSON.stringify(query)+')?.scrollIntoView({block:"start"});true');
    await pause(350);
    for(const [width,height,device] of dims){
     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
@@ -217,6 +222,188 @@ const transformationMocks = function transformationMocks() {
     }
    }
    await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ }
+ if(stage==='doctor-patient-records'){
+   await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+   await go('/dashboard');
+   assert.ok(await wait('Boolean(document.querySelector(".app-sidebar button"))'));
+   await evaluate(`(() => {
+     const base=window.fetch;
+     const patients=[
+       {id:9,fullName:"Asha Patel",age:34,gender:"Female",phone:"9000000009",email:"asha@example.invalid",visitDate:"2024-12-01",doctor:"Fixture Doctor"},
+       {id:10,fullName:"Milan Rao",age:28,gender:"Male",phone:"9000000010",email:"milan@example.invalid",visitDate:"2025-02-14",doctor:"Fixture Doctor"},
+       {id:11,fullName:"Zoya Khan",age:null,gender:"Female",phone:null,email:null,visitDate:null,doctor:null},
+       ...Array.from({length:20},(_,index)=>({id:1000+index,fullName:"Patient "+String(index+1).padStart(3,"0"),age:25+index,gender:index%2?"Female":"Male",phone:"9000001"+String(index).padStart(3,"0"),email:null,visitDate:"2025-03-"+String((index%28)+1).padStart(2,"0"),doctor:"Fixture Doctor"}))
+     ];
+     const visits=[
+       {id:601,patientId:9,visitNumber:1,visitDate:"2025-11-18",doctor:"Dr. Synthetic One",chiefComplaints:"Intermittent headache",presentIllness:"Headache for three days.",generalExamination:"Alert and oriented.",heartExamination:"Regular rhythm.",lungsExamination:"Clear breath sounds.",abdomenExamination:"Soft, non-tender.",diagnosis:"Tension-type headache",treatmentPlan:"Hydration and review.",temperature:98.4,pulseRate:74,spo2:99,bpSystolic:120,bpDiastolic:80,followUpNotes:null,createdAt:"2025-11-18T10:00:00"},
+       {id:602,patientId:9,visitNumber:2,visitDate:"2026-01-12",doctor:"Dr. Synthetic Two",chiefComplaints:"Headache improving",presentIllness:"Symptoms reduced since last visit.",generalExamination:"No acute distress.",heartExamination:"Regular rhythm.",lungsExamination:"Clear breath sounds.",abdomenExamination:"Soft, non-tender.",diagnosis:"Improving headache",treatmentPlan:"Continue current plan.",temperature:null,pulseRate:72,spo2:98,bpSystolic:118,bpDiastolic:null,followUpNotes:null,createdAt:"2026-01-12T10:00:00"},
+       {id:603,patientId:9,visitNumber:3,visitDate:"2026-03-22",doctor:"Dr. Synthetic Three",chiefComplaints:"Routine review",presentIllness:"No new concerns reported.",generalExamination:"Stable on review.",heartExamination:"Regular rhythm.",lungsExamination:"Clear breath sounds.",abdomenExamination:"Soft, non-tender.",diagnosis:"Routine follow-up",treatmentPlan:"Continue observation.",temperature:98.6,pulseRate:76,spo2:99,bpSystolic:122,bpDiastolic:78,followUpNotes:null,createdAt:"2026-03-22T10:00:00"}
+     ];
+     window.patientRecordsFixture={calls:[],exports:[],downloads:[],visits,mismatchVisits:false,failVisits:false,delayVisits:false};
+     window.fetch=(input,init)=>{
+       const url=new URL(input,location.href),path=url.pathname;
+       if(path==="/api/dashboard/stats") return Promise.resolve(Response.json({totalPatients:23,pendingFollowUps:2}));
+       if(path==="/api/patients/export.csv"){
+         window.patientRecordsFixture.exports.push({search:url.searchParams.get("search"),gender:url.searchParams.get("gender")});
+         return Promise.resolve(new Response("id,fullName\\n9,Asha Patel",{headers:{"Content-Type":"text/csv"}}));
+       }
+       if(path==="/api/patients/paged"){
+         const search=(url.searchParams.get("search")||"").toLowerCase();
+         const gender=url.searchParams.get("gender");
+         const page=Number(url.searchParams.get("page")||0),size=Number(url.searchParams.get("size")||10);
+         window.patientRecordsFixture.calls.push({search,gender,page,size});
+         const matching=patients.filter(patient=>
+           (!gender||patient.gender===gender) &&
+           (!search||[patient.fullName,String(patient.id),patient.phone||"",patient.email||"",patient.doctor||"",patient.gender||""].some(value=>value.toLowerCase().includes(search)))
+         );
+         return Promise.resolve(Response.json({content:matching.slice(page*size,(page+1)*size),totalElements:matching.length,totalPages:Math.ceil(matching.length/size),size,number:page,first:page===0,last:page>=Math.ceil(matching.length/size)-1}));
+       }
+       const patientMatch=path.match(/^\\/api\\/patients\\/(\\d+)$/);
+       if(patientMatch) return Promise.resolve(patients.find(patient=>patient.id===Number(patientMatch[1]))
+         ? Response.json(patients.find(patient=>patient.id===Number(patientMatch[1])))
+         : Response.json({message:"Not found"},{status:404}));
+       const visitsMatch=path.match(/^\\/api\\/patients\\/(\\d+)\\/visits$/);
+       if(visitsMatch){
+         const patientId=Number(visitsMatch[1]);
+         if(window.patientRecordsFixture.failVisits){
+           window.patientRecordsFixture.failVisits=false;
+           return Promise.resolve(Response.json({message:"Synthetic visits unavailable"},{status:503}));
+         }
+         const response=window.patientRecordsFixture.visits.filter(visit=>visit.patientId===patientId).map(visit=>({...visit}));
+         if(window.patientRecordsFixture.mismatchVisits&&response.length) response[0].patientId=10;
+         if(window.patientRecordsFixture.delayVisits){
+           window.patientRecordsFixture.delayVisits=false;
+           return new Promise(resolve=>setTimeout(()=>resolve(Response.json(response)),450));
+         }
+         return Promise.resolve(Response.json(response));
+       }
+       if(path==="/api/patients/9/follow-ups") return Promise.resolve(Response.json([]));
+       if(/^\\/api\\/patients\\/\\d+\\/follow-ups$/.test(path)) return Promise.resolve(Response.json([]));
+       return base(input,init);
+     };
+   })()`);
+   assert.ok(await tap('.app-sidebar button','Patient Records'));
+   assert.ok(await wait('document.querySelector(".records-summary-card strong")?.textContent.trim()==="23" && document.querySelector(".records-table tbody tr")?.id==="patient-record-9"'));
+   assert.ok(await evaluate('document.querySelector(".records-list-heading")?.textContent.includes("1–10 of 23 matching patients") && document.querySelectorAll(".records-table tbody tr[id^=patient-record-]").length===10'));
+   await evaluate(`(() => {
+     URL.createObjectURL=()=>"blob:synthetic";
+     URL.revokeObjectURL=()=>{};
+     const originalClick=HTMLAnchorElement.prototype.click;
+     HTMLAnchorElement.prototype.click=function(){
+       if(this.download){window.patientRecordsFixture.downloads.push(this.download);return;}
+       originalClick.call(this);
+     };
+     return true;
+   })()`);
+   await evaluate('document.querySelector(".column-visibility__trigger").click();true');
+   await evaluate(`(() => {
+     const option=[...document.querySelectorAll(".column-visibility__option")].find(label=>label.textContent.includes("Age"));
+     option.querySelector("input").click();
+   })()`);
+   assert.ok(await wait('!document.querySelector(".records-table thead")?.textContent.includes("Age")'));
+   await evaluate('document.querySelector(".column-visibility__trigger").click();true');
+   await evaluate('document.querySelector(".column-visibility__trigger").click();true');
+   await evaluate(`(() => {
+     const option=[...document.querySelectorAll(".column-visibility__option")].find(label=>label.textContent.includes("Age"));
+     option.querySelector("input").click();
+   })()`);
+   await evaluate('document.querySelector(".column-visibility__trigger").click();true');
+
+   async function searchPatients(value){
+     const previous=await evaluate('window.patientRecordsFixture.calls.length');
+     await evaluate(`(() => {
+       const input=document.querySelector('.records-search input');
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});
+       input.dispatchEvent(new Event('input',{bubbles:true}));
+     })()`);
+     assert.ok(await wait(`window.patientRecordsFixture.calls.length>${previous} && window.patientRecordsFixture.calls.at(-1)?.search===${JSON.stringify(value.toLowerCase())}`),`Patient search request did not include ${value}`);
+     assert.ok(await wait('document.querySelector(".table-wrapper")?.getAttribute("aria-busy")==="false"'));
+   }
+   async function selectPatients(selector,value){
+     const previous=await evaluate('window.patientRecordsFixture.calls.length');
+     await evaluate(`(() => {
+       const control=document.querySelector(${JSON.stringify(selector)});
+       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(control,${JSON.stringify(value)});
+       control.dispatchEvent(new Event('change',{bubbles:true}));
+     })()`);
+     assert.ok(await wait(`window.patientRecordsFixture.calls.length>${previous}`),`No server request after changing ${selector}`);
+     assert.ok(await wait('document.querySelector(".table-wrapper")?.getAttribute("aria-busy")==="false"'));
+   }
+
+   await searchPatients("1002");
+   assert.ok(await evaluate('document.querySelector(".records-list-heading")?.textContent.includes("1–1 of 1 matching patients") && document.querySelector(".records-table tbody tr")?.id==="patient-record-1002"'));
+   await searchPatients("9000001002");
+   assert.ok(await evaluate('document.querySelector(".records-table tbody tr")?.id==="patient-record-1002"'));
+   await searchPatients("");
+   await selectPatients(".records-filter select","Male");
+   assert.ok(await evaluate('window.patientRecordsFixture.calls.at(-1)?.gender==="Male" && [...document.querySelectorAll(".records-table tbody td[data-label=Gender]")].every(cell=>cell.textContent.trim()==="Male")'));
+   await selectPatients(".records-filter select","All");
+   await selectPatients(".records-pagination-info select","20");
+   assert.equal(await evaluate('window.patientRecordsFixture.calls.at(-1)?.size'),20);
+   await evaluate('[...document.querySelectorAll(".records-page-button")].find(button=>button.textContent.trim()==="Next")?.click();true');
+   assert.ok(await wait('window.patientRecordsFixture.calls.at(-1)?.page===1 && document.querySelector(".records-table tbody tr")?.id==="patient-record-1017"'));
+   await evaluate('[...document.querySelectorAll(".records-page-button")].find(button=>button.textContent.trim()==="Previous")?.click();true');
+   assert.ok(await wait('window.patientRecordsFixture.calls.at(-1)?.page===0'));
+   await selectPatients(".records-pagination-info select","50");
+   assert.ok(await evaluate('document.querySelectorAll(".records-table tbody tr[id^=patient-record-]").length===23 && document.querySelector(".records-list-heading")?.textContent.includes("1–23 of 23 matching patients")'));
+   await selectPatients(".records-pagination-info select","10");
+   await searchPatients("no matching patient");
+   assert.ok(await evaluate('document.querySelector(".empty-records strong")?.textContent==="No matching patient records" && document.querySelector(".records-list-heading")?.textContent.includes("0 of 0 matching patients")'));
+   await searchPatients("");
+   await selectPatients(".records-pagination-info select","20");
+
+   await searchPatients("Asha");
+   await selectPatients(".records-filter select","Female");
+   assert.ok(await evaluate('document.querySelectorAll(".records-table tbody tr[id^=patient-record-]").length===1 && document.querySelector(".records-table tbody tr")?.id==="patient-record-9"'));
+   await evaluate('[...document.querySelectorAll(".records-primary-button")].find(button=>button.textContent.includes("Export CSV"))?.click();true');
+   assert.ok(await wait('window.patientRecordsFixture.exports.length===1 && window.patientRecordsFixture.downloads.length===1'));
+   assert.ok(await evaluate('window.patientRecordsFixture.exports[0].search==="Asha" && window.patientRecordsFixture.exports[0].gender==="Female" && window.patientRecordsFixture.downloads[0]==="gbk-healthcare-patients.csv"'));
+   await evaluate('window.patientRecordsFixture.delayVisits=true;document.querySelector(".records-history-button").click();true');
+   assert.ok(await wait('document.querySelector(".patient-history-state[role=status]")?.textContent.includes("Loading authorized visit history")'));
+   assert.ok(await wait('document.querySelector(".patient-history-profile h1")?.textContent==="Asha Patel" && document.querySelector(".patient-history-section-heading")?.textContent.includes("3 visits")'));
+   await evaluate('document.querySelector(".records-back-button").click();true');
+   assert.ok(await wait('document.querySelector(".records-search input")?.value==="Asha" && document.querySelector(".records-filter select")?.value==="Female" && document.querySelector(".records-pagination-info select")?.value==="20"'));
+   await evaluate('window.patientRecordsFixture.mismatchVisits=true;document.querySelector(".records-history-button").click();true');
+   assert.ok(await wait('document.querySelector(".patient-history-state-error")?.textContent.includes("different patient")'));
+   await evaluate('window.patientRecordsFixture.mismatchVisits=false;document.querySelector(".patient-history-state-error button").click();true');
+   assert.ok(await wait('document.querySelector(".patient-history-profile h1")?.textContent==="Asha Patel" && document.querySelector(".patient-history-section-heading")?.textContent.includes("3 visits")'));
+   assert.ok(await evaluate('document.querySelector(".patient-profile-facts")?.textContent.includes("Accessible visits") && document.querySelector(".patient-allergy-status")?.textContent.includes("Unavailable")'));
+   assert.ok(await evaluate('[...document.querySelectorAll(".patient-visit-card h3")].map(node=>node.textContent.trim()).join("|")==="Visit #3|Visit #2|Visit #1"'));
+   await view("doctor-patient-history-profile-timeline",".patient-history-panel");
+   await evaluate('document.querySelector(".patient-visit-details-toggle").click();true');
+   assert.ok(await wait('document.querySelector(".patient-visit-details")?.textContent.includes("Routine follow-up")'));
+   await view("doctor-patient-history-expanded-visit",".patient-visit-details");
+   assert.ok(await evaluate('document.querySelector(".patient-visit-details")?.textContent.includes("Patient-reported complaint: not included") && !document.querySelector(".patient-visit-details")?.textContent.includes("Synthetic original check-in complaint")'));
+   await tap(".patient-history-tablist button","Vitals");
+   assert.ok(await wait('Boolean(document.querySelector(".patient-vital-chart")) && document.querySelectorAll(".patient-vital-controls button").length===4'));
+   assert.ok(await evaluate('document.querySelector(".patient-vital-table")?.textContent.includes("Not recorded") && document.querySelectorAll(".patient-vital-point").length===5'));
+   await tap(".patient-vital-controls button","Temperature");
+   assert.ok(await wait('document.querySelector(".patient-vital-chart")?.getAttribute("aria-label").includes("°F") && document.querySelector(".patient-vital-table")?.textContent.includes("98.4 °F") && document.querySelector(".patient-vital-table")?.textContent.includes("Not recorded")'));
+   await tap(".patient-vital-controls button","Blood pressure");
+   await view("doctor-patient-history-vitals",".patient-vital-trend");
+   await tap(".patient-history-tablist button","Reports");
+   assert.ok(await wait('document.querySelector(".patient-history-state-info")?.textContent.includes("does not provide saved investigation results or attachments")'));
+   assert.ok(await evaluate('!document.querySelector(".patient-history-tablist")?.textContent.includes("Prescriptions") && document.querySelectorAll(".patient-report-item").length===3'));
+   await evaluate('document.querySelector(".patient-report-item").open=true');
+   await view("doctor-patient-history-reports",".patient-report-list");
+   await evaluate('document.querySelector(".records-back-button").click();true');
+   assert.ok(await wait('document.querySelector(".records-search input")?.value==="Asha" && document.querySelector(".records-filter select")?.value==="Female" && document.querySelector(".records-pagination-info select")?.value==="20"'));
+   await evaluate('document.querySelector(".records-quiet-button")?.click();true');
+   assert.ok(await wait('document.querySelector(".records-search input")?.value==="" && document.querySelector(".records-filter select")?.value==="All"'));
+   await selectPatients(".records-pagination-info select","10");
+   await evaluate('window.scrollTo(0,0);true');
+   await view("doctor-patient-records-directory",".patient-records");
+   const mobileView=results.find(result=>result.name==="doctor-patient-records-directory"&&result.device==="mobile");
+   assert.ok(mobileView?.rendered&&!mobileView.overflow&&!mobileView.unlabelled,"Mobile patient records view failed layout checks.");
+   assert.ok(results.every(row=>row.rendered&&!row.overflow&&!row.unlabelled),"A patient history viewport failed layout checks.");
+   writeFileSync(join(report,"regression.json"),JSON.stringify({
+     passed:["server-backed patient ID and mobile search with matching counts","server-backed gender filtering","10, 20 and 50 row pagination","empty search result state","server-filtered CSV export and column customization","selected patient identity, visit ordering and loading/error states","cross-patient visit response rejected and retryable","actual vitals, Fahrenheit display and missing values remain missing","reports tab exposes only the existing consent-based report flow","directory search, filter and page size preserved on return","desktop, tablet and mobile viewport overflow and button-label checks"],
+     missing:["historical prescriptions, respiratory rate, weight, archived investigations and attachments are not exposed by existing authorized APIs"],
+     viewportSizes:dims.map(([width,height])=>({width,height}))
+   },null,2));
+   console.log("Patient Records and supported history browser regressions passed; screenshots saved");
+   return;
  }
  async function go(path){await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+path});}
  async function tap(selector,label){
