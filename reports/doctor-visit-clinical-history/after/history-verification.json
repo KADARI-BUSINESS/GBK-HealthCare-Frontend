@@ -1,0 +1,167 @@
+[
+  {
+    "name": "visit-vitals-after",
+    "device": "wide",
+    "rendered": true,
+    "viewport": 1920,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "16px",
+        "height": 18
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Asha Patel",
+      "Clinical timeline"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "visit-vitals-after",
+    "device": "large-desktop",
+    "rendered": true,
+    "viewport": 1536,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "16px",
+        "height": 18
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Asha Patel",
+      "Clinical timeline"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "visit-vitals-after",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "16px",
+        "height": 18
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Asha Patel",
+      "Clinical timeline"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "visit-vitals-after",
+    "device": "laptop",
+    "rendered": true,
+    "viewport": 1366,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "16px",
+        "height": 18
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Asha Patel",
+      "Clinical timeline"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "visit-vitals-after",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "16px",
+        "height": 18
+      },
+      "navigation": {
+        "font": "14px",
+        "height": 45
+      },
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Asha Patel",
+      "Clinical timeline"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "visit-vitals-after",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "deviceScale": 1,
+    "pageScale": 1,
+    "typography": {
+      "page": null,
+      "section": {
+        "font": "16px",
+        "height": 18
+      },
+      "navigation": null,
+      "cell": null,
+      "input": null
+    },
+    "title": [
+      "Asha Patel",
+      "Clinical timeline"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  }
+]

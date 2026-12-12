@@ -1,42 +1,47 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { loginAdmin } from "../../auth/adminSession";
 import {
   AuthButton,
   AuthError,
   EmailField,
   PasswordField,
-  SecureAccessMessage,
   UnifiedLoginLayout,
 } from "../auth/UnifiedLogin";
 
 type Props = { onLogin: (session: { accessToken: string; adminEmail: string }) => void; sessionError: string; logoutError: string; onRetry: () => void };
 
 function AdminLogin({ onLogin, sessionError, logoutError, onRetry }: Props) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState("");
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); setLoading(true); setError("");
+    event.preventDefault();
+    if (submitting.current) return;
+
+    const fields = new FormData(event.currentTarget);
+    const submittedEmail = String(fields.get("email") ?? "").trim();
+    const submittedPassword = String(fields.get("password") ?? "");
+    setError("");
+    submitting.current = true;
+    setLoading(true);
     try {
-      const session = await loginAdmin(email.trim(), password);
-      setPassword("");
+      const session = await loginAdmin(submittedEmail, submittedPassword);
       onLogin({ accessToken: session.accessToken, adminEmail: session.adminEmail });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Admin sign-in failed. Try again.");
-    } finally { setLoading(false); }
+    } finally {
+      submitting.current = false;
+      setLoading(false);
+    }
   };
 
   return (
     <UnifiedLoginLayout
       portal="ADMIN"
       portalIcon="shield"
-      portalIdentity="ADMINISTRATION"
-      portalHeading="Administrator Sign In"
-      headline={<>Care teams, connected with <em>confidence.</em></>}
-      description="Manage access and support your clinical team from one secure workspace."
-      cardDescription="Manage your clinic, doctors and staff."
+      portalHeading="Welcome back"
+      cardDescription="Sign in to manage your clinic, doctors and staff."
     >
       {logoutError && <AuthError>{logoutError}</AuthError>}
       {sessionError && (
@@ -48,24 +53,16 @@ function AdminLogin({ onLogin, sessionError, logoutError, onRetry }: Props) {
       <form className="unified-auth-form" onSubmit={(event) => void submit(event)}>
         <EmailField
           id="admin-email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
           placeholder="admin@healthcare.org"
           disabled={loading}
         />
         <PasswordField
           id="admin-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
           disabled={loading}
         />
         {error && <AuthError>{error}</AuthError>}
-        <AuthButton loading={loading} idleText="Sign in to Admin portal" />
+        <AuthButton loading={loading} idleText="Sign in to Admin Portal" />
       </form>
-      <SecureAccessMessage />
-      <a className="unified-auth-link" href="/">
-        Back to Portal Selection <span aria-hidden="true">↗</span>
-      </a>
     </UnifiedLoginLayout>
   );
 }

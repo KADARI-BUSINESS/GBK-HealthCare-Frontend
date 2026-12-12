@@ -1,3 +1,4 @@
+import { scheduleEffect } from "./common/scheduleEffect";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "../config/api";
 import { authenticatedFetch } from "../auth/session";
@@ -32,20 +33,16 @@ function DoctorDirectory({ accessToken, doctorId }: { accessToken: string; docto
       if (!response.ok) throw new Error(`Unable to load doctors (HTTP ${response.status}).`);
       const data: unknown = await response.json();
       if (!Array.isArray(data)) throw new Error("The server returned an unexpected doctor list.");
-      setDoctors(data as Doctor[]);
+      if (!signal.aborted) setDoctors(data as Doctor[]);
     } catch (cause) {
-      if (cause instanceof Error && cause.name === "AbortError") return;
+      if (signal.aborted || (cause instanceof Error && cause.name === "AbortError")) return;
       setError(cause instanceof Error ? cause.message : "Unable to load doctors.");
     } finally {
       if (!signal.aborted) setLoading(false);
     }
   }, [accessToken]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadDoctors(controller.signal);
-    return () => controller.abort();
-  }, [loadDoctors, refreshKey]);
+  useEffect(() => scheduleEffect((signal) => { void loadDoctors(signal); }), [loadDoctors, refreshKey]);
 
   const visibleDoctors = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();

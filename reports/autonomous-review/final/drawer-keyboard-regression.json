@@ -1,0 +1,7 @@
+{
+  "passed": [
+    "focus enters drawer",
+    "Tab remains within drawer",
+    "Escape restores focus to New patient"
+  ]
+}

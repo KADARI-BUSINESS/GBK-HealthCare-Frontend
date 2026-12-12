@@ -1,3 +1,4 @@
+import { scheduleEffect } from "../common/scheduleEffect";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { createStaffAccount, loadStaffAccounts, updateStaffEnabled, updateStaffRoles, type AdminStaff } from "../../api/adminStaffManagement";
@@ -27,7 +28,7 @@ function AdminStaffManagement() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load staff accounts."); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => scheduleEffect(() => { void refresh(); }), [refresh]);
 
   function toggleRole(value: StaffRole, selected: StaffRole[], update: (next: StaffRole[]) => void) {
     update(selected.includes(value) ? selected.filter((role) => role !== value) : [...selected, value]);

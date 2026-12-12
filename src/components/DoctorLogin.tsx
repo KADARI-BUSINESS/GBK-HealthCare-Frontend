@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { API_BASE_URL } from "../config/api";
 import { setAccessToken, setCsrfToken } from "../auth/session";
 import DoctorRegistration from "./DoctorRegistration";
@@ -7,7 +7,6 @@ import {
   AuthError,
   EmailField,
   PasswordField,
-  SecureAccessMessage,
   UnifiedLoginLayout,
 } from "./auth/UnifiedLogin";
 
@@ -24,10 +23,9 @@ type LoginResponse = {
 };
 
 function DoctorLogin({ onLogin, logoutError }: DoctorLoginProps) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
   const [showRegistration, setShowRegistration] = useState(false);
 
   if (showRegistration) {
@@ -36,23 +34,27 @@ function DoctorLogin({ onLogin, logoutError }: DoctorLoginProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+
+    const fields = new FormData(event.currentTarget);
+    const submittedEmail = String(fields.get("email") ?? "").trim();
+    const submittedPassword = String(fields.get("password") ?? "");
     setError("");
 
-    const normalizedEmail = email.trim();
-
     if (
-      !normalizedEmail ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+      !submittedEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submittedEmail)
     ) {
       setError("Please enter a valid email address.");
       return;
     }
 
-    if (!password) {
+    if (!submittedPassword) {
       setError("Please enter your password.");
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
 
     try {
@@ -64,8 +66,8 @@ function DoctorLogin({ onLogin, logoutError }: DoctorLoginProps) {
           Accept: "application/json",
         },
         body: JSON.stringify({
-          email: normalizedEmail,
-          password,
+          email: submittedEmail,
+          password: submittedPassword,
         }),
       });
 
@@ -90,12 +92,13 @@ function DoctorLogin({ onLogin, logoutError }: DoctorLoginProps) {
       // Do not save it in localStorage or sessionStorage.
       setAccessToken(result.accessToken);
       setCsrfToken(result.csrfToken || null);
-      onLogin(result.accessToken, normalizedEmail);
+      onLogin(result.accessToken, submittedEmail);
     } catch {
       setError(
         "Cannot connect to the healthcare server. Please check that the backend is running.",
       );
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -104,42 +107,29 @@ function DoctorLogin({ onLogin, logoutError }: DoctorLoginProps) {
     <UnifiedLoginLayout
       portal="DOCTOR"
       portalIcon="stethoscope"
-      portalIdentity="CLINICAL CARE"
-      portalHeading="Doctor Sign In"
-      headline={<>Better care begins with <span>better access.</span></>}
-      description="A secure workspace for managing patient records, clinical visits, and follow-up care."
-      cardDescription="Access patients and clinical workflows."
+      portalHeading="Welcome back, Doctor"
+      cardDescription="Sign in to continue to your clinical workspace."
+      secondaryAction={
+        <p className="unified-auth-extra">
+          New doctor? <button type="button" disabled={loading} onClick={() => setShowRegistration(true)}>Register here</button>
+        </p>
+      }
     >
       {logoutError && <AuthError>{logoutError}</AuthError>}
       <form className="unified-auth-form" onSubmit={(event) => void handleSubmit(event)}>
         <EmailField
           id="doctor-email"
-          label="Registered email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          label="Registered email address"
           placeholder="doctor@healthcare.org"
           disabled={loading}
         />
         <PasswordField
           id="doctor-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
           disabled={loading}
         />
         {error && <AuthError>{error}</AuthError>}
-        <AuthButton loading={loading} idleText="Sign in securely" />
+        <AuthButton loading={loading} idleText="Sign in to Doctor Portal" />
       </form>
-      <SecureAccessMessage>Your session is protected by secure authentication.</SecureAccessMessage>
-      <a className="unified-auth-link" href="/">
-        Back to Portal Selection <span aria-hidden="true">↗</span>
-      </a>
-      <div className="unified-auth-extra">
-        Need account access? Contact your healthcare system administrator.
-        <br />
-        <button type="button" onClick={() => setShowRegistration(true)}>
-          New Doctor? Register Here
-        </button>
-      </div>
     </UnifiedLoginLayout>
   );
 }

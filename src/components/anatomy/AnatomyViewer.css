@@ -1,0 +1,459 @@
+.anatomy-education .anatomy-thumbnails {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.anatomy-education .anatomy-thumbnail {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 2px;
+  border: 1px solid var(--opd-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--opd-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.anatomy-thumbnail img {
+  display: block;
+  width: 40px;
+  max-width: 100%;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #f7f5fb;
+}
+
+.anatomy-education .anatomy-thumbnail:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.anatomy-education .anatomy-open {
+  display: block;
+  min-height: 32px;
+  margin-top: 3px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-hover);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.anatomy-education .anatomy-open:hover {
+  text-decoration: underline;
+}
+
+.anatomy-dialog {
+  --anatomy-border: #e5e7eb;
+  --anatomy-ink: #172033;
+  --anatomy-muted: #515c71;
+  width: min(92vw, 1440px);
+  height: min(90dvh, 980px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--anatomy-border);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--anatomy-ink);
+  box-shadow: 0 20px 80px rgb(23 14 55 / 22%);
+  font-family: inherit;
+}
+
+.anatomy-dialog::backdrop {
+  background: rgb(25 19 46 / 68%);
+}
+
+.anatomy-dialog[data-presenting="true"] {
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+
+.anatomy-dialog-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.anatomy-header,
+.anatomy-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.anatomy-header {
+  border-bottom: 1px solid var(--anatomy-border);
+}
+
+.anatomy-header h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.15;
+}
+
+.anatomy-header p,
+.anatomy-footer small {
+  margin: 4px 0 0;
+  color: var(--anatomy-muted);
+  font-size: 13px;
+}
+
+.anatomy-footer {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--anatomy-border);
+}
+
+.anatomy-footer-actions,
+.anatomy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.anatomy-dialog button {
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 1px solid #dcd7e8;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--anatomy-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.anatomy-dialog button:disabled {
+  opacity: .54;
+  cursor: default;
+}
+
+.anatomy-dialog button:focus-visible,
+.anatomy-dialog a:focus-visible {
+  outline: 2px solid var(--color-primary, #7047d7);
+  outline-offset: 2px;
+}
+
+.anatomy-dialog button[aria-pressed="true"] {
+  border-color: var(--color-primary-border, #d7c9fa);
+  background: var(--color-primary-light, #f2edff);
+  color: var(--color-primary-hover, #502da7);
+}
+
+.anatomy-dialog .anatomy-return {
+  border-color: var(--color-primary, #7047d7);
+  background: var(--color-primary, #7047d7);
+  color: white;
+}
+
+.anatomy-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.anatomy-stage {
+  position: relative;
+  min-height: 260px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #faf9ff 10%, #eae6f4 100%);
+}
+
+.anatomy-stage model-viewer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  --poster-color: transparent;
+  --progress-bar-height: 0px;
+}
+
+.anatomy-stage model-viewer::part(default-progress-bar) {
+  display: none;
+}
+
+.anatomy-static {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+  text-align: center;
+}
+
+.anatomy-static img {
+  max-width: min(55%, 270px);
+  max-height: 42dvh;
+  border-radius: 12px;
+}
+
+.anatomy-static p,
+.anatomy-description p {
+  margin: 0;
+  color: var(--anatomy-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.anatomy-view-hint {
+  position: absolute;
+  inset: auto auto 10px 12px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 88%);
+  color: var(--anatomy-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.anatomy-annotations {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.anatomy-annotations circle {
+  fill: #6135ce;
+}
+
+.anatomy-annotations polyline {
+  fill: none;
+  stroke: #6135ce;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+
+.anatomy-dialog .anatomy-hotspot {
+  min-height: 27px;
+  padding: 4px 6px;
+  border-color: #aba0cb;
+  border-radius: 5px;
+  background: #fbf9ff;
+  color: #402872;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.anatomy-hotspot:not([data-visible]) {
+  visibility: hidden;
+}
+
+.anatomy-controls {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  overflow: auto;
+  border-inline-start: 1px solid var(--anatomy-border);
+}
+
+.anatomy-structures {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--anatomy-border);
+}
+
+.anatomy-structures h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.anatomy-structures ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anatomy-structures li button {
+  width: 100%;
+  text-align: start;
+}
+
+.anatomy-description {
+  padding: 8px;
+  border: 1px solid var(--anatomy-border);
+  border-radius: 8px;
+  background: #f7f6fb;
+  font-size: 13px;
+}
+
+.anatomy-dialog a {
+  color: var(--color-primary-hover, #502da7);
+  font-size: 13px;
+}
+
+@media (max-width: 680px) {
+  .anatomy-dialog {
+    width: 96vw;
+    height: 94dvh;
+    border-radius: 11px;
+  }
+
+  .anatomy-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(280px, 46dvh) auto;
+  }
+
+  .anatomy-controls {
+    overflow: visible;
+    border-inline-start: 0;
+    border-top: 1px solid var(--anatomy-border);
+  }
+
+  .anatomy-header,
+  .anatomy-footer {
+    padding: 8px 10px;
+  }
+
+  .anatomy-footer small {
+    font-size: 11px;
+  }
+
+  .anatomy-header h2 {
+    font-size: 19px;
+  }
+}
+
+.anatomy-dialog-content:fullscreen {
+  background: #fff;
+}
+
+.anatomy-review {
+  color: var(--anatomy-muted);
+  font-size: 12px;
+}
+
+
+.anatomy-header-actions,
+.anatomy-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.anatomy-header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.anatomy-switch {
+  color: var(--anatomy-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.anatomy-switch select {
+  min-height: 36px;
+  padding-inline: 7px;
+  border: 1px solid #dcd7e8;
+  border-radius: 7px;
+  background: #fff;
+  font: inherit;
+  color: var(--anatomy-ink);
+}
+
+.anatomy-switch select:focus-visible {
+  outline: 2px solid var(--color-primary, #7047d7);
+  outline-offset: 2px;
+}
+
+.anatomy-library-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 1040px;
+  padding: 16px;
+  margin-inline: auto;
+  overflow: auto;
+}
+
+.anatomy-library-grid button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  text-align: start;
+}
+
+.anatomy-library-grid button:hover {
+  border-color: var(--color-primary, #7047d7);
+  background: var(--color-primary-light, #f2edff);
+}
+
+.anatomy-library-grid img {
+  display: block;
+  width: 100%;
+  height: clamp(90px, 22dvh, 204px);
+  padding: 5px;
+  background: #f3f0fa;
+  object-fit: contain;
+}
+
+.anatomy-library-grid span {
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px;
+}
+
+.anatomy-library-grid strong {
+  font-size: 15px;
+}
+
+.anatomy-library-grid small {
+  color: var(--anatomy-muted);
+  font-weight: 500;
+}
+
+@media (max-width: 680px) {
+  .anatomy-header {
+    flex-wrap: wrap;
+  }
+
+  .anatomy-header-actions {
+    justify-content: flex-start;
+  }
+
+  .anatomy-library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .anatomy-library-grid img {
+    height: clamp(74px, 16dvh, 140px);
+  }
+}

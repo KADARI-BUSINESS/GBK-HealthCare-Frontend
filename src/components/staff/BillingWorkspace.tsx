@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import type { ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 import {
   addAdjustment,
   addPayment,
@@ -27,15 +28,31 @@ import {
   replaceBillingAttemptWithNewKey,
   refundRequestFingerprint,
 } from "../../api/billingIdempotency";
-import "./BillingReceiptPrint.css";
+import { useAppDialogs } from "../common/AppDialogContext";
+import PatientBillingDrawer from "./PatientBillingDrawer";
 
-function BillingWorkspace({ staffId }: { staffId: number }) {
+function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGuardRef: ClinicalLeaveGuard }) {
+  const { confirm, form, prompt } = useAppDialogs();
   const [queue, setQueue] = useState<CheckoutQueueItem[]>([]);
+  const [checkoutSuccess, setCheckoutSuccess] = useState<null | { patientName: string; patientId: number; visitId: number; invoiceNumber: string; total: number; paid: number; outstanding: number }>(null);
+  const [searchName, setSearchName] = useState("");
+  const [searchPatientId, setSearchPatientId] = useState("");
+  const [searchVisitId, setSearchVisitId] = useState("");
+  const [doctorFilter, setDoctorFilter] = useState("");
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("");
+  const [checkoutStatusFilter, setCheckoutStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [activeTab, setActiveTab] = useState<"invoice" | "payment" | "checkout">("invoice");
   const [services, setServices] = useState<Service[]>([]);
   const [outstanding, setOutstanding] = useState<Invoice[]>([]);
   const [selected, setSelected] = useState<CheckoutQueueItem | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [invoiceHistoryState, setInvoiceHistoryState] = useState<"loading" | "ready" | "error">("loading");
+  const [queueKnown, setQueueKnown] = useState(false);
+  const [outstandingKnown, setOutstandingKnown] = useState(false);
+  const selectionRequest = useRef(0);
   const [lines, setLines] = useState<{ serviceId: number; quantity: number }[]>([]);
   const [discount, setDiscount] = useState(0);
   const [amount, setAmount] = useState("");
@@ -43,6 +60,8 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   const [methodLabel, setMethodLabel] = useState("");
   const [reference, setReference] = useState("");
   const [loading, setLoading] = useState(true);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -54,56 +73,175 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   );
   const busyRef = useRef(false);
   const refundPromptRef = useRef(false);
+  const paymentAttemptPromptRef = useRef(false);
+  const selectionConfirmPending = useRef(false);
+  const skipBeforeUnload = useRef(false);
+  const billableServices = services.filter((service) => service.currentPrice !== null);
+
+  const doctors = Array.from(new Set(queue.map((q) => q.assignedDoctorName).filter(Boolean))) as string[];
+  const filteredQueue = queue.filter((item) => {
+    if (searchName && !item.patientName.toLowerCase().includes(searchName.toLowerCase())) return false;
+    if (searchPatientId && !String(item.patientId).includes(searchPatientId)) return false;
+    if (searchVisitId && !String(item.patientVisitId).includes(searchVisitId)) return false;
+    if (doctorFilter && item.assignedDoctorName !== doctorFilter) return false;
+    if (invoiceStatusFilter && (item.invoiceStatus || "NONE") !== invoiceStatusFilter) return false;
+    if (checkoutStatusFilter && (item.checkoutStatus || "") !== checkoutStatusFilter) return false;
+    return true;
+  });
+  const totalPages = Math.max(1, Math.ceil(filteredQueue.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedQueue = filteredQueue.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const rangeStart = filteredQueue.length ? (safePage - 1) * pageSize + 1 : 0;
+  const rangeEnd = Math.min(safePage * pageSize, filteredQueue.length);
+
+  const hasUnsavedEntries = Boolean(lines.length || discount || amount || reference || methodLabel || method !== "CASH");
+
+  useEffect(() => {
+    leaveGuardRef.current = async (leavingPage = false) => {
+      if (busyRef.current || refundPromptRef.current) return false;
+      if (!hasUnsavedEntries) return true;
+      const approved = await confirm({
+        title: "Discard unsaved billing entries?",
+        description: "Leaving checkout will discard the current invoice, payment, and adjustment entries.",
+        variant: "warning",
+        confirmLabel: "Leave without saving",
+        cancelLabel: "Keep working",
+      });
+      if (approved && leavingPage) skipBeforeUnload.current = true;
+      return approved;
+    };
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      if (skipBeforeUnload.current) {
+        skipBeforeUnload.current = false;
+        return;
+      }
+      if (!hasUnsavedEntries && !busyRef.current && !refundPromptRef.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      leaveGuardRef.current = null;
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+    };
+  }, [confirm, hasUnsavedEntries, leaveGuardRef]);
 
   async function reloadQueue() {
-    const [q, s, o] = await Promise.all([
+    const [queueResult, servicesResult, outstandingResult] = await Promise.allSettled([
       getCheckoutQueue(),
       getServices(),
       getOutstandingInvoices(),
     ]);
-    setQueue(q);
-    setServices(s);
-    setOutstanding(o);
-    setSelected((current) =>
-      current
-        ? q.find((item) => item.patientVisitId === current.patientVisitId) || {
-            ...current,
-            checkoutStatus: "COMPLETE",
-          }
-        : null,
-    );
+    const failures: string[] = [];
+    if (queueResult.status === "fulfilled") {
+      const q = queueResult.value;
+      setQueue(q);
+      setQueueKnown(true);
+      setSelected((current) =>
+        current
+          ? q.find((item) => item.patientVisitId === current.patientVisitId) || current
+          : null,
+      );
+    } else {
+      setQueueKnown(false);
+      failures.push(`Checkout queue: ${queueResult.reason instanceof Error ? queueResult.reason.message : "Could not load checkout queue."}`);
+    }
+    if (servicesResult.status === "fulfilled") {
+      setServices(servicesResult.value);
+      setServicesError("");
+    } else {
+      const message = servicesResult.reason instanceof Error ? servicesResult.reason.message : "Could not load billable services.";
+      setServicesError(message);
+      failures.push(`Billable services: ${message}`);
+    }
+    if (outstandingResult.status === "fulfilled") {
+      setOutstanding(outstandingResult.value);
+      setOutstandingKnown(true);
+    } else {
+      setOutstandingKnown(false);
+      failures.push(`Outstanding invoices: ${outstandingResult.reason instanceof Error ? outstandingResult.reason.message : "Could not load outstanding invoices."}`);
+    }
+    if (failures.length > 0) throw new Error(failures.join(" "));
   }
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getCheckoutQueue(), getServices(), getOutstandingInvoices()])
-      .then(([q, s, o]) => {
+    getCheckoutQueue()
+      .then((result) => {
+        if (alive) { setQueue(result); setQueueKnown(true); }
+      })
+      .catch((cause) => {
+        if (alive) setError(cause instanceof Error ? cause.message : "Could not load checkout queue.");
+      })
+      .finally(() => alive && setLoading(false));
+    getServices()
+      .then((result) => {
         if (alive) {
-          setQueue(q);
-          setServices(s);
-          setOutstanding(o);
+          setServices(result);
+          setServicesError("");
         }
       })
-      .catch((e) =>
-        alive &&
-        setError(e instanceof Error ? e.message : "Could not load billing workspace."),
-      )
-      .finally(() => alive && setLoading(false));
+      .catch((cause) => {
+        if (alive) setServicesError(cause instanceof Error ? cause.message : "Could not load billable services.");
+      })
+      .finally(() => alive && setServicesLoading(false));
+    getOutstandingInvoices()
+      .then((result) => {
+        if (alive) { setOutstanding(result); setOutstandingKnown(true); }
+      })
+      .catch((cause) => {
+        if (alive) setError(cause instanceof Error ? cause.message : "Could not load outstanding invoices.");
+      });
     return () => {
       alive = false;
     };
   }, []);
 
   async function select(item: CheckoutQueueItem) {
+    if (busyRef.current || selectionConfirmPending.current) return;
+    if (selected && selected.patientVisitId !== item.patientVisitId
+      && hasUnsavedEntries) {
+      selectionConfirmPending.current = true;
+      try {
+        const approved = await confirm({
+          title: "Change checkout encounter?",
+          description: "Changing encounters will discard the current unsaved billing entries.",
+          variant: "warning",
+          confirmLabel: "Change encounter",
+          cancelLabel: "Stay here",
+        });
+        if (!approved) return;
+      } finally {
+        selectionConfirmPending.current = false;
+      }
+    }
+    const request = ++selectionRequest.current;
+    if (selected?.patientVisitId !== item.patientVisitId) {
+      setLines([]);
+      setDiscount(0);
+      setAmount("");
+      setMethod("CASH");
+      setMethodLabel("");
+      setReference("");
+    }
     setSelected(item);
+    if (item.checkoutStatus === "COMPLETE") setActiveTab("checkout");
+    else if (item.invoiceStatus === "PAID") setActiveTab("checkout");
+    else if (item.invoiceStatus && item.invoiceStatus !== "NONE" && item.invoiceStatus !== "DRAFT") setActiveTab("payment");
+    else setActiveTab("invoice");
+    setInvoiceHistoryState("loading");
     setInvoice(null);
     setInvoices([]);
     setError("");
     try {
       const list = await getEncounterInvoices(item.patientVisitId);
+      if (request !== selectionRequest.current) return;
       setInvoices(list);
       setInvoice(list.find((entry) => entry.status !== "VOID") || null);
+      setInvoiceHistoryState("ready");
     } catch (e) {
+      if (request !== selectionRequest.current) return;
+      setInvoiceHistoryState("error");
       setError(e instanceof Error ? e.message : "Could not load invoice history.");
     }
   }
@@ -127,8 +265,11 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
     setSuccess("");
     try {
       await task();
-      await syncInvoices(selected.patientVisitId);
       setSuccess(message);
+      await syncInvoices(selected.patientVisitId).catch(() => {
+        setInvoiceHistoryState("error");
+        setError("Billing action completed. Reload the encounter to verify its current invoices.");
+      });
       return true;
     } catch (e) {
       if (e instanceof BillingApiError && e.status === 409) {
@@ -149,14 +290,17 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   }
 
   function addLine() {
-    setLines((current) => [...current, { serviceId: services[0]?.id || 0, quantity: 1 }]);
+    const service = billableServices[0];
+    if (!service) return;
+    setLines((current) => [...current, { serviceId: service.id, quantity: 1 }]);
   }
 
   const preview = lines.reduce((sum, row) => {
     const service = services.find((item) => item.id === row.serviceId);
-    if (!service?.currentPrice) return sum;
-    const base = service.currentPrice * row.quantity;
-    return sum + base + (base * (service.taxRatePercent || 0)) / 100;
+    if (!service || service.currentPrice === null) return sum;
+    const base = Math.round((service.currentPrice * row.quantity + Number.EPSILON) * 100) / 100;
+    const tax = Math.round((base * (service.taxRatePercent || 0) / 100 + Number.EPSILON) * 100) / 100;
+    return sum + base + tax;
   }, 0);
 
   async function draft(e: FormEvent) {
@@ -252,15 +396,23 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
     if (busyRef.current || refundPromptRef.current) return;
     refundPromptRef.current = true;
     try {
-      const reason = window.prompt("Refund reason");
-      if (!reason) return;
       const already = invoice!.refunds
         .filter((refundEntry) => refundEntry.paymentId === payment.id)
         .reduce((total, refundEntry) => total + refundEntry.amount, 0);
       const refundable = payment.amount - already;
       if (refundable <= 0) return;
-      const value = window.prompt(`Refund amount (up to ₹${refundable.toFixed(2)})`);
-      if (!value) return;
+      const values = await form({
+        title: "Record a refund",
+        description: `Enter the reason and amount. The refundable balance is ₹${refundable.toFixed(2)}.`,
+        variant: "warning",
+        confirmLabel: "Continue to refund",
+        fields: [
+          { name: "reason", label: "Refund reason", type: "textarea", required: true },
+          { name: "amount", label: "Amount (₹)", type: "number", min: 0.01, max: refundable, step: "any", required: true },
+        ],
+      });
+      if (!values) return;
+      const { reason, amount: value } = values;
       if (busyRef.current) {
         setError("Another billing action is in progress. Try again when it finishes.");
         return;
@@ -340,11 +492,15 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   }
 
   async function startNewPaymentAttempt(invoiceId: number) {
-    if (
-      !window.confirm(
-        "The previous payment request may already have succeeded. Starting a new attempt uses a new key and could record an additional payment. Continue only if this is a separate payment.",
-      )
-    ) {
+    if (busyRef.current || paymentAttemptPromptRef.current) return;
+    paymentAttemptPromptRef.current = true;
+    try {
+    if (!await confirm({
+      title: "Start a new payment attempt?",
+      description: "The previous payment request may already have succeeded. A new key could record an additional payment. Continue only if this is a separate payment.",
+      variant: "warning",
+      confirmLabel: "Start new attempt",
+    })) {
       return;
     }
     if (!invoice || invoice.id !== invoiceId) {
@@ -384,14 +540,21 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The new payment key could not be saved.");
     }
+    } finally {
+      paymentAttemptPromptRef.current = false;
+    }
   }
 
   async function startNewRefundAttempt(paymentId: number) {
-    if (
-      !window.confirm(
-        "The previous refund request may already have succeeded. Starting a new attempt uses a new key and could record an additional refund. Continue only if this is a separate refund.",
-      )
-    ) {
+    if (busyRef.current || refundPromptRef.current) return;
+    refundPromptRef.current = true;
+    try {
+    if (!await confirm({
+      title: "Start a new refund attempt?",
+      description: "The previous refund request may already have succeeded. A new key could record an additional refund. Continue only if this is a separate refund.",
+      variant: "warning",
+      confirmLabel: "Start new attempt",
+    })) {
       return;
     }
     const paymentEntry = invoice?.payments.find((entry) => entry.id === paymentId);
@@ -399,7 +562,12 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
       setError("Could not find the payment for this refund attempt.");
       return;
     }
-    const reason = window.prompt("Refund reason");
+    const reason = await prompt({
+      title: "Refund reason",
+      description: "Enter the reason to include with this refund record.",
+      variant: "warning",
+      field: { name: "reason", label: "Reason", type: "textarea", required: true },
+    });
     if (!reason) return;
     const already = invoice.refunds
       .filter((refundEntry) => refundEntry.paymentId === paymentId)
@@ -409,7 +577,12 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
       setError("This payment has no refundable balance.");
       return;
     }
-    const value = window.prompt(`Refund amount (up to ₹${refundable.toFixed(2)})`);
+    const value = await prompt({
+      title: "Refund amount",
+      description: `Enter an amount up to ₹${refundable.toFixed(2)}.`,
+      variant: "warning",
+      field: { name: "amount", label: "Amount (₹)", type: "number", min: 0.01, max: refundable, step: "any", required: true },
+    });
     if (!value) return;
     const refundAmount = Number(value);
     if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > refundable) {
@@ -436,6 +609,9 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The new refund key could not be saved.");
     }
+    } finally {
+      refundPromptRef.current = false;
+    }
   }
 
   if (loading) {
@@ -447,32 +623,29 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
   }
 
   return (
+    <>
     <section className="billing-workspace">
       <div className="billing-heading">
         <div>
-          <span className="staff-eyebrow">ENCOUNTER CHECKOUT</span>
-          <h2>Billing workspace</h2>
+          <h2>Billing and checkout</h2>
           <p>
             Record clinic payments and reconcile outstanding balances. Payments are
             recorded manually; this workspace does not contact a payment gateway.
           </p>
         </div>
-        <button type="button" onClick={() => void reloadQueue()}>
-          Refresh
-        </button>
       </div>
       <div className="billing-kpis">
         <article>
           <span>Encounters awaiting checkout</span>
-          <strong>{queue.length}</strong>
+          <strong>{queueKnown ? queue.length : "Unavailable"}</strong>
         </article>
         <article>
           <span>Outstanding invoices</span>
-          <strong>{outstanding.length}</strong>
+          <strong>{outstandingKnown ? outstanding.length : "Unavailable"}</strong>
         </article>
         <article>
           <span>Outstanding balance</span>
-          <strong>₹{outstanding.reduce((total, item) => total + item.outstandingAmount, 0).toFixed(2)}</strong>
+          <strong>{outstandingKnown ? `₹${outstanding.reduce((total, item) => total + item.outstandingAmount, 0).toFixed(2)}` : "Unavailable"}</strong>
         </article>
       </div>
       {error && (
@@ -486,45 +659,122 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
         </p>
       )}
 
-      <div className="billing-layout">
-        <section className="billing-panel">
+      <div className="billing-layout billing-layout--queue">
+        <section className="billing-panel billing-queue-panel">
           <header>
             <h3>Checkout review</h3>
             <span>{queue.length}</span>
           </header>
-          {queue.length === 0 ? (
-            <p className="billing-muted">No signed encounters are awaiting checkout.</p>
-          ) : (
-            <div className="billing-encounters">
-              {queue.map((item) => (
-                <button
-                  type="button"
-                  key={item.patientVisitId}
-                  className={
-                    selected?.patientVisitId === item.patientVisitId ? "is-selected" : ""
-                  }
-                  onClick={() => void select(item)}
-                >
-                  <strong>{item.patientName}</strong>
-                  <small>
-                    Patient #{item.patientId} · Visit #{item.patientVisitId} ·{" "}
-                    {item.assignedDoctorName || "Doctor not recorded"}
-                  </small>
-                  <small>
-                    {item.patientMobile || "No mobile"} · {item.invoiceStatus || "No invoice"} ·
-                    {" "}due ₹{item.outstandingBalance.toFixed(2)}
-                  </small>
-                </button>
+      <div className="billing-filters">
+        <input aria-label="Patient name" placeholder="Patient name" value={searchName} onChange={(e) => { setSearchName(e.target.value); setPage(1); }} />
+        <input aria-label="Patient ID" placeholder="Patient ID" value={searchPatientId} onChange={(e) => { setSearchPatientId(e.target.value); setPage(1); }} />
+        <input aria-label="Visit ID" placeholder="Visit ID" value={searchVisitId} onChange={(e) => { setSearchVisitId(e.target.value); setPage(1); }} />
+        <select aria-label="Doctor" value={doctorFilter} onChange={(e) => { setDoctorFilter(e.target.value); setPage(1); }}>
+          <option value="">All doctors</option>
+          {doctors.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <select aria-label="Invoice status" value={invoiceStatusFilter} onChange={(e) => { setInvoiceStatusFilter(e.target.value); setPage(1); }}>
+          <option value="">All invoice statuses</option>
+          <option value="NONE">No invoice</option>
+          <option value="DRAFT">Draft</option>
+          <option value="ISSUED">Issued</option>
+          <option value="PARTIALLY_PAID">Partially paid</option>
+          <option value="PAID">Paid</option>
+        </select>
+        <select aria-label="Checkout status" value={checkoutStatusFilter} onChange={(e) => { setCheckoutStatusFilter(e.target.value); setPage(1); }}>
+          <option value="">All checkout statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="COMPLETE">Complete</option>
+        </select>
+        <button type="button" onClick={() => { setSearchName(""); setSearchPatientId(""); setSearchVisitId(""); setDoctorFilter(""); setInvoiceStatusFilter(""); setCheckoutStatusFilter(""); setPage(1); }}>Clear filters</button>
+        <button type="button" onClick={() => void reloadQueue().catch((c) => setError(c instanceof Error ? c.message : "Could not refresh."))}>Refresh</button>
+      </div>
+      {!queueKnown ? (
+        <p className="billing-muted">The checkout queue could not be verified. Refresh to try again.</p>
+      ) : filteredQueue.length === 0 ? (
+        <p className="billing-muted">No matching records.</p>
+      ) : (
+        <>
+          <div className="table-wrapper billing-table-wrap">
+          <table className="records-table" aria-label="Billing queue">
+            <thead>
+              <tr>
+                <th>Patient</th><th>Patient ID</th><th>Visit ID</th><th>Doctor</th><th>Invoice status</th><th>Outstanding</th><th>Checkout status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pagedQueue.map((item) => (
+                <tr key={item.patientVisitId}>
+                  <td>{item.patientName}</td>
+                  <td>{item.patientId}</td>
+                  <td>{item.patientVisitId}</td>
+                  <td>{item.assignedDoctorName || "—"}</td>
+                  <td><span className={`billing-status ${(item.invoiceStatus || "none").toLowerCase()}`}>{item.invoiceStatus?.replaceAll("_", " ") || "No invoice"}</span></td>
+                  <td className="billing-currency">{item.invoiceId != null && Number.isFinite(item.outstandingBalance) ? `₹${item.outstandingBalance.toFixed(2)}` : "—"}</td>
+                  <td><span className={`billing-status ${(item.checkoutStatus || "unknown").toLowerCase()}`}>{item.checkoutStatus || "—"}</span></td>
+                  <td>
+                    <button className="billing-row-action" type="button" disabled={busy} onClick={() => void select(item)}>Open</button>
+                  </td>
+                </tr>
               ))}
-            </div>
-          )}
+            </tbody>
+          </table>
+          </div>
+          <div className="billing-pagination">
+            <button type="button" disabled={safePage <= 1} onClick={() => setPage(Math.max(1, safePage - 1))}>Previous</button>
+            <span>Page {safePage} of {totalPages}</span>
+            <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(Math.min(totalPages, safePage + 1))}>Next</button>
+            <select aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+              {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <span>{rangeStart}-{rangeEnd} of {filteredQueue.length}</span>
+          </div>
+        </>
+      )}
         </section>
 
+        <PatientBillingDrawer
+          open={!!selected && !checkoutSuccess}
+          title={selected?.patientName || "Billing"}
+          subtitle={selected ? `Patient #${selected.patientId} · Visit #${selected.patientVisitId} · ${selected.assignedDoctorName || "Doctor not recorded"}` : ""}
+          onClose={() => {
+            if (busyRef.current || refundPromptRef.current || paymentAttemptPromptRef.current || selectionConfirmPending.current) return;
+            if (hasUnsavedEntries && !window.confirm("Discard unsaved billing entries?")) return;
+            selectionRequest.current += 1;
+            setSelected(null);
+            setLines([]);
+            setDiscount(0);
+            setAmount("");
+            setMethod("CASH");
+            setMethodLabel("");
+            setReference("");
+            setInvoice(null);
+            setInvoices([]);
+          }}
+        >
+        <div className="billing-drawer-summary">
+          <div><span>Invoice total</span><strong>{selected?.invoiceId != null && Number.isFinite(selected.invoiceTotal) ? `₹${selected.invoiceTotal.toFixed(2)}` : "—"}</strong></div>
+          <div><span>Paid (net)</span><strong>{selected?.invoiceId != null && Number.isFinite(selected.amountPaid) ? `₹${selected.amountPaid.toFixed(2)}` : "—"}</strong></div>
+          <div><span>Outstanding</span><strong>{selected?.invoiceId != null && Number.isFinite(selected.outstandingBalance) ? `₹${selected.outstandingBalance.toFixed(2)}` : "—"}</strong></div>
+        </div>
+        <nav className="billing-drawer-tabs" aria-label="Billing stages">
+          {(["invoice", "payment", "checkout"] as const).map((t) => (
+            <button key={t} type="button" aria-pressed={activeTab === t} onClick={() => setActiveTab(t)}>
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </nav>
+        {error && <p className="staff-inline-error" role="alert">{error}</p>}
+        {success && <p className="billing-success" role="status">{success}</p>}
         <section className="billing-panel">
           {!selected ? (
             <p className="billing-muted">
               Select an encounter to review its invoice and payments.
             </p>
+          ) : invoiceHistoryState === "loading" ? (
+            <p role="status">Loading invoice history for the selected encounter…</p>
+          ) : invoiceHistoryState === "error" ? (
+            <button type="button" onClick={() => void select(selected)}>Reload invoice history</button>
           ) : (
             <>
               <header>
@@ -537,12 +787,28 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                 <span className="billing-status">{selected.checkoutStatus}</span>
               </header>
 
+              {!invoice && activeTab !== "invoice" && <p className="billing-muted">Create and issue an invoice in the Invoice stage first.</p>}
               {!invoice ? (
-                <form
+                <form hidden={activeTab !== "invoice"}
                   className="billing-form"
                   onSubmit={(event) => void draft(event)}
                 >
                   <h4>Create invoice draft</h4>
+                  {servicesLoading && (
+                    <p className="billing-muted" role="status">
+                      Loading billable services…
+                    </p>
+                  )}
+                  {servicesError && (
+                    <p className="staff-inline-error" role="alert">
+                      Could not load billable services: {servicesError}
+                    </p>
+                  )}
+                  {!servicesLoading && !servicesError && billableServices.length === 0 && (
+                    <p className="billing-muted" role="status">
+                      No active billable services with a configured price are available. Ask an Admin to activate a service and set its price.
+                    </p>
+                  )}
                   {lines.map((line, index) => (
                     <div className="billing-line-editor" key={index}>
                       <select
@@ -563,7 +829,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                           <option
                             key={service.id}
                             value={service.id}
-                            disabled={!service.currentPrice}
+                            disabled={service.currentPrice === null}
                           >
                             {service.name} ·{" "}
                             {service.currentPrice === null
@@ -604,7 +870,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                     type="button"
                     className="billing-secondary"
                     onClick={addLine}
-                    disabled={!services.length}
+                    disabled={servicesLoading || billableServices.length === 0}
                   >
                     Add line item
                   </button>
@@ -621,7 +887,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                   </label>
                   <div className="billing-total">
                     Preview total{" "}
-                    <strong>₹{Math.max(0, preview - discount).toFixed(2)}</strong>
+                    <strong>₹{Math.max(0, Math.round((preview - discount + Number.EPSILON) * 100) / 100).toFixed(2)}</strong>
                   </div>
                   <button type="submit" disabled={busy || lines.length === 0}>
                     Save invoice draft
@@ -629,7 +895,7 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                 </form>
               ) : (
                 <>
-                  <div className="billing-invoice receipt-print">
+                  <div className="billing-invoice receipt-print" hidden={activeTab !== "invoice"}>
                     <div className="billing-invoice-title">
                       <div>
                         <small>INVOICE</small>
@@ -726,18 +992,18 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                             type="button"
                             className="billing-secondary"
                             disabled={busy || invoice.outstandingAmount <= 0}
-                            onClick={() => {
-                              const value = window.prompt(
-                                "Adjustment amount (positive or negative)",
-                              );
-                              const reason = window.prompt("Reason for adjustment");
-                              if (value && reason) {
-                                void act(
-                                  () => addAdjustment(invoice.id, Number(value), reason),
-                                  "Invoice adjustment recorded.",
-                                );
-                              }
-                            }}
+                            onClick={() => void form({
+                              title: "Record invoice adjustment",
+                              description: "Enter the adjustment amount (positive or negative) and the reason.",
+                              variant: "warning",
+                              fields: [
+                                { name: "amount", label: "Adjustment amount (₹)", type: "number", step: "any", required: true },
+                                { name: "reason", label: "Reason", type: "textarea", required: true },
+                              ],
+                            }, (values) => act(
+                              () => addAdjustment(invoice.id, Number(values.amount), values.reason),
+                              "Invoice adjustment recorded.",
+                            ))}
                           >
                             Adjustment
                           </button>
@@ -746,6 +1012,8 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                     </div>
                   </div>
 
+                  <div className="billing-tab-content" hidden={activeTab !== "payment"}>
+                  {invoice.status === "DRAFT" && <p className="billing-muted">Issue the invoice before collecting payment.</p>}
                   {invoice.payments.map((paymentEntry) => (
                     <article
                       className="billing-payment billing-receipt-print"
@@ -905,6 +1173,8 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                       )}
                     </form>
                   )}
+                  </div>
+                  <div className="billing-tab-content" hidden={activeTab !== "checkout"}>
                   {invoice.status === "PAID" && selected.checkoutStatus !== "COMPLETE" && (
                     <button
                       type="button"
@@ -914,27 +1184,47 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
                           ? selected.checkoutBlockers.join(" ")
                           : undefined
                       }
-                      onClick={() => {
-                        if (window.confirm("Complete checkout for this encounter?")) {
-                          void act(
-                            () => completeCheckout(invoice.id),
-                            "Checkout completed.",
-                          );
+                      onClick={() => void confirm({
+                        title: "Complete checkout for this encounter?",
+                        description: "This marks the encounter checkout as complete after confirming the payment and invoice are settled.",
+                        variant: "confirmation",
+                        details: [
+                          { label: "Patient", value: selected.patientName },
+                          { label: "Visit ID", value: `#${selected.patientVisitId}` },
+                          { label: "Invoice", value: invoice.invoiceNumber },
+                        ],
+                        confirmLabel: "Complete checkout",
+                        busyLabel: "Completing checkout…",
+                      }, async () => {
+                        const ok = await act(async () => {
+                          await completeCheckout(invoice.id);
+                          setSelected((current) => current ? { ...current, checkoutStatus: "COMPLETE" } : current);
+                        }, "Checkout completed.");
+                        if (ok) {
+                          setCheckoutSuccess({
+                            patientName: selected.patientName,
+                            patientId: selected.patientId,
+                            visitId: selected.patientVisitId,
+                            invoiceNumber: invoice.invoiceNumber,
+                            total: invoice.total,
+                            paid: invoice.paidAmount,
+                            outstanding: invoice.outstandingAmount,
+                          });
                         }
-                      }}
+                      })}
                     >
                       Complete checkout
                     </button>
                   )}
+                  </div>
                 </>
               )}
             </>
           )}
         </section>
-      </div>
 
-      {selected && (
-        <section className="billing-panel billing-checkout-review">
+      {selected && invoiceHistoryState === "ready" && (
+        <section className="billing-panel billing-checkout-review" hidden={activeTab !== "checkout"}>
           <header>
             <div>
               <span className="staff-eyebrow">CHECKOUT VALIDATION</span>
@@ -951,23 +1241,23 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
           <dl className="billing-checkout-summary">
             <div>
               <dt>Invoice total</dt>
-              <dd>₹{selected.invoiceTotal.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.invoiceTotal) ? `₹${selected.invoiceTotal.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Paid (net)</dt>
-              <dd>₹{selected.amountPaid.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.amountPaid) ? `₹${selected.amountPaid.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Refunds</dt>
-              <dd>₹{selected.refundedAmount.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.refundedAmount) ? `₹${selected.refundedAmount.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Adjustments</dt>
-              <dd>₹{selected.adjustmentAmount.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.adjustmentAmount) ? `₹${selected.adjustmentAmount.toFixed(2)}` : "Unavailable"}</dd>
             </div>
             <div className="outstanding">
               <dt>Outstanding</dt>
-              <dd>₹{selected.outstandingBalance.toFixed(2)}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.outstandingBalance) ? `₹${selected.outstandingBalance.toFixed(2)}` : "Unavailable"}</dd>
             </div>
           </dl>
           {!selected.checkoutReady && (
@@ -983,14 +1273,16 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
         </section>
       )}
 
-      {invoices.length > 1 && (
-        <section className="billing-panel">
+      {invoiceHistoryState === "ready" && invoices.length > 1 && (
+        <section className="billing-panel" hidden={activeTab !== "invoice"}>
           <h3>Invoice history</h3>
           {invoices.map((historyInvoice) => (
             <button
               type="button"
               className="billing-history-row"
               key={historyInvoice.id}
+              disabled={busy}
+              aria-pressed={invoice?.id === historyInvoice.id}
               onClick={() => setInvoice(historyInvoice)}
             >
               {historyInvoice.invoiceNumber} · {historyInvoice.status} · ₹
@@ -999,8 +1291,37 @@ function BillingWorkspace({ staffId }: { staffId: number }) {
           ))}
         </section>
       )}
+        </PatientBillingDrawer>
+      </div>
     </section>
-  );
+      {checkoutSuccess && (
+        <div className="success-modal-overlay billing-success-overlay">
+          <section className="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-modal-title">
+            <h2 id="success-modal-title">Checkout completed successfully!</h2>
+            <p className="success-modal-description">The patient's OPD visit and billing process are complete.</p>
+            <div className="success-patient-card">
+              <div><span>Patient</span><strong>{checkoutSuccess.patientName}</strong></div>
+              <div><span>Patient ID</span><strong>{checkoutSuccess.patientId}</strong></div>
+              <div><span>Visit ID</span><strong>{checkoutSuccess.visitId}</strong></div>
+              <div><span>Invoice</span><strong>{checkoutSuccess.invoiceNumber}</strong></div>
+              <div><span>Total</span><strong>₹{checkoutSuccess.total.toFixed(2)}</strong></div>
+              <div><span>Paid</span><strong>₹{checkoutSuccess.paid.toFixed(2)}</strong></div>
+              <div><span>Outstanding</span><strong>₹{checkoutSuccess.outstanding.toFixed(2)}</strong></div>
+              <div><span>Status</span><strong>COMPLETE</strong></div>
+            </div>
+            <div className="success-modal-actions">
+              <button type="button" onClick={() => {
+                setCheckoutSuccess(null);
+                setSelected(null);
+                void reloadQueue().then(() => {
+                  setPage((p) => Math.min(p, Math.max(1, Math.ceil(filteredQueue.length / pageSize))));
+                }).catch(() => {});
+              }}>Back to Billing Queue</button>
+            </div>
+          </section>
+        </div>
+      )}
+  </> );
 }
 
 export default BillingWorkspace;

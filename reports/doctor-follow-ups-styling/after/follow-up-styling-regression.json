@@ -1,0 +1,32 @@
+{
+  "passed": [
+    "all eight existing filter options remain available",
+    "synthetic follow-up renders in the selected All view",
+    "filter, Refresh and Columns controls use 40px sizing and icons",
+    "scheduled and overdue states remain text-labelled",
+    "long notes wrap readably on mobile",
+    "Refresh reloads the follow-up list"
+  ],
+  "viewportSizes": [
+    {
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "width": 820,
+      "height": 900
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

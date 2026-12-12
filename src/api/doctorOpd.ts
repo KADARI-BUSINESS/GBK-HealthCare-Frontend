@@ -13,11 +13,16 @@ export type ConsultationDraft = {
   lungsExamination: string; abdomenExamination: string; rectalExamination: string; diagnosis: string;
   assessment: string; treatmentPlan: string; doctorNotes: string;
 };
-export type DoctorConsultation = ConsultationDraft & { queueEntryId: number; patientVisitId: number; encounterStatus: string | null; consultationStatus: string | null; signedAt: string | null; checkoutStatus: string | null };
+export type DoctorConsultation = ConsultationDraft & {
+  queueEntryId: number; patientVisitId: number; encounterStatus: string | null;
+  consultationStatus: string | null; signedAt: string | null; checkoutStatus: string | null;
+  readonly patientReportedComplaints?: string | null;
+};
 export type NursingIntake = {
   intake: { bpSystolic: number | null; bpDiastolic: number | null; pulseRate: number | null; temperatureC: number | null; respiratoryRate: number | null; oxygenSaturation: number | null; heightCm: number | null; weightKg: number | null; bmi: number | null; allergies: string | null; medicationReconciliation: string | null; nursingNotes: string | null; recordedAt: string; signedAt: string | null };
   nurseStaffId: number; nurseName: string; handoffAt: string;
 };
+// History uses the legacy visit temperature in Fahrenheit under the API field temperatureC.
 export type HistoricalVisit = { visitId: number; visitDate: string | null; chiefComplaints: string | null; presentIllness: string | null; generalExamination: string | null; heartExamination: string | null; lungsExamination: string | null; abdomenExamination: string | null; diagnosis: string | null; treatmentPlan: string | null; temperatureC: number | null; pulseRate: number | null; oxygenSaturation: number | null; bpSystolic: number | null; bpDiastolic: number | null };
 export type ConsultationAddendum = { id: number; patientVisitId: number; doctorId: number; text: string; createdAt: string };
 
@@ -32,7 +37,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return await response.json() as T;
 }
-export const getDoctorOpdQueue = () => request<DoctorOpdQueueItem[]>("/queue");
+export async function getDoctorTodaysVisitCount(signal: AbortSignal): Promise<number | null> {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/dashboard/stats`, { signal });
+  if (!response.ok) return null;
+  const { todaysVisits } = await response.json() as { todaysVisits?: unknown };
+  return typeof todaysVisits === "number" && Number.isSafeInteger(todaysVisits) && todaysVisits >= 0 ? todaysVisits : null;
+}
+
+export const getDoctorOpdQueue = (signal?: AbortSignal) => request<DoctorOpdQueueItem[]>("/queue", { signal });
 export const claimDoctorEncounter = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/claim`, { method: "POST" });
 export const startDoctorConsultation = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/start`, { method: "POST" });
 export const holdDoctorConsultation = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/hold`, { method: "POST" });

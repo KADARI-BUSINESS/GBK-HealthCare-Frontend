@@ -1,0 +1,116 @@
+{
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.108",
+    "revision": "@5ff9b21a37fbc784561076fb23670ae4694bb605",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.84"
+  },
+  "rendererMode": "performance",
+  "forcedSwiftShader": false,
+  "gpu": {
+    "devices": [
+      {
+        "vendorString": "",
+        "deviceString": "AMD Radeon(TM) Graphics",
+        "driverVersion": "31.0.12044.3"
+      },
+      {
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1650",
+        "driverVersion": "32.0.15.9227"
+      },
+      {
+        "vendorString": "",
+        "deviceString": "Microsoft Basic Render Driver",
+        "driverVersion": "10.0.26100.10248"
+      }
+    ],
+    "glRenderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.12044.3)",
+    "glVendor": "Google Inc. (AMD)",
+    "webgl": "enabled"
+  },
+  "profiles": {
+    "desktop": {
+      "width": 1600,
+      "height": 1000,
+      "deviceScaleFactor": 1,
+      "mobile": false
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 2,
+      "mobile": true
+    }
+  },
+  "rows": [
+    {
+      "profile": "desktop",
+      "organ": "heart",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 0,
+      "resourceFetchMs": 14,
+      "ms": 371,
+      "fetchMs": 269,
+      "decodeMs": 27,
+      "prepareMs": 35,
+      "bytes": 3418132,
+      "vertices": 159617,
+      "meshes": 51,
+      "sourceTriangles": 317624,
+      "triangles": 317624,
+      "calls": 10,
+      "geometryBytes": 6855704,
+      "materials": 30,
+      "programs": 1,
+      "textures": 0,
+      "textureBytes": 0,
+      "shadowSize": 0,
+      "shadowCalls": 0,
+      "mergedBufferBytes": 5644392,
+      "gpuResourceEstimateBytes": 10984904,
+      "webglRenderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "pixelRatio": 1,
+      "fps": 60.2,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2209,
+      "motionPixelRatio": 0.9,
+      "rotationReactCommits": 0
+    },
+    {
+      "profile": "mobile",
+      "organ": "heart",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 0,
+      "resourceFetchMs": 11,
+      "ms": 113,
+      "fetchMs": 36,
+      "decodeMs": 16,
+      "prepareMs": 37,
+      "bytes": 3418132,
+      "vertices": 159617,
+      "meshes": 51,
+      "sourceTriangles": 317624,
+      "triangles": 317624,
+      "calls": 10,
+      "geometryBytes": 6855704,
+      "materials": 30,
+      "programs": 1,
+      "textures": 0,
+      "textureBytes": 0,
+      "shadowSize": 0,
+      "shadowCalls": 0,
+      "mergedBufferBytes": 5644392,
+      "gpuResourceEstimateBytes": 7645992,
+      "webglRenderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "pixelRatio": 1.25,
+      "fps": 60.1,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2215,
+      "motionPixelRatio": 0.9,
+      "rotationReactCommits": 0
+    }
+  ],
+  "checks": []
+}

@@ -1,0 +1,194 @@
+{
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.108",
+    "revision": "@5ff9b21a37fbc784561076fb23670ae4694bb605",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.84"
+  },
+  "rendererMode": "quality",
+  "forcedSwiftShader": false,
+  "gpu": {
+    "devices": [
+      {
+        "vendorString": "",
+        "deviceString": "AMD Radeon(TM) Graphics",
+        "driverVersion": "31.0.12044.3"
+      },
+      {
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1650",
+        "driverVersion": "32.0.15.9227"
+      },
+      {
+        "vendorString": "",
+        "deviceString": "Microsoft Basic Render Driver",
+        "driverVersion": "10.0.26100.10248"
+      }
+    ],
+    "glRenderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.12044.3)",
+    "glVendor": "Google Inc. (AMD)",
+    "webgl": "enabled"
+  },
+  "profiles": {
+    "desktop": {
+      "width": 1600,
+      "height": 1000,
+      "deviceScaleFactor": 1,
+      "mobile": false
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 2,
+      "mobile": true
+    }
+  },
+  "rows": [
+    {
+      "profile": "desktop",
+      "organ": "heart",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 9,
+      "resourceFetchMs": 11,
+      "ms": 646,
+      "bytes": 3418132,
+      "triangles": 317624,
+      "calls": 51,
+      "geometryBytes": 6855704,
+      "pixelRatio": 1,
+      "fps": 60.4,
+      "p95FrameMs": 17.1,
+      "sampleMs": 2204,
+      "motionPixelRatio": 0.76,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "desktop",
+      "organ": "brain",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 12,
+      "resourceFetchMs": 53,
+      "ms": 399,
+      "bytes": 10105460,
+      "triangles": 656268,
+      "calls": 283,
+      "geometryBytes": 11734128,
+      "pixelRatio": 1,
+      "fps": 59.4,
+      "p95FrameMs": 17.1,
+      "sampleMs": 2205,
+      "motionPixelRatio": 0.76,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "desktop",
+      "organ": "lungs",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 11,
+      "resourceFetchMs": 21,
+      "ms": 146,
+      "bytes": 3871852,
+      "triangles": 288463,
+      "calls": 67,
+      "geometryBytes": 6291970,
+      "pixelRatio": 1,
+      "fps": 60.4,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2202,
+      "motionPixelRatio": 0.76,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "desktop",
+      "organ": "knee",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 11,
+      "resourceFetchMs": 4,
+      "ms": 92,
+      "bytes": 345608,
+      "triangles": 27866,
+      "calls": 26,
+      "geometryBytes": 511332,
+      "pixelRatio": 1,
+      "fps": 60.4,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2202,
+      "motionPixelRatio": 0.76,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "mobile",
+      "organ": "heart",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 11,
+      "resourceFetchMs": 26,
+      "ms": 154,
+      "bytes": 3418132,
+      "triangles": 317624,
+      "calls": 51,
+      "geometryBytes": 6855704,
+      "pixelRatio": 1.25,
+      "fps": 60.2,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2208,
+      "motionPixelRatio": 0.8,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "mobile",
+      "organ": "brain",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 12,
+      "resourceFetchMs": 44,
+      "ms": 256,
+      "bytes": 10105460,
+      "triangles": 656268,
+      "calls": 283,
+      "geometryBytes": 11734128,
+      "pixelRatio": 1.25,
+      "fps": 60.2,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2210,
+      "motionPixelRatio": 0.8,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "mobile",
+      "organ": "lungs",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 12,
+      "resourceFetchMs": 39,
+      "ms": 159,
+      "bytes": 3871852,
+      "triangles": 288463,
+      "calls": 67,
+      "geometryBytes": 6291970,
+      "pixelRatio": 1.25,
+      "fps": 60.2,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2209,
+      "motionPixelRatio": 0.8,
+      "rotationReactCommits": null
+    },
+    {
+      "profile": "mobile",
+      "organ": "knee",
+      "idleFrames": 0,
+      "idleAnimationCallbacks": 12,
+      "resourceFetchMs": 5,
+      "ms": 84,
+      "bytes": 345608,
+      "triangles": 27866,
+      "calls": 26,
+      "geometryBytes": 511332,
+      "pixelRatio": 1.25,
+      "fps": 60.3,
+      "p95FrameMs": 16.8,
+      "sampleMs": 2205,
+      "motionPixelRatio": 0.8,
+      "rotationReactCommits": null
+    }
+  ],
+  "checks": []
+}

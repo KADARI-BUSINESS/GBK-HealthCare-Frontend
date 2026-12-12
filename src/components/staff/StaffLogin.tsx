@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { loginStaff, type StaffSession } from "../../auth/staffSession";
 import {
@@ -6,25 +6,30 @@ import {
   AuthError,
   EmailField,
   PasswordField,
-  SecureAccessMessage,
   UnifiedLoginLayout,
 } from "../auth/UnifiedLogin";
 
-function StaffLogin({ onLogin, logoutError }: { onLogin: (session: StaffSession) => Promise<void>; logoutError: string }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+function StaffLogin({ onLogin, logoutError, sessionNotice }: { onLogin: (session: StaffSession) => Promise<void>; logoutError: string; sessionNotice: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setLoading(true);
+    if (submitting.current) return;
+
+    const fields = new FormData(event.currentTarget);
+    const submittedEmail = String(fields.get("email") ?? "").trim();
+    const submittedPassword = String(fields.get("password") ?? "");
     setError("");
+    submitting.current = true;
+    setLoading(true);
     try {
-      await onLogin(await loginStaff(email.trim(), password));
+      await onLogin(await loginStaff(submittedEmail, submittedPassword));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Staff sign-in failed.");
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -33,35 +38,26 @@ function StaffLogin({ onLogin, logoutError }: { onLogin: (session: StaffSession)
     <UnifiedLoginLayout
       portal="STAFF"
       portalIcon="users"
-      portalIdentity="CLINIC OPERATIONS"
-      portalHeading="Staff Sign In"
-      headline={<>Your clinic workspace, <span>connected.</span></>}
-      description="Access your assigned clinic responsibilities through one secure staff account."
-      cardDescription="Access Reception, Nursing and Checkout."
+      portalHeading="Welcome back"
+      cardDescription="Sign in to access your assigned clinic responsibilities."
     >
       {logoutError && <AuthError>{logoutError}</AuthError>}
+      {!logoutError && !error && sessionNotice && <AuthError>{sessionNotice}</AuthError>}
       <form className="unified-auth-form" onSubmit={(event) => void submit(event)}>
         <EmailField
           id="staff-email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
           disabled={loading}
         />
         <PasswordField
           id="staff-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
           disabled={loading}
         />
         {error && <AuthError>{error}</AuthError>}
-        <AuthButton loading={loading} idleText="Sign in securely" loadingText="Verifying..." />
+        <AuthButton loading={loading} idleText="Sign in to Staff Portal" />
       </form>
-      <SecureAccessMessage>
-        Staff accounts and access roles are managed by your administrator.
-      </SecureAccessMessage>
-      <a className="unified-auth-link" href="/">
-        Back to Portal Selection <span aria-hidden="true">↗</span>
-      </a>
+      <p className="unified-auth-account-note">
+        Staff accounts and access permissions are managed by your clinic administrator.
+      </p>
     </UnifiedLoginLayout>
   );
 }

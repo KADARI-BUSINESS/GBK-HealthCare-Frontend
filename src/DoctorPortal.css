@@ -1,0 +1,21 @@
+﻿.app-shell[data-theme="royal-violet"] {
+  --color-primary: #6941c6;
+  --workspace-canvas: #f5f6fa;
+  --sidebar-bg: #201a38;
+}
+
+.doctor-portal-content .doctor-consultation-nav { margin: 0 0 12px; }
+.doctor-portal-content .dashboard-main-grid { grid-template-columns: minmax(0, 1fr); }
+.doctor-portal-content .doctor-due-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+}
+.doctor-portal-content .doctor-due-today h2 { margin: 0; font-size: 18px; }
+.doctor-portal-content .doctor-due-today p { margin: 4px 0 0; font-size: 14px; color: var(--workspace-muted); }
+
+.app-shell .app-sidebar .sidebar-link-label { font-size: 14px; }
+.doctor-portal-content .clinical-orders :is(label, .clinical-orders-tabs button, .clinical-order-actions button) { font-size: 13px; }
+.doctor-portal-content .clinical-orders :is(.clinical-orders-tabs, .clinical-order-actions) button { min-height: 40px; }

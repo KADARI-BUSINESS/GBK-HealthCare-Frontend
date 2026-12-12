@@ -1,0 +1,10 @@
+{
+  "passed": [
+    "visit ID selects the matching row and patient ID",
+    "name comes from the selected row when omitted from the detail response",
+    "incomplete clinical details render",
+    "late visit response preserves current patient selection",
+    "mismatched patient ID is rejected",
+    "404 remains visible"
+  ]
+}

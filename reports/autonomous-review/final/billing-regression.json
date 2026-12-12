@@ -1,0 +1,8 @@
+{
+  "passed": [
+    "duplicate submission",
+    "successful mutation followed by failed refresh",
+    "manual refresh recovery",
+    "rejected mutation retains form"
+  ]
+}

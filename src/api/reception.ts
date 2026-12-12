@@ -1,5 +1,7 @@
 import { staffAuthenticatedFetch } from "../auth/staffSession";
 import { API_BASE_URL } from "../config/api";
+import { ReceptionRequestError } from "./receptionCheckInAttempt";
+import { receptionDirectoryQueryString, type ReceptionDirectoryQuery } from "./receptionDirectoryQuery";
 
 export type ReceptionPatient = {
   patientId: number;
@@ -9,6 +11,22 @@ export type ReceptionPatient = {
   mobileNumber: string;
   email: string | null;
   registeredVisitDate: string;
+};
+
+export type ReceptionDirectoryPatient = {
+  patientId: number;
+  fullName: string;
+  age: number | null;
+  gender: string | null;
+  mobileNumber: string | null;
+  registeredVisitDate: string | null;
+};
+export type ReceptionDirectoryPage = {
+  records: ReceptionDirectoryPatient[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  totalRegistered: number;
 };
 
 export type ReceptionDoctor = { doctorId: number; fullName: string; specialization: string | null };
@@ -30,6 +48,7 @@ export type CheckInPayload = {
   patientId?: number;
   newPatient?: NewPatientDraft;
   followUpId?: number;
+  patientReportedComplaints?: string;
   emergencyPriority: boolean;
   emergencyNote?: string;
 };
@@ -58,7 +77,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await response.json() as { detail?: string; message?: string };
       message = body.detail || body.message || message;
     } catch { /* Keep the safe status-only message. */ }
-    throw new Error(message);
+    throw new ReceptionRequestError(response.status, message);
   }
   if (response.status === 204) return undefined as T;
   return await response.json() as T;
@@ -66,12 +85,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const searchReceptionPatients = (query: string) =>
   request<ReceptionPatient[]>(`/api/reception/patients?query=${encodeURIComponent(query)}`);
+export const getReceptionPatientDirectory = (filters: ReceptionDirectoryQuery, signal?: AbortSignal) =>
+  request<ReceptionDirectoryPage>(`/api/reception/patients/directory?${receptionDirectoryQueryString(filters)}`, { signal });
 export const getReceptionDoctors = () => request<ReceptionDoctor[]>("/api/reception/doctors");
 export const getScheduledFollowUps = (patientId: number) =>
   request<ReceptionFollowUp[]>(`/api/reception/patients/${patientId}/scheduled-follow-ups`);
 export const getReceptionQueueSummary = () => request<ReceptionQueueSummary>("/api/reception/queue-summary");
-export const getReceptionFollowUps = (status?:string) => request<ReceptionFollowUpLifecycle[]>(`/api/reception/follow-ups${status?`?status=${encodeURIComponent(status)}`:""}`);
+export const getReceptionFollowUps = (status?:string, signal?: AbortSignal) => request<ReceptionFollowUpLifecycle[]>(`/api/reception/follow-ups${status?`?status=${encodeURIComponent(status)}`:""}`, { signal });
 export const cancelReceptionFollowUp = (id:number,reason:string) => request<ReceptionFollowUpLifecycle>(`/api/reception/follow-ups/${id}/cancel`,{method:"PUT",body:JSON.stringify({reason})});
 export const markReceptionFollowUpMissed = (id:number,reason:string) => request<ReceptionFollowUpLifecycle>(`/api/reception/follow-ups/${id}/missed`,{method:"PUT",body:JSON.stringify({reason})});
 export const createReceptionCheckIn = (payload: CheckInPayload) =>
   request<CheckInResult>("/api/reception/check-ins", { method: "POST", body: JSON.stringify(payload) });
+
+
+export type CheckInReceipt = Pick<CheckInResult,
+  "patientName" | "visitId" | "visitNumber" | "assignedDoctorName" | "nursingQueueStatus">;
+
+export async function getReceptionCheckInReceipt(requestKey: string, signal?: AbortSignal) {
+  const receipt = await request<CheckInReceipt>("/api/reception/check-ins/receipt", {
+    method: "POST",
+    body: JSON.stringify({ requestKey }),
+    signal,
+  });
+  if (!receipt || !Number.isSafeInteger(receipt.visitId) || receipt.visitId <= 0
+      || !Number.isSafeInteger(receipt.visitNumber) || receipt.visitNumber <= 0
+      || !receipt.patientName?.trim() || !receipt.assignedDoctorName?.trim()
+      || !["WAITING", "CLAIMED", "HANDED_OFF"].includes(receipt.nursingQueueStatus)) {
+    throw new Error("Check-in receipt could not be confirmed.");
+  }
+  return receipt;
+}

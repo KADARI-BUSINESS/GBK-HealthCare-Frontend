@@ -1,0 +1,482 @@
+{
+  "brain": {
+    "sha256": "1e8d62f8579c195a85cf81790cd74b7d1d158e182f418767668089e209f0c478",
+    "source": "https://github.com/organui/brain-3d/blob/e2f8c172716d8f4e8db6080b7d23f38fabe3add8/public/models/manifest.json",
+    "license": "CC BY 4.0",
+    "adaptation": "Unmodified OrganUI GLB",
+    "anchors": [
+      {
+        "mesh": "left-frontal",
+        "index": 3176,
+        "title": "Left frontal lobe"
+      },
+      {
+        "mesh": "left-temporal",
+        "index": 3201,
+        "title": "Left temporal lobe"
+      },
+      {
+        "mesh": "left-parietal",
+        "index": 2264,
+        "title": "Left parietal lobe"
+      }
+    ]
+  },
+  "lungs": {
+    "sha256": "b2b19e5f7473036598e3552a5835a4ebc0f55c786ddd00863cb6a170409ed346",
+    "source": "https://github.com/organui/lungs-3d/blob/5815084f43efe438ebfae3fd889ee2baf343dfbf/public/models/manifest.json",
+    "license": "CC BY-SA 2.1 JP",
+    "adaptation": "Unmodified OrganUI GLB",
+    "anchors": [
+      {
+        "mesh": "FMA7394",
+        "index": 1541,
+        "title": "Trachea"
+      },
+      {
+        "mesh": "FMA7359",
+        "index": 3067,
+        "title": "Right anterior segment"
+      },
+      {
+        "mesh": "FMA7374",
+        "index": 2846,
+        "title": "Left superior lingular segment"
+      }
+    ]
+  },
+  "kidneys": {
+    "sha256": "124f92d7c110071f18b0b765dc5ada53ec845fa9ce6981cd684e6ec6a60dd3c0",
+    "source": "https://github.com/organui/kidneys-3d/blob/880b7c9cdf9f2272eee7741b01ccb34454adb30c/public/models/manifest.json",
+    "license": "CC BY 4.0",
+    "adaptation": "Unmodified OrganUI GLB",
+    "anchors": [
+      {
+        "mesh": "right-kidney",
+        "index": 579,
+        "title": "Right kidney"
+      },
+      {
+        "mesh": "left-kidney",
+        "index": 924,
+        "title": "Left kidney"
+      },
+      {
+        "mesh": "left-ureter",
+        "index": 911,
+        "title": "Left ureter"
+      }
+    ]
+  },
+  "knee": {
+    "sha256": "8d1153729d32184342bd7cff3cbe83b46395adc910037c2e9d95beb836d61e7d",
+    "source": "https://github.com/hubmapconsortium/ccf-3d-reference-object-library/blob/f1a3a63f110e27ff0736047d52d04dba5d3087f9/VH_Male/v1.1/VH_M_Knee_R.glb",
+    "license": "CC BY 4.0",
+    "adaptation": "Unmodified HuBMAP HBM262.NWXL.436 GLB",
+    "anchors": [
+      {
+        "mesh": "VH_M_femur_R",
+        "index": 2820,
+        "title": "Femur"
+      },
+      {
+        "mesh": "VH_M_patella_R",
+        "index": 8,
+        "title": "Patella"
+      },
+      {
+        "mesh": "VH_M_tibia_R",
+        "index": 670,
+        "title": "Tibia"
+      }
+    ]
+  },
+  "digestive": {
+    "sha256": "577f77a5e04ba7b3d4610f30fd96765874b43e79b1014195849a0ec510dbb21a",
+    "source": "https://pathoatlas.org/body/",
+    "license": "CC BY 4.0",
+    "adaptation": "Combined five meshes in supplied coordinate frame, retaining positions, normals and topology. Added illustrative materials.",
+    "inputs": [
+      {
+        "url": "https://pathoatlas.org/body/models/stomach.glb",
+        "sha256": "ef41a86946d4c792937ceee2f573f9488172bd3e5d7aaba9d582ddb302dabc17",
+        "metadata": {
+          "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+          "license": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+          "sourceRelease": "BodyParts3D 4.0 PART-OF 99% polygon reduction",
+          "units": "metres",
+          "sourceParts": [
+            {
+              "fileId": "FJ2564",
+              "name": "Stomach"
+            }
+          ],
+          "modestyAreaOmitted": false,
+          "omittedSourceFileIdsForAlignment": []
+        }
+      },
+      {
+        "url": "https://pathoatlas.org/body/models/small-intestine.glb",
+        "sha256": "25fce2690ae30e42a138c81a032ea1059fb5040967ccad5d40f2d88a954af59f",
+        "metadata": {
+          "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+          "license": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+          "sourceRelease": "BodyParts3D 4.0 PART-OF 99% polygon reduction",
+          "units": "metres",
+          "sourceParts": [
+            {
+              "fileId": "FJ2573",
+              "name": "Duodenum"
+            },
+            {
+              "fileId": "FJ2574",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2575",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2576",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2577",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2578",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2579",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2580",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2581",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2582",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2583",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2584",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2585",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2586",
+              "name": "Middle part of ileum"
+            },
+            {
+              "fileId": "FJ2587",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2588",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2589",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2590",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2591",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2592",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2593",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2594",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2595",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2596",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2597",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2598",
+              "name": "Distal part of ileum"
+            },
+            {
+              "fileId": "FJ2599",
+              "name": "Ileocecal junction"
+            },
+            {
+              "fileId": "FJ2600",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2601",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2602",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2603",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2604",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2605",
+              "name": "Proximal part of ileum"
+            },
+            {
+              "fileId": "FJ2606",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2607",
+              "name": "Middle part of jejunum"
+            },
+            {
+              "fileId": "FJ2608",
+              "name": "Middle part of jejunum"
+            },
+            {
+              "fileId": "FJ2609",
+              "name": "Middle part of jejunum"
+            },
+            {
+              "fileId": "FJ2610",
+              "name": "Middle part of jejunum"
+            },
+            {
+              "fileId": "FJ2611",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2612",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2613",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2614",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2615",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2616",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2617",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2618",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2619",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2620",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2621",
+              "name": "Distal part of jejunum"
+            },
+            {
+              "fileId": "FJ2622",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2623",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2624",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2625",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2626",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2627",
+              "name": "Proximal part of jejunum"
+            },
+            {
+              "fileId": "FJ2628",
+              "name": "Middle part of jejunum"
+            }
+          ],
+          "modestyAreaOmitted": false,
+          "omittedSourceFileIdsForAlignment": []
+        }
+      },
+      {
+        "url": "https://pathoatlas.org/body/models/colon.glb",
+        "sha256": "9eb0b2ec9bbf7aee717b7d0db51bf4fd55fbd34e33820507de94f21969261bba",
+        "metadata": {
+          "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+          "license": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+          "sourceRelease": "BodyParts3D 4.0 PART-OF 99% polygon reduction",
+          "units": "metres",
+          "sourceParts": [
+            {
+              "fileId": "FJ2566",
+              "name": "Ascending colon"
+            },
+            {
+              "fileId": "FJ2567",
+              "name": "Descending colon"
+            },
+            {
+              "fileId": "FJ2571",
+              "name": "Rectum"
+            },
+            {
+              "fileId": "FJ2572",
+              "name": "Transverse colon"
+            },
+            {
+              "fileId": "FJ2599",
+              "name": "Ileocecal junction"
+            }
+          ],
+          "modestyAreaOmitted": false,
+          "omittedSourceFileIdsForAlignment": []
+        }
+      },
+      {
+        "url": "https://pathoatlas.org/body/models/liver.glb",
+        "sha256": "b9ba683efb8cb5da32cb151b54088b2b48d2184f271b07806dbc1908c61fd349",
+        "metadata": {
+          "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+          "license": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+          "sourceRelease": "BodyParts3D 4.0 PART-OF 99% polygon reduction",
+          "units": "metres",
+          "sourceParts": [
+            {
+              "fileId": "FJ2816",
+              "name": "Caudate lobe of liver"
+            },
+            {
+              "fileId": "FJ2818",
+              "name": "Hepatovenous segment II"
+            },
+            {
+              "fileId": "FJ2819",
+              "name": "Hepatovenous segment III"
+            },
+            {
+              "fileId": "FJ2820",
+              "name": "Hepatovenous segment IV"
+            },
+            {
+              "fileId": "FJ2821",
+              "name": "Hepatovenous segment V"
+            },
+            {
+              "fileId": "FJ2822",
+              "name": "Hepatovenous segment VI"
+            },
+            {
+              "fileId": "FJ2823",
+              "name": "Hepatovenous segment VIII"
+            },
+            {
+              "fileId": "FJ2824",
+              "name": "Hepatovenous segment VIII"
+            },
+            {
+              "fileId": "FJ2409",
+              "name": "Hepatovenous segment VII"
+            }
+          ],
+          "modestyAreaOmitted": false,
+          "omittedSourceFileIdsForAlignment": []
+        }
+      },
+      {
+        "url": "https://pathoatlas.org/body/models/pancreas.glb",
+        "sha256": "610e117925150537f89e7aca9d1fd446c54fb89b3feef8e9d7c60cde6a0aec16",
+        "metadata": {
+          "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+          "license": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+          "sourceRelease": "BodyParts3D 4.0 PART-OF 99% polygon reduction",
+          "units": "metres",
+          "sourceParts": [
+            {
+              "fileId": "FJ1895",
+              "name": "Pancreas"
+            }
+          ],
+          "modestyAreaOmitted": false,
+          "omittedSourceFileIdsForAlignment": []
+        }
+      }
+    ],
+    "anchors": [
+      {
+        "mesh": "liver",
+        "index": 31126,
+        "title": "Liver"
+      },
+      {
+        "mesh": "stomach",
+        "index": 534,
+        "title": "Stomach"
+      },
+      {
+        "mesh": "small-intestine",
+        "index": 8233,
+        "title": "Small intestine"
+      },
+      {
+        "mesh": "colon",
+        "index": 287,
+        "title": "Colon"
+      }
+    ]
+  }
+}

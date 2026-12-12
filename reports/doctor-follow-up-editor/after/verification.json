@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "desktop: patient context, date picker, keyboard and outside-click dismissal, notes, cancel, API failure and retry, duplicate protection, success, refresh, filters, columns, and linked/completed restrictions",
+    "mobile: patient context, date picker, keyboard and outside-click dismissal, notes, cancel, API failure and retry, duplicate protection, success, refresh, filters, columns, and linked/completed restrictions",
+    "Patient History uses the same unclipped calendar and still disables dates before its minimum"
+  ],
+  "timezone": "America/Los_Angeles",
+  "fixtures": "synthetic",
+  "browser": "Chrome"
+}

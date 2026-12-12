@@ -1,0 +1,86 @@
+[
+  {
+    "name": "reception-overview",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-overview",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-overview",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-registration-drawer",
+    "device": "desktop",
+    "rendered": true,
+    "viewport": 1440,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-registration-drawer",
+    "device": "tablet",
+    "rendered": true,
+    "viewport": 820,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  },
+  {
+    "name": "reception-registration-drawer",
+    "device": "mobile",
+    "rendered": true,
+    "viewport": 390,
+    "overflow": false,
+    "title": [
+      "Reception",
+      "Waiting for nursing",
+      "Emergency waiting for nursing"
+    ],
+    "unlabelled": 0,
+    "hasError": false
+  }
+]

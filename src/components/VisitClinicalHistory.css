@@ -1,0 +1,12 @@
+﻿.visit-clinical-history { display: grid; gap: 16px; margin: 16px 0; min-width: 0; }
+.visit-clinical-history > section { min-width: 0; padding: 14px; border: 1px solid var(--color-primary-border, #ddd2f7); border-radius: 12px; background: #fff; }
+.visit-clinical-history h4 { margin: 0 0 8px; font-size: .95rem; color: #292044; }
+.visit-clinical-history .visit-vitals-meta { margin: 0 0 8px; color: #665f77; font-size: .82rem; }
+.visit-vital-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); gap: 8px; margin: 0; }
+.visit-vital-card-grid > div { display: grid; gap: 6px; min-width: 0; padding: 9px; border: 1px solid #e8e1f4; border-radius: 9px; background: #faf8fe; }
+.visit-vital-card-grid dt { display: flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 650; color: #4e426b; }
+.visit-vital-card-grid dt svg { width: 17px; height: 17px; flex: 0 0 17px; fill: none; stroke: var(--color-primary, #7047d7); stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.visit-vital-card-grid dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; color: #252039; overflow-wrap: anywhere; }
+.visit-vital-card-grid dd small { font-size: .73rem; color: #615870; }
+.visit-clinical-history dd, .visit-clinical-history li { white-space: pre-wrap; overflow-wrap: anywhere; }
+.visit-clinical-history summary { padding: .35rem 0; cursor: pointer; }

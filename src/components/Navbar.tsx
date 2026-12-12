@@ -18,29 +18,11 @@ function Navbar({ activeSection, onNavigate, isOpen, onClose, collapsed, onToggl
     if (isMobile && isOpen) firstNavigationItem.current?.focus();
   }, [isMobile, isOpen]);
   const navigation = [
-    { id: "dashboard" as const, label: "Dashboard", icon: "grid" },
-    {
-      id: "registration" as const,
-      label: "Register Patient",
-      icon: "user-plus",
-    },
-    {
-      id: "records" as const,
-      label: "Patient Records",
-      icon: "folder",
-    },
-    {
-      id: "follow-ups" as const,
-      label: "Follow-up Management",
-      icon: "calendar",
-    },
-    {
-      id: "consultation-queue" as const,
-      label: "Consultation Queue",
-      icon: "clipboard",
-    },
+    { id: "dashboard" as const, label: "Overview", icon: "grid" },
+    { id: "consultation-queue" as const, label: "Consultations", icon: "clipboard" },
+    { id: "records" as const, label: "Patient Records", icon: "folder" },
+    { id: "follow-ups" as const, label: "Follow-ups", icon: "calendar" },
   ];
-
   return (
     <aside id="primary-navigation" className={`app-sidebar${isOpen ? " is-open" : ""}${collapsed && !isMobile ? " is-collapsed" : ""}`} aria-label="Application navigation" aria-modal={isMobile && isOpen ? "true" : undefined} role={isMobile && isOpen ? "dialog" : undefined} inert={isMobile && !isOpen}>
       <div className="sidebar-brand">
@@ -75,9 +57,9 @@ function Navbar({ activeSection, onNavigate, isOpen, onClose, collapsed, onToggl
             type="button"
             key={item.id}
             className={`sidebar-link ${
-              activeSection === item.id ? "active" : ""
+              (activeSection === item.id || (activeSection === "todays-visits" && item.id === "consultation-queue")) ? "active" : ""
             }`}
-            aria-current={activeSection === item.id ? "page" : undefined}
+            aria-current={(activeSection === item.id || (activeSection === "todays-visits" && item.id === "consultation-queue")) ? "page" : undefined}
             data-tooltip={item.label}
             ref={item.id === "dashboard" ? firstNavigationItem : undefined}
             onClick={() => { onNavigate(item.id); onClose(); }}
@@ -123,7 +105,7 @@ function Navbar({ activeSection, onNavigate, isOpen, onClose, collapsed, onToggl
 
             <span className="sidebar-link-label">{item.label}</span>
 
-            {activeSection === item.id && (
+            {(activeSection === item.id || (activeSection === "todays-visits" && item.id === "consultation-queue")) && (
               <span className="sidebar-active-indicator" />
             )}
           </button>
