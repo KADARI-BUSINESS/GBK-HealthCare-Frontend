@@ -5,6 +5,8 @@ import ReceptionWorkspace from "./ReceptionWorkspace";
 import BillingWorkspace from "./BillingWorkspace";
 import OpdQueueWorkspace from "./OpdQueueWorkspace";
 import { isReceptionTask, resolveStaffTask, staffTasks, staffTaskUrl, type StaffTask } from "./staffTasks";
+import { useAppDialogs } from "../common/AppDialogContext";
+import type { ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 
 const sidebarQuery = "(max-width: 900px)";
 function subscribeToSidebarSize(notify: () => void) {
@@ -39,13 +41,16 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const mobile = useSyncExternalStore(subscribeToSidebarSize, hasMobileSidebar);
   const overlay = mobile && menuOpen;
+  const dialogs = useAppDialogs();
   const historyIndex = useRef<number>(window.history.state?.staffTaskIndex ?? 0);
   const restoringIndex = useRef<number | null>(null);
+  const navigationPending = useRef(false);
+  const signOutPending = useRef(false);
   // Keep the visit identifier in memory. The URL and browser history state contain only task navigation.
   const nursingTargets = useRef(new Map<number, number>());
-  const receptionGuard = useRef<(() => boolean) | null>(null);
-  const billingGuard = useRef<(() => boolean) | null>(null);
-  const nursingGuard = useRef<(() => boolean) | null>(null);
+  const receptionGuard = useRef<ClinicalLeaveGuard["current"]>(null);
+  const billingGuard = useRef<ClinicalLeaveGuard["current"]>(null);
+  const nursingGuard = useRef<ClinicalLeaveGuard["current"]>(null);
   const navigation = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -53,8 +58,22 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
   const hasReception = profile.roles.includes("RECEPTION");
   const initials = profile.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
-  const canLeave = useCallback(() => !signingOut && receptionGuard.current?.() !== false
-    && nursingGuard.current?.() !== false && billingGuard.current?.() !== false, [signingOut]);
+  const canLeave = useCallback(async (leavingPage = false) => {
+    if (signingOut || dialogs.isOpen) return false;
+    for (const guard of [receptionGuard.current, nursingGuard.current, billingGuard.current]) {
+      if (guard && !await guard(leavingPage)) return false;
+    }
+    return true;
+  }, [dialogs.isOpen, signingOut]);
+  const requestLeave = useCallback(async (leavingPage = false) => {
+    if (navigationPending.current) return false;
+    navigationPending.current = true;
+    try {
+      return await canLeave(leavingPage);
+    } finally {
+      navigationPending.current = false;
+    }
+  }, [canLeave]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -67,7 +86,7 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
   }, [requested, task]);
 
   useEffect(() => {
-    function onPopState(event: PopStateEvent) {
+    async function onPopState(event: PopStateEvent) {
       const index: number | undefined = event.state?.staffTaskIndex;
       if (restoringIndex.current !== null && index === restoringIndex.current) {
         restoringIndex.current = null;
@@ -79,7 +98,7 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
         ? nursingTargets.current.get(index)
         : undefined;
       const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
-      if (changesWorkspace && !canLeave()) {
+      if (changesWorkspace && !(await requestLeave())) {
         if (index !== undefined && index !== historyIndex.current) {
           restoringIndex.current = historyIndex.current;
           window.history.go(historyIndex.current - index);
@@ -96,7 +115,7 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [canLeave, profile.roles, task, targetVisitId]);
+  }, [profile.roles, requestLeave, task, targetVisitId]);
 
   useEffect(() => {
     if (!focusTitle.current) return;
@@ -116,13 +135,13 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [overlay]);
 
-  function openTask(event: MouseEvent<HTMLAnchorElement>, next: StaffTask, visitId?: number) {
+  async function openTask(event: MouseEvent<HTMLAnchorElement>, next: StaffTask, visitId?: number) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const nextVisitId = next === "opd-queue" ? visitId : undefined;
     const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
     if (resolveStaffTask(next, profile.roles) !== next || restoringIndex.current !== null
-      || (changesWorkspace && !canLeave())) return;
+      || (changesWorkspace && !(await requestLeave()))) return;
     setMenuOpen(false);
     if (!changesWorkspace) {
       if (overlay) toggle.current?.focus();
@@ -135,6 +154,26 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
     focusTitle.current = true;
     setRequested(next);
     setTargetVisitId(nextVisitId);
+  }
+
+  async function openPortalSelection() {
+    if (await requestLeave(true)) window.location.assign("/");
+  }
+
+  async function signOutAfterGuard() {
+    if (signingOut || signOutPending.current) return;
+    signOutPending.current = true;
+    try {
+      if (await requestLeave(true)) await onSignOut();
+    } finally {
+      signOutPending.current = false;
+    }
+  }
+
+  function handlePortalSwitch(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void openPortalSelection();
   }
 
   function taskLink(item: typeof staffTasks[number]) {
@@ -162,11 +201,11 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
             <span className="staff-task-avatar" aria-hidden="true">{initials}</span>
             <span><strong>{profile.fullName}</strong><small>{profile.email}</small></span>
           </div>
-          <a href="/" aria-label="Switch portal" title={collapsed && !mobile ? "Switch portal" : undefined}>
+          <a href="/" aria-label="Switch portal" title={collapsed && !mobile ? "Switch portal" : undefined} onClick={handlePortalSwitch}>
             <StaffIcon path="M20 7H4m12-4 4 4-4 4M4 17h16M8 13l-4 4 4 4" /><span>Switch portal</span>
           </a>
           <button type="button" aria-label="Sign out" title={collapsed && !mobile ? "Sign out" : undefined}
-            disabled={signingOut} onClick={() => { if (canLeave()) void onSignOut(); }}>
+            disabled={signingOut} onClick={() => { void signOutAfterGuard(); }}>
             <StaffIcon path="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-12 4 4-4 4m-6-4h10" /><span>Sign out</span>
           </button>
         </div>

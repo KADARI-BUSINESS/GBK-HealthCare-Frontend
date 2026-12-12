@@ -2,10 +2,13 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import PortalRouter from './PortalRouter.tsx'
+import { AppDialogProvider } from './components/common/AppDialogProvider.tsx'
 import './WorkspaceSystem.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PortalRouter />
+    <AppDialogProvider>
+      <PortalRouter />
+    </AppDialogProvider>
   </StrictMode>,
 )

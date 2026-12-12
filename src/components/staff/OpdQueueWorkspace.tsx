@@ -51,6 +51,7 @@ export default function OpdQueueWorkspace({
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const request = useRef<AbortController | null>(null);
+  const navigationPending = useRef(false);
   const combined = roles.includes("RECEPTION") && roles.includes("NURSE") && roles.includes("CHECKOUT");
 
   useEffect(() => {
@@ -128,13 +129,24 @@ export default function OpdQueueWorkspace({
     ? snapshot.flow
     : { intake: partialIntake, waiting: [], consultation: [], checkout: partialCheckout };
 
+  async function backToPatientFlow() {
+    if (navigationPending.current) return;
+    navigationPending.current = true;
+    try {
+      if (leaveGuard.current && !await leaveGuard.current()) return;
+      setActiveVisitId(undefined);
+    } finally {
+      navigationPending.current = false;
+    }
+  }
+
   if (activeVisitId !== undefined) {
     return (
       <section className="opd-queue-workspace opd-queue-intake" aria-labelledby="patient-intake-title">
         <header className="opd-queue-subheader">
           <h2 id="patient-intake-title">Patient Intake</h2>
           <button type="button" className="opd-queue-back"
-            onClick={() => { if (leaveGuard.current?.() !== false) setActiveVisitId(undefined); }}>
+            onClick={() => { void backToPatientFlow(); }}>
             Back to patient flow
           </button>
         </header>

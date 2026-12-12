@@ -1,6 +1,7 @@
 import { clinicCalendarDate } from "./common/clinicCalendarDate";
 import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { useAppDialogs } from "./common/AppDialogContext";
 import MedicineDrawer from "./MedicineDrawer";
 import PrescriptionDetails, { MedicineDetails } from "./PrescriptionDetails";
 import type { FormEvent } from "react";
@@ -46,6 +47,7 @@ type Props = {
   onDraftActivity: (active: boolean) => void;
 };
 function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, patientName, patientId, onDraftActivity }: Props) {
+  const dialogs = useAppDialogs();
   const [tab, setTab] = useState<
     "prescriptions" | "investigations" | "referrals"
   >("prescriptions");
@@ -57,6 +59,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
   const [expandedItem, setExpandedItem] = useState<number | null>(null);
   const [printing, setPrinting] = useState<Prescription | null>(null);
   const operation = useRef(false);
+  const discardPromptPending = useRef(false);
   const [notes, setNotes] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [supersedes, setSupersedes] = useState<number | null>(null);
@@ -152,8 +155,24 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
       setBusy(false);
     }
   }
-  function startEdit(p?: Prescription) {
-    if (prescriptionDirty && !window.confirm("Discard the current unsaved prescription changes?")) return;
+  async function approveDiscardingDraft(): Promise<boolean> {
+    if (!prescriptionDirty) return true;
+    if (discardPromptPending.current) return false;
+    discardPromptPending.current = true;
+    try {
+      return await dialogs.confirm({
+        title: "Discard unsaved prescription changes?",
+        description: "The current prescription draft has unsaved changes.",
+        variant: "warning",
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+      });
+    } finally {
+      discardPromptPending.current = false;
+    }
+  }
+  async function startEdit(p?: Prescription) {
+    if (!await approveDiscardingDraft()) return;
     setMessage("");
     setPrescriptionDirty(false);
     setEditing(p?.status === "DRAFT" ? p.id : null);
@@ -162,8 +181,8 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
     setItems(p?.items.map(editableItem) ?? []);
     setExpandedItem(null);
   }
-  function replace(p: Prescription) {
-    if (prescriptionDirty && !window.confirm("Discard the current unsaved prescription changes?")) return;
+  async function replace(p: Prescription) {
+    if (!await approveDiscardingDraft()) return;
     setMessage("");
     setPrescriptionDirty(true);
     setEditing(null);

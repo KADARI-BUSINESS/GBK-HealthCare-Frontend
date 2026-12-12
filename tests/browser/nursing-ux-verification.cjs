@@ -6,21 +6,25 @@ const { join, extname } = require("node:path");
 const { setTimeout: pause } = require("node:timers/promises");
 const assert = require("node:assert/strict");
 
-const report = join(process.cwd(), "reports", "staff-phase-7", "final");
+const report = join(process.cwd(), "reports", "nursing-handoff-doctor-approval");
+const modalReport = join(report, "screenshots");
 mkdirSync(report, { recursive: true });
+mkdirSync(modalReport, { recursive: true });
 const server = createServer((request, response) => {
   const pathname = new URL(request.url, "http://127.0.0.1").pathname;
   const asset = /^\/assets\/[\w.-]+\.(?:js|css)$/.test(pathname);
+  const illustration = /^\/illustrations\/[\w.-]+\.(?:svg|webp)$/.test(pathname);
   if (pathname.startsWith("/assets/") && !asset) return response.writeHead(404).end();
-  const file = asset ? pathname.slice(1) : "index.html";
+  const file = asset || illustration ? pathname.slice(1) : "index.html";
   try {
-    response.writeHead(200, { "Content-Type": { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" }[extname(file)] });
+    response.writeHead(200, { "Content-Type": { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webp": "image/webp" }[extname(file)] });
     response.end(readFileSync(join(process.cwd(), "dist", file)));
   } catch { response.writeHead(404).end(); }
 });
 
 (async () => {
-  await new Promise((resolve) => server.listen(5173, "127.0.0.1", resolve));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
   const temp = mkdtempSync(join(tmpdir(), "gbk-nursing-ux-"));
   const browser = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", [
     "--headless=new", "--disable-gpu", "--disable-gpu-compositing", "--in-process-gpu",
@@ -53,17 +57,17 @@ const server = createServer((request, response) => {
       for (let i = 0; i < 120; i++) { if (await evaluate(expression)) return true; await pause(50); }
       return false;
     };
-    const capture = async (name, width, height) => {
+    const capture = async (name, width, height, destination = report) => {
       await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width === 390 });
       await pause(180);
       const image = await call("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(report, `${name}-${width}x${height}.png`), Buffer.from(image.data, "base64"));
+      writeFileSync(join(destination, `${name}-${width}x${height}.png`), Buffer.from(image.data, "base64"));
     };
 
     await call("Page.enable");
     console.log("Browser connected; installing synthetic API fixtures.");
     await call("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
-      window.__nursing = { claimed: false, handedOff: false, saved: null, requests: [] };
+      window.__nursing = { claimed: false, handedOff: false, saved: null, saves: 0, handoffs: 0, requests: [] };
       const realFetch = window.fetch;
       const visits = [24,27,23,25,26,28,29,30];
       const names = {23:"Asha Rao",24:"Mira Sen",25:"Neel Das",26:"Tara Iyer",27:"Ravi Nair",28:"Lina Roy",29:"Kabir Shah",30:"Noor Ali"};
@@ -93,12 +97,16 @@ const server = createServer((request, response) => {
           ownedByCurrentNurse:window.__nursing.claimed, patientReportedComplaints:"Synthetic test complaint: headache for 2 days.", handoff:null,
         });
         if (path === "/api/nursing/queue/3/intakes" && init?.method === "POST") {
+          window.__nursing.saves++;
+          await new Promise((resolve) => setTimeout(resolve, 300));
           const draft = JSON.parse(init.body);
           window.__nursing.saved = { recordId:51, queueEntryId:3, nurseStaffId:3, revision:1, recordState:"DRAFT", recordedAt:"2026-12-11T10:00:00", signedAt:null, bmi:24.2, ...draft };
           return Response.json(window.__nursing.saved);
         }
         if (path === "/api/nursing/queue/3/intakes") return Response.json(window.__nursing.saved ? [window.__nursing.saved] : []);
         if (path === "/api/nursing/queue/3/handoff" && init?.method === "POST") {
+          window.__nursing.handoffs++;
+          await new Promise((resolve) => setTimeout(resolve, 300));
           window.__nursing.handedOff = true;
           return Response.json({ doctorQueueEntryId:71, patientVisitId:23, assignedDoctorId:8, status:"WAITING", handedOffAt:"2026-12-11T10:01:00" });
         }
@@ -106,7 +114,7 @@ const server = createServer((request, response) => {
       };
     })();` });
 
-    await call("Page.navigate", { url: "http://127.0.0.1:5173/staff/dashboard?task=opd-queue" });
+    await call("Page.navigate", { url: `http://127.0.0.1:${port}/staff/dashboard?task=opd-queue` });
     console.log("Opened localhost OPD Queue.");
     const appLoaded = await wait('Boolean(document.querySelector(".opd-queue-workspace"))');
     if (!appLoaded) console.log("Rendered text:", await evaluate('document.body.innerText'), "URL:", await evaluate('location.href'));
@@ -148,6 +156,136 @@ const server = createServer((request, response) => {
     assert.ok(await evaluate('document.querySelector(".nursing-form-actions")?.classList.contains("nursing-form-actions")'));
     assert.equal(await evaluate('document.querySelector(".nursing-queue-panel").getBoundingClientRect().width'), 0, "queue sidebar is hidden during intake");
     assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false, "intake view has no horizontal overflow");
+    assert.equal(await evaluate('document.querySelectorAll(".nursing-vital-error").length'), 0, "blank optional measurements are accepted");
+
+    const editMeasurement = async (name, value) => evaluate(`(() => {
+      const input=document.querySelector("[name="+CSS.escape(${JSON.stringify(name)})+"]");
+      input.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,${JSON.stringify(value)});
+      input.dispatchEvent(new Event("input",{bubbles:true})); input.blur(); return true;
+    })()`);
+    const switchTemperatureUnit = async (unit) => evaluate(`(() => {
+      const select=document.querySelector('[aria-label="Temperature unit"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,${JSON.stringify(unit)});
+      select.dispatchEvent(new Event("change",{bubbles:true})); return true;
+    })()`);
+    await evaluate('document.querySelector("[name=bpSystolic]")?.focus(); true');
+    await call("Input.insertText", { text:"-1" });
+    await call("Input.dispatchKeyEvent", { type:"keyDown", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
+    await call("Input.dispatchKeyEvent", { type:"keyUp", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
+    assert.ok(await evaluate('document.querySelector("[name=bpSystolic]")?.getAttribute("aria-invalid") === "true"'),
+      "blur displays the inline negative-value error");
+    await editMeasurement("bpDiastolic", "80");
+    await editMeasurement("weightKg", "70");
+    await evaluate('[...document.querySelectorAll(".nursing-form-actions button")].find((button)=>button.textContent.includes("Save intake"))?.click(); true');
+    assert.ok(await wait('document.activeElement?.name === "bpSystolic"'), "submission focuses the first invalid field");
+    assert.ok(await evaluate('document.querySelector("[name=bpSystolic]")?.getAttribute("aria-invalid") === "true"'));
+    assert.ok(await evaluate('document.querySelector("#nursing-bpSystolic-error")?.textContent.includes("Negative")'));
+    assert.equal(await evaluate('window.__nursing.saves'), 0, "invalid measurements cannot call Save Draft");
+    assert.equal(await evaluate('document.querySelector("[name=weightKg]")?.value'), "70", "other entered values remain intact");
+
+    await editMeasurement("bpSystolic", "190");
+    assert.equal(await evaluate('document.querySelector("[name=bpSystolic]")?.getAttribute("aria-invalid")'), "false",
+      "plausible but clinically abnormal blood pressure is not flagged as invalid");
+    await editMeasurement("bpSystolic", "120");
+    await editMeasurement("bpDiastolic", "120");
+    assert.ok(await evaluate('document.querySelector("#nursing-bpSystolic-error")?.textContent.includes("greater than diastolic")'));
+    await editMeasurement("bpDiastolic", "80");
+    assert.equal(await evaluate('document.querySelector("#nursing-bpSystolic-error")'), null, "blood-pressure relationship error clears after correction");
+    await editMeasurement("bpSystolic", "300");
+    await editMeasurement("bpDiastolic", "200");
+    assert.equal(await evaluate('document.querySelector("#nursing-bpSystolic-error")'), null, "inclusive upper blood-pressure limits are accepted");
+    await editMeasurement("bpSystolic", "40");
+    await editMeasurement("bpDiastolic", "20");
+    assert.equal(await evaluate('document.querySelector("#nursing-bpSystolic-error")'), null, "inclusive lower blood-pressure limits are accepted");
+    await editMeasurement("bpSystolic", "190");
+    await editMeasurement("bpDiastolic", "80");
+
+    await editMeasurement("pulseRate", "80abc");
+    assert.ok(await evaluate('document.querySelector("#nursing-pulseRate-error")?.textContent.includes("valid number")'));
+    await evaluate('document.querySelector("[name=pulseRate]")?.focus(); document.querySelector("[name=pulseRate]")?.select(); true');
+    await call("Input.insertText", { text:"1e9" });
+    await evaluate('document.querySelector("[name=pulseRate]")?.blur(); true');
+    assert.ok(await evaluate('document.querySelector("#nursing-pulseRate-error")?.textContent.includes("scientific notation")'));
+    await editMeasurement("pulseRate", "20");
+    assert.equal(await evaluate('document.querySelector("#nursing-pulseRate-error")'), null, "inclusive lower pulse limit is accepted");
+    await editMeasurement("pulseRate", "251");
+    assert.ok(await evaluate('document.querySelector("#nursing-pulseRate-error")?.textContent.includes("20 to 250")'));
+    await editMeasurement("pulseRate", "76");
+    assert.equal(await evaluate('document.querySelector("#nursing-pulseRate-error")'), null, "number error clears after correction");
+
+    await editMeasurement("weightKg", "99999999999999999");
+    assert.ok(await evaluate('document.querySelector("#nursing-weightKg-error")?.textContent.includes("too many digits")'));
+    await editMeasurement("weightKg", "0.49");
+    assert.ok(await evaluate('document.querySelector("#nursing-weightKg-error")?.textContent.includes("0.5 to 500")'));
+    await editMeasurement("weightKg", "0.5");
+    assert.equal(await evaluate('document.querySelector("#nursing-weightKg-error")'), null, "inclusive lower weight limit is accepted");
+    await editMeasurement("weightKg", "500");
+    assert.equal(await evaluate('document.querySelector("#nursing-weightKg-error")'), null, "inclusive upper weight limit is accepted");
+    await editMeasurement("weightKg", "85.123");
+    assert.ok(await evaluate('document.querySelector("#nursing-weightKg-error")?.textContent.includes("decimal places")'));
+    await editMeasurement("weightKg", "85.12");
+    assert.equal(await evaluate('document.querySelector("#nursing-weightKg-error")'), null, "precision error clears after correction");
+    await editMeasurement("heightCm", "19.99");
+    assert.ok(await evaluate('document.querySelector("#nursing-heightCm-error")?.textContent.includes("20 to 250")'));
+    await editMeasurement("heightCm", "20");
+    assert.equal(await evaluate('document.querySelector("#nursing-heightCm-error")'), null, "inclusive lower height limit is accepted");
+    await editMeasurement("heightCm", "250");
+    assert.equal(await evaluate('document.querySelector("#nursing-heightCm-error")'), null, "inclusive upper height limit is accepted");
+    await editMeasurement("heightCm", "19.99");
+    await evaluate('[...document.querySelectorAll(".nursing-form-actions button")].find((button)=>button.textContent.includes("Save intake"))?.click(); true');
+    assert.ok(await wait('document.activeElement?.name === "heightCm"'), "submission opens additional measurements and focuses the invalid field");
+    assert.equal(await evaluate('document.querySelector(".nursing-additional-notes")?.open'), true);
+    await editMeasurement("heightCm", "170.25");
+    assert.equal(await evaluate('document.querySelector("#nursing-heightCm-error")'), null, "height range error clears after correction");
+    await editMeasurement("oxygenSaturation", "101");
+    assert.ok(await evaluate('document.querySelector("[name=oxygenSaturation]")?.getAttribute("aria-invalid") === "true"'));
+    await editMeasurement("oxygenSaturation", "1");
+    assert.equal(await evaluate('document.querySelector("[name=oxygenSaturation]")?.getAttribute("aria-invalid")'), "false",
+      "inclusive lower oxygen saturation limit is accepted");
+    await editMeasurement("oxygenSaturation", "98");
+    await editMeasurement("respiratoryRate", "3");
+    assert.ok(await evaluate('document.querySelector("#nursing-respiratoryRate-error")?.textContent.includes("4 to 80")'));
+    await editMeasurement("respiratoryRate", "80");
+    assert.equal(await evaluate('document.querySelector("#nursing-respiratoryRate-error")'), null, "inclusive upper respiratory rate limit is accepted");
+    await editMeasurement("respiratoryRate", "81");
+    assert.ok(await evaluate('document.querySelector("#nursing-respiratoryRate-error")?.textContent.includes("4 to 80")'));
+    await editMeasurement("respiratoryRate", "18");
+
+    await editMeasurement("temperatureC", "113.1");
+    assert.ok(await evaluate('document.querySelector("#nursing-temperature-error")?.textContent.includes("77 to 113")'));
+    await switchTemperatureUnit("C");
+    assert.equal(await evaluate('document.querySelector("[aria-label=\\"Temperature unit\\"]")?.value'), "F",
+      "unit cannot switch while the current measurement is invalid");
+    await editMeasurement("temperatureC", "98.6");
+    assert.equal(await evaluate('document.querySelector("#nursing-temperature-error")'), null, "temperature error clears after correction");
+    await editMeasurement("temperatureC", "113");
+    assert.equal(await evaluate('document.querySelector("#nursing-temperature-error")'), null, "inclusive upper Fahrenheit limit is accepted");
+    await editMeasurement("temperatureC", "98.6");
+    await switchTemperatureUnit("C");
+    assert.equal(await evaluate('document.querySelector("[name=temperatureC]")?.value'), "37");
+    await editMeasurement("temperatureC", "24.99");
+    assert.ok(await evaluate('document.querySelector("#nursing-temperature-error")?.textContent.includes("25 to 45")'));
+    await editMeasurement("temperatureC", "45");
+    assert.equal(await evaluate('document.querySelector("#nursing-temperature-error")'), null, "inclusive upper Celsius limit is accepted");
+    await editMeasurement("temperatureC", "37.001");
+    assert.ok(await evaluate('document.querySelector("#nursing-temperature-error")?.textContent.includes("decimal places")'));
+    await editMeasurement("temperatureC", "37.06");
+    await switchTemperatureUnit("F");
+    assert.equal(await evaluate('document.querySelector("[name=temperatureC]")?.value'), "98.708",
+      "temperature unit switching retains canonical Celsius precision");
+    await switchTemperatureUnit("C");
+    await editMeasurement("temperatureC", "37.06");
+
+    await editMeasurement("temperatureC", "120");
+    await evaluate('[...document.querySelectorAll(".nursing-form-actions button")].find((button)=>button.textContent.includes("Save & Send to Doctor"))?.click(); true');
+    assert.equal(await evaluate('Boolean(document.querySelector("[role=dialog]"))'), false, "invalid values cannot open handoff confirmation");
+    assert.equal(await evaluate('window.__nursing.saves'), 0, "invalid measurements cannot call Save & Send");
+    await editMeasurement("temperatureC", "37.06");
+    await switchTemperatureUnit("F");
+    await editMeasurement("temperatureC", "98.7");
+    await editMeasurement("heightCm", "170");
+    await editMeasurement("weightKg", "70");
     for (const [width,height] of [[1366,768],[1440,900],[1920,1080],[390,844]]) await capture("full-width-intake", width, height);
 
     await evaluate(`(() => {
@@ -163,7 +301,38 @@ const server = createServer((request, response) => {
     })()`);
     await evaluate('[...document.querySelectorAll(".nursing-form-actions button")].find((button)=>button.textContent.includes("Save & Send to Doctor"))?.click(); true');
     assert.ok(await wait('Boolean(document.querySelector("[role=dialog]"))'));
-    await evaluate('document.querySelector(".confirm-dialog__confirm")?.click(); true');
+    assert.ok(await evaluate('document.querySelector(".confirm-dialog--confirmation")?.getAttribute("aria-modal") === "true"'));
+    assert.ok(await evaluate('document.querySelector(".confirm-dialog__eyebrow")?.textContent === "NURSING HANDOFF"'));
+    assert.ok(await evaluate('document.querySelector(".confirm-dialog__details")?.textContent.includes("Asha Rao")'));
+    assert.ok(await evaluate('document.querySelector(".confirm-dialog__details")?.textContent.includes("#23")'));
+    assert.ok(await evaluate('document.querySelector(".confirm-dialog__details")?.textContent.includes("Dr. Arjun Reddy")'));
+    assert.ok(await evaluate(`(() => {
+      const image=document.querySelector(".confirm-dialog__illustration img");
+      return image?.complete && image.naturalWidth === 466 && image.naturalHeight === 360
+        && image.getAttribute("src") === "/illustrations/nursing-handoff-doctor.webp";
+    })()`), "the exact supplied illustration loads at its intrinsic aspect ratio");
+    assert.ok(await evaluate('document.querySelector("[role=dialog]")?.getAttribute("aria-labelledby") && document.querySelector("[role=dialog]")?.getAttribute("aria-describedby")'));
+    assert.equal(await evaluate('document.activeElement?.className'), "confirm-dialog__cancel", "initial focus is inside the dialog");
+    await capture("nursing-handoff-doctor-desktop", 1440, 900, modalReport);
+    await capture("nursing-handoff-doctor-mobile", 390, 844, modalReport);
+
+    await call("Input.dispatchKeyEvent", { type:"keyDown", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
+    await call("Input.dispatchKeyEvent", { type:"keyUp", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
+    assert.equal(await evaluate('document.activeElement?.className'), "confirm-dialog__confirm", "Tab advances to the confirmation action");
+    await call("Input.dispatchKeyEvent", { type:"keyDown", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
+    await call("Input.dispatchKeyEvent", { type:"keyUp", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
+    assert.equal(await evaluate('document.activeElement?.className'), "confirm-dialog__cancel", "Tab wraps within the dialog");
+    await call("Input.dispatchKeyEvent", { type:"keyDown", key:"Tab", code:"Tab", windowsVirtualKeyCode:9, modifiers:8 });
+    await call("Input.dispatchKeyEvent", { type:"keyUp", key:"Tab", code:"Tab", windowsVirtualKeyCode:9, modifiers:8 });
+    assert.equal(await evaluate('document.activeElement?.className'), "confirm-dialog__confirm", "Shift+Tab wraps within the dialog");
+
+    await evaluate('document.querySelector(".confirm-dialog__confirm")?.click(); document.querySelector(".confirm-dialog__confirm")?.click(); true');
+    assert.ok(await wait('window.__nursing.handoffs === 1'));
+    assert.equal(await evaluate('window.__nursing.saves'), 1, "double activation triggers one intake save");
+    assert.equal(await evaluate('window.__nursing.handoffs'), 1, "double activation triggers one handoff");
+    assert.ok(await evaluate('document.querySelector(".confirm-dialog__confirm")?.disabled'), "confirmation is disabled while the mocked API is pending");
+    assert.equal(await evaluate('window.__nursing.handedOff'), false, "success waits for the mocked API response");
+    assert.equal(await evaluate('Boolean(document.querySelector(".opd-queue-notice"))'), false, "no success notice appears before API confirmation");
     assert.ok(await wait('Boolean(document.querySelector(".opd-queue-notice"))'));
     assert.ok(await evaluate('document.querySelector(".opd-queue-notice")?.textContent.includes("Patient flow refreshed")'));
     assert.ok(await evaluate('document.querySelectorAll(".opd-queue-stage").length === 4'));
@@ -174,7 +343,10 @@ const server = createServer((request, response) => {
       ["/api/nursing/queue/3/claim", "/api/nursing/queue/3/intakes", "/api/nursing/queue/3/handoff"],
       "clinical writes go only to the explicitly mocked claim, save and handoff handlers");
     console.log(JSON.stringify({ result:"passed", queueRows:8, targetVisitId:23, targetClaimedOnlyAfterClick:true,
-      intakeSavedToMock:true, mockHandoffReturnedToFlow:true, opdLanes:4, screenshots:9 }));
+      intakeSavedToMock:true, mockHandoffReturnedToFlow:true, duplicateConfirmationBlocked:true,
+      vitalValidation:true, optionalValuesRemainBlank:true, invalidSaveAndHandoffRequests:0,
+      firstInvalidFieldFocused:true, fahrenheitStoredAsCelsius:true,
+      keyboardFocusTrapped:true, opdLanes:4, screenshots:11 }));
     ws.close();
   } finally {
     clearTimeout(timeout); browser.kill(); server.close();

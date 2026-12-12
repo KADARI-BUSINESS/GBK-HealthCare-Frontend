@@ -8,6 +8,7 @@ import { notifyDashboardStatsChanged } from "../dashboardStatsCache";
 import DatePicker from "./common/DatePicker";
 import ColumnVisibilityManager from "./common/ColumnVisibilityManager";
 import { useColumnVisibility, type TableColumn } from "./common/columnVisibility";
+import { useAppDialogs } from "./common/AppDialogContext";
 import "./FollowUpManagement.css";
 
 type PatientFollowUp = {
@@ -74,6 +75,13 @@ function formatDate(value?: string | null): string {
   return `${parts[2]}-${parts[1]}-${parts[0]}`;
 }
 
+function formatStatus(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
 async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await authenticatedFetch(url, {
     method: "GET",
@@ -87,6 +95,7 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
 }
 
 function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: FollowUpManagementProps) {
+  const dialogs = useAppDialogs();
   const columns = useColumnVisibility("doctor", doctorId, "follow-ups", followUpColumns);
   const [rows, setRows] = useState<FollowUpRow[]>([]);
   const [filter, setFilter] = useState<FollowUpFilter>("upcoming");
@@ -104,10 +113,8 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
   const [successMessage, setSuccessMessage] = useState("");
   const [menuFollowUpId, setMenuFollowUpId] = useState<number | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<FollowUpRow | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const cancelDialogRef = useRef<HTMLElement>(null);
 
   const closeMenu = useCallback((restoreFocus = false) => {
     setMenuFollowUpId(null);
@@ -164,20 +171,6 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [menuFollowUpId, closeMenu]);
-
-  useEffect(() => {
-    if (!cancelTarget) return;
-    requestAnimationFrame(() => cancelDialogRef.current?.querySelector<HTMLButtonElement>("button")?.focus());
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setCancelTarget(null);
-        requestAnimationFrame(() => menuButtonRef.current?.focus());
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [cancelTarget]);
 
   const loadFollowUps = useCallback(async (signal: AbortSignal) => {
     setIsLoading(true);
@@ -263,9 +256,9 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
     setActionError("");
   }
 
-  async function updateFollowUp(row: FollowUpRow, action: "reschedule" | "complete" | "cancel", reason?: string) {
+  async function updateFollowUp(row: FollowUpRow, action: "reschedule" | "complete" | "cancel", reason?: string): Promise<boolean> {
     const followUpId = row.followUp.id;
-    if (actionsInFlight.current.has(followUpId)) return;
+    if (actionsInFlight.current.has(followUpId)) return false;
     actionsInFlight.current.add(followUpId);
     setSavingFollowUpIds((current) => new Set(current).add(followUpId));
     setActionError("");
@@ -276,7 +269,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
       if (action === "reschedule") {
         if (!editDate) {
           setActionError("Please select a follow-up date.");
-          return;
+          return false;
         }
         body = JSON.stringify({ followUpDate: editDate, followUpNotes: editNotes });
       } else {
@@ -299,10 +292,12 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
       setSuccessMessage(action === "complete" ? "Follow-up marked complete." : action === "cancel" ? "Follow-up cancelled." : "Follow-up rescheduled.");
       window.setTimeout(() => setSuccessMessage(""), 4000);
       setRetry((value) => value + 1);
+      return true;
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : `Unable to ${action} follow-up.`,
       );
+      return false;
     } finally {
       actionsInFlight.current.delete(followUpId);
       setSavingFollowUpIds((current) => {
@@ -314,12 +309,17 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
   }
 
   return (
-    <section className="patient-records">
+    <section className="patient-records follow-up-management">
       <h2>Follow-up Management</h2>
       <p>Review scheduled appointments and update follow-up status.</p>
 
-      <div className="records-toolbar">
-        <label htmlFor="follow-up-filter">Show</label>
+      <div className="records-toolbar follow-up-toolbar">
+        <label className="follow-up-filter-label" htmlFor="follow-up-filter">
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <path d="M3 4h14l-5.5 6.2v4.3l-3 1.5v-5.8L3 4Z" />
+          </svg>
+          <span>Filters</span>
+        </label>
         <select
           id="follow-up-filter"
           aria-label="Filter follow-ups"
@@ -337,6 +337,9 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
           onClick={() => setRetry((value) => value + 1)}
           disabled={isLoading}
         >
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <path d="M16.2 8A6.4 6.4 0 0 0 5 5.2L3.7 6.5M3.8 3.8v2.8h2.8M3.8 12A6.4 6.4 0 0 0 15 14.8l1.3-1.3m-.1 2.7v-2.8h-2.8" />
+          </svg>
           Refresh
         </button>
         <ColumnVisibilityManager portal="doctor" columns={followUpColumns} isVisible={columns.isVisible} visibleCount={columns.visibleCount} onColumnVisibleChange={columns.setColumnVisible} onShowAll={columns.showAll} onReset={columns.resetToDefault} />
@@ -361,7 +364,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
           <table className={`records-table${columns.visibleCount < followUpColumns.length ? " column-visibility-customized" : ""}`}>
             <thead>
               <tr>
-                {columns.isVisible("patient") && <th>Patient</th>}{columns.isVisible("patientId") && <th>Patient ID</th>}{columns.isVisible("previousVisit") && <th>Previous Visit</th>}{columns.isVisible("followUpDate") && <th>Follow-up Date</th>}{columns.isVisible("notes") && <th>Notes</th>}{columns.isVisible("status") && <th>Status</th>}{columns.isVisible("actions") && <th>Actions</th>}
+                {columns.isVisible("patient") && <th className="follow-up-col--patient">Patient</th>}{columns.isVisible("patientId") && <th className="follow-up-col--patient-id">Patient ID</th>}{columns.isVisible("previousVisit") && <th className="follow-up-col--previous-visit">Previous Visit</th>}{columns.isVisible("followUpDate") && <th className="follow-up-col--follow-up-date">Follow-up Date</th>}{columns.isVisible("notes") && <th className="follow-up-col--notes">Notes</th>}{columns.isVisible("status") && <th className="follow-up-col--status">Status</th>}{columns.isVisible("actions") && <th className="follow-up-col--actions">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -374,10 +377,10 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
                 const isEditing = editingFollowUpId === followUp.id;
                 return (
                   <tr key={followUp.id} id={`follow-up-${followUp.id}`} className={followUp.id === initialFollowUpId ? "activity-target-row" : undefined}>
-                    {columns.isVisible("patient") && <td>{row.patientName}</td>}
-                    {columns.isVisible("patientId") && <td>{followUp.patientId}</td>}
-                    {columns.isVisible("previousVisit") && <td>{formatDate(row.previousVisitDate)}</td>}
-                    {columns.isVisible("followUpDate") && <td>
+                    {columns.isVisible("patient") && <td className="follow-up-col--patient" data-label="Patient">{row.patientName}</td>}
+                    {columns.isVisible("patientId") && <td className="follow-up-col--patient-id" data-label="Patient ID">{followUp.patientId}</td>}
+                    {columns.isVisible("previousVisit") && <td className="follow-up-col--previous-visit" data-label="Previous Visit">{formatDate(row.previousVisitDate)}</td>}
+                    {columns.isVisible("followUpDate") && <td className="follow-up-col--follow-up-date" data-label="Follow-up Date">
                       {isEditing ? (
                         <DatePicker
                           label={`Reschedule follow-up for ${row.patientName}`}
@@ -388,7 +391,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
                         />
                       ) : formatDate(followUp.followUpDate)}
                     </td>}
-                    {columns.isVisible("notes") && <td>
+                    {columns.isVisible("notes") && <td className="follow-up-col--notes" data-label="Notes">
                       {isEditing ? (
                         <input
                           aria-label={`Follow-up notes for ${row.patientName}`}
@@ -399,13 +402,13 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
                         />
                       ) : followUp.followUpNotes || "—"}
                     </td>}
-                    {columns.isVisible("status") && <td>
-                      <span className={`follow-up-badge ${isScheduled ? "follow-up-scheduled" : "follow-up-not-scheduled"}`}>
-                        {followUp.status.toLowerCase()}
+                    {columns.isVisible("status") && <td className="follow-up-col--status" data-label="Status">
+                      <span className={`follow-up-badge follow-up-badge--${followUp.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+                        {formatStatus(followUp.status)}
                       </span>
-                      {isScheduled && followUp.followUpDate < today && " · overdue"}
+                      {isScheduled && followUp.followUpDate < today && <span className="follow-up-overdue-indicator">Overdue</span>}
                     </td>}
-                    {columns.isVisible("actions") && <td>
+                    {columns.isVisible("actions") && <td className="follow-up-col--actions" data-label="Actions">
                       {isScheduled && isEditing ? (
                         <>
                           <button type="button" className="export-button" onClick={() => void updateFollowUp(row, "reschedule")} disabled={isSaving}>
@@ -455,25 +458,22 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
             <button type="button" role="menuitem" disabled title="Follow-ups complete automatically when the assigned Doctor signs the linked consultation.">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg><span>Complete after consultation signing</span>
             </button>
-            <button type="button" role="menuitem" className="is-danger" disabled={!scheduled || savingFollowUpIds.has(menuFollowUpId)} onClick={() => { closeMenu(); setCancelTarget(row); }}>
+            <button type="button" role="menuitem" className="is-danger" disabled={!scheduled || savingFollowUpIds.has(menuFollowUpId)} onClick={() => {
+              closeMenu();
+              void dialogs.form({
+                title: "Cancel this follow-up?",
+                description: `The scheduled follow-up for ${row.patientName} will be cancelled. Enter a reason to continue.`,
+                variant: "danger",
+                confirmLabel: "Cancel follow-up",
+                busyLabel: "Cancelling follow-up…",
+                fields: [{ name: "reason", label: "Reason for cancellation", type: "textarea", required: true }],
+              }, values => updateFollowUp(row, "cancel", values.reason.trim()));
+            }}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-7 4 4 4m0-4-4 4"/></svg><span>Cancel follow-up</span>
             </button>
           </div>, document.body,
         );
       })()}
-      {cancelTarget && (
-        <div className="follow-up-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCancelTarget(null); }}>
-          <section ref={cancelDialogRef} className="follow-up-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="follow-up-cancel-title" aria-describedby="follow-up-cancel-description">
-            <span className="follow-up-confirm-icon" aria-hidden="true">!</span>
-            <h3 id="follow-up-cancel-title">Cancel this follow-up?</h3>
-            <p id="follow-up-cancel-description">The scheduled follow-up for {cancelTarget.patientName} will be cancelled.</p>
-            <div className="follow-up-confirm-actions">
-              <button type="button" className="records-retry-button" onClick={() => setCancelTarget(null)}>Keep follow-up</button>
-              <button type="button" className="follow-up-confirm-danger" disabled={savingFollowUpIds.has(cancelTarget.followUp.id)} onClick={() => { const target = cancelTarget; const reason = window.prompt("Reason for cancelling this follow-up:"); if (!reason?.trim()) return; setCancelTarget(null); void updateFollowUp(target, "cancel", reason.trim()); }}>Cancel follow-up</button>
-            </div>
-          </section>
-        </div>
-      )}
     </section>
   );
 }

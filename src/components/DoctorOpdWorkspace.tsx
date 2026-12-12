@@ -137,6 +137,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     new Set(),
   );
   const queueActionsInFlight = useRef(new Set<number>());
+  const encounterNavigationPending = useRef(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const selectedEncounterId = selected?.queueEntryId;
@@ -250,17 +251,20 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     }
   }
   async function enter(item: DoctorOpdQueueItem) {
-    if (busy || refreshing || queueActionsInFlight.current.size || leaveGuard.current?.() === false) return;
+    if (busy || refreshing || queueActionsInFlight.current.size || encounterNavigationPending.current) return;
     if (!Object.hasOwn(queueStatuses, item.status)) return;
     if (!Number.isSafeInteger(item.queueEntryId) || item.queueEntryId < 1) {
       setError("This encounter has an invalid queue ID. Refresh the queue and try again.");
       return;
     }
-    queueActionsInFlight.current.add(item.queueEntryId);
-    setPendingQueueActions(new Set(queueActionsInFlight.current));
-    setError("");
-    setSuccess("");
+    encounterNavigationPending.current = true;
     try {
+      if (leaveGuard.current && !await leaveGuard.current()) return;
+      if (busy || refreshing || queueActionsInFlight.current.size) return;
+      queueActionsInFlight.current.add(item.queueEntryId);
+      setPendingQueueActions(new Set(queueActionsInFlight.current));
+      setError("");
+      setSuccess("");
       let encounter = item;
       if (item.status === "WAITING") {
         encounter = await claimDoctorEncounter(item.queueEntryId);
@@ -279,8 +283,10 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       setError(cause instanceof Error ? cause.message : "Could not open the assigned consultation.");
       await refresh().catch(() => undefined);
     } finally {
-      queueActionsInFlight.current.delete(item.queueEntryId);
-      setPendingQueueActions(new Set(queueActionsInFlight.current));
+      if (queueActionsInFlight.current.delete(item.queueEntryId)) {
+        setPendingQueueActions(new Set(queueActionsInFlight.current));
+      }
+      encounterNavigationPending.current = false;
     }
   }
 
@@ -290,16 +296,23 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     }
   }
 
-  function backToQueue() {
-    if (queueActionsInFlight.current.size || leaveGuard.current?.() === false) return;
-    setSelected(null);
-    setConsultation(null);
-    setDraft(blankDraft);
-    setAddendumText("");
-    setOrderDraftActive(false);
-    setError("");
-    setSuccess("");
-    requestAnimationFrame(() => queueSearchInput.current?.focus({ preventScroll: true }));
+  async function backToQueue() {
+    if (queueActionsInFlight.current.size || encounterNavigationPending.current) return;
+    encounterNavigationPending.current = true;
+    try {
+      if (leaveGuard.current && !await leaveGuard.current()) return;
+      if (queueActionsInFlight.current.size) return;
+      setSelected(null);
+      setConsultation(null);
+      setDraft(blankDraft);
+      setAddendumText("");
+      setOrderDraftActive(false);
+      setError("");
+      setSuccess("");
+      requestAnimationFrame(() => queueSearchInput.current?.focus({ preventScroll: true }));
+    } finally {
+      encounterNavigationPending.current = false;
+    }
   }
 
   async function action(

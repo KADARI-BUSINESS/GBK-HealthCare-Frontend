@@ -7,72 +7,54 @@ import {
 import ConfirmDialog from "../common/ConfirmDialog";
 import { useClinicalDraftGuard, type ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 import { draftFromIntake, emptyNursingDraft, matchesNewNursingRevision, sameNursingDraft } from "./nursingIntakeDraft";
+import {
+  formatNursingMeasurement, validateNursingMeasurement, validateNursingMeasurements,
+  type NursingMeasurementKey, type NursingTemperatureUnit,
+} from "./nursingVitalsValidation";
 import { filterNursingQueue, type NursingPriorityFilter } from "./nursingQueueFilters";
 import { formatClinicCheckIn, formatQueueElapsed } from "./queueTime";
 import "./NursingWorkspace.css";
 
 const vitals = [
-  ["bpSystolic", "Systolic BP (mmHg)", 40, 300, 1],
-  ["bpDiastolic", "Diastolic BP (mmHg)", 20, 200, 1],
-  ["pulseRate", "Pulse (bpm)", 20, 250, 1],
-  ["oxygenSaturation", "Oxygen saturation (%)", 1, 100, 1],
-  ["respiratoryRate", "Respiratory rate (breaths/min)", 4, 80, 1],
-  ["weightKg", "Weight (kg)", 0.5, 500, 0.1],
+  ["bpSystolic", "Systolic BP (mmHg)"],
+  ["bpDiastolic", "Diastolic BP (mmHg)"],
+  ["pulseRate", "Pulse (bpm)"],
+  ["oxygenSaturation", "Oxygen saturation (%)"],
+  ["respiratoryRate", "Respiratory rate (breaths/min)"],
+  ["weightKg", "Weight (kg)"],
 ] as const;
-const height = ["heightCm", "Height (cm)", 20, 250, 0.1] as const;
+const height = ["heightCm", "Height (cm)"] as const;
 const intakeNotes = [
   ["allergies", "Allergies", 2],
   ["medicationReconciliation", "Current medications", 2],
   ["nursingNotes", "Nursing notes", 3],
 ] as const;
 
-type TemperatureUnit = "F" | "C";
-
-const temperatureRanges = { F: { min: 77, max: 113 }, C: { min: 25, max: 45 } };
-
-function fahrenheitToCelsius(value: number) {
-  return Number(((value - 32) * 5 / 9).toFixed(2));
-}
-
-function displayTemperature(celsius: number | null, unit: TemperatureUnit) {
-  if (celsius === null) return "";
-  if (unit === "C") return String(celsius);
-
-  const exact = celsius * 9 / 5 + 32;
-  const tenth = Number(exact.toFixed(1));
-  return String(fahrenheitToCelsius(tenth) === celsius ? tenth : Number(exact.toFixed(3)));
-}
-
-function IntakeTemperature({ celsius, onChange }: { celsius: number | null; onChange: (value: number | null) => void }) {
-  const [unit, setUnit] = useState<TemperatureUnit>("F");
-  const [entry, setEntry] = useState<{ text: string; celsius: number | null } | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const editing = entry && entry.celsius === celsius;
-  const { min, max } = temperatureRanges[unit];
+function IntakeTemperature({ rawValue, unit, error, onChange, onBlur, onUnitChange }: {
+  rawValue: string;
+  unit: NursingTemperatureUnit;
+  error?: string;
+  onChange: (raw: string) => void;
+  onBlur: () => void;
+  onUnitChange: (unit: NursingTemperatureUnit) => void;
+}) {
+  const errorId = "nursing-temperature-error";
 
   return (
-    <div className="nursing-temperature">
+    <div className={`nursing-temperature nursing-vital-field${error ? " has-error" : ""}`}>
       <div className="nursing-temperature-label">
         <label htmlFor="intake-temperature">Temperature</label>
-        <select aria-label="Temperature unit" value={unit} onChange={(event) => {
-          if (!input.current?.reportValidity()) return;
-          setEntry(null);
-          setUnit(event.target.value === "C" ? "C" : "F");
-        }}>
+        <select aria-label="Temperature unit" value={unit} onChange={(event) => onUnitChange(event.target.value === "C" ? "C" : "F")}>
           <option value="F">&deg;F</option>
           <option value="C">&deg;C</option>
         </select>
       </div>
-      <input ref={input} id="intake-temperature" name="temperatureC" type="number" inputMode="decimal"
-        min={min} max={max} step={editing ? 0.1 : "any"} value={editing ? entry.text : displayTemperature(celsius, unit)}
-        aria-describedby="intake-temperature-unit" onChange={(event) => {
-          const text = event.target.value;
-          const numeric = event.target.valueAsNumber;
-          const value = text === "" ? null : unit === "F" ? fahrenheitToCelsius(numeric) : numeric;
-          setEntry({ text, celsius: value });
-          onChange(value);
-        }} />
+      <input id="intake-temperature" name="temperatureC" type="text" inputMode="decimal"
+        value={rawValue} aria-invalid={Boolean(error)}
+        aria-describedby={error ? `intake-temperature-unit ${errorId}` : "intake-temperature-unit"}
+        onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />
       <span id="intake-temperature-unit" className="nursing-temperature-unit">{unit === "F" ? "Degrees Fahrenheit" : "Degrees Celsius"}</span>
+      {error && <span id={errorId} className="nursing-vital-error">{error}</span>}
     </div>
   );
 }
@@ -133,6 +115,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const [context, setContext] = useState<NursingIntakeContext | null>(null);
   const [history, setHistory] = useState<NursingIntake[] | null>(null);
   const [draft, setDraft] = useState(emptyNursingDraft);
+  const [rawMeasurements, setRawMeasurements] = useState<Partial<Record<NursingMeasurementKey, string>>>({});
+  const [touchedMeasurements, setTouchedMeasurements] = useState<Partial<Record<NursingMeasurementKey, boolean>>>({});
+  const [temperatureUnit, setTemperatureUnit] = useState<NursingTemperatureUnit>("F");
   const [target, setTarget] = useState<NursingIntakeContext | "unavailable" | null>(null);
   const [dialog, setDialog] = useState<"handoff" | "release" | null>(null);
   const [uncertain, setUncertain] = useState<Uncertain | null>(null);
@@ -144,12 +129,16 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const [doctorFilter, setDoctorFilter] = useState("all");
   const mounted = useRef(false);
   const operation = useRef<Operation | null>(null);
+  const encounterNavigationPending = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const intakeHeading = useRef<HTMLHeadingElement>(null);
 
   const current = queue.find((item) => item.queueEntryId === selected?.queueEntryId
     && item.patientVisitId === selected.patientVisitId);
   const latest = history?.at(-1);
+  const measurementErrors = validateNursingMeasurements(draft, rawMeasurements, temperatureUnit);
+  const hasInvalidMeasurementInput = Object.keys(rawMeasurements).some((key) =>
+    Boolean(measurementErrors[key as NursingMeasurementKey]));
   const ownsActiveClaim = queueState === "ready" && ownsClaim(current, staffId);
   const canEdit = Boolean(ownsActiveClaim && context?.ownedByCurrentNurse && history
     && (!latest || latest.recordState === "DRAFT"));
@@ -160,7 +149,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const visibleQueue = filterNursingQueue(queue, staffId, {
     search: queueSearch, priority: priorityFilter, assignedDoctor: doctorFilter,
   });
-  useClinicalDraftGuard(hasUnsaved || uncertain !== null, busy !== null || dialog !== null, leaveGuard);
+  useClinicalDraftGuard(hasUnsaved || hasInvalidMeasurementInput || uncertain !== null, busy !== null || dialog !== null, leaveGuard);
 
   useEffect(() => {
     mounted.current = true;
@@ -180,32 +169,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
         setTarget("unavailable");
         return;
       }
-      const match = targetResult.value;
-      setTarget(match);
-      if (match?.status !== "CLAIMED" || !match.ownedByCurrentNurse) return;
-      const item = rows?.find((row) => row.patientVisitId === match.patientVisitId
-        && row.queueEntryId === match.queueEntryId && ownsClaim(row, staffId));
-      if (!item) return;
-
-      // Treat automatic opening like a manual open while the claimed intake is loading.
-      operation.current = "open";
-      setBusy("open");
-      setSelected(item);
-      try {
-        const records = await readHistory(item);
-        if (signal.aborted) return;
-        setContext(match);
-        setHistory(records);
-        setDraft(records.length ? draftFromIntake(records[records.length - 1]) : emptyNursingDraft());
-        requestAnimationFrame(() => intakeHeading.current?.focus());
-      } catch {
-        if (!signal.aborted) {
-          setTarget("unavailable");
-          setError("The requested intake could not be opened. Select Open intake to retry.");
-        }
-      } finally {
-        if (!signal.aborted) { operation.current = null; setBusy(null); }
-      }
+      setTarget(targetResult.value);
     }
 
     void load();
@@ -230,6 +194,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     setHistory(records);
     const record = records.at(-1);
     setDraft(record ? draftFromIntake(record) : emptyNursingDraft());
+    setRawMeasurements({});
+    setTouchedMeasurements({});
+    setTemperatureUnit("F");
   }
 
   function clearSelected() {
@@ -237,6 +204,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     setContext(null);
     setHistory(null);
     setDraft(emptyNursingDraft());
+    setRawMeasurements({});
+    setTouchedMeasurements({});
+    setTemperatureUnit("F");
   }
 
   async function refreshQueue() {
@@ -265,6 +235,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     setContext(null);
     setHistory(null);
     setDraft(emptyNursingDraft());
+    setRawMeasurements({});
+    setTouchedMeasurements({});
+    setTemperatureUnit("F");
     const status = checked ?? await readContext(item.patientVisitId);
     if (status.queueEntryId !== item.queueEntryId || status.status !== "CLAIMED" || !status.ownedByCurrentNurse) {
       throw new Error("Your active claim could not be confirmed. Refresh the queue and try again.");
@@ -387,11 +360,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
           const status = await readContext(targetVisitId);
           if (!mounted.current) return;
           setTarget(status);
-          const targetItem = rows.find((row) => row.queueEntryId === status.queueEntryId
-            && row.patientVisitId === targetVisitId && ownsClaim(row, staffId));
-          if (!selected && targetItem && status.status === "CLAIMED" && status.ownedByCurrentNurse) {
-            await openClaimed(targetItem, status);
-          } else if (selected?.patientVisitId === targetVisitId
+          if (selected?.patientVisitId === targetVisitId
             && (status.status !== "CLAIMED" || !status.ownedByCurrentNurse)) {
             setContext(null);
           }
@@ -410,17 +379,67 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   }
 
   function validateIntake() {
-    if (!form.current?.reportValidity()) return false;
-    if (draft.bpSystolic !== null && draft.bpDiastolic !== null && draft.bpSystolic <= draft.bpDiastolic) {
-      setError("Systolic blood pressure must be greater than diastolic blood pressure.");
-      form.current.querySelector<HTMLElement>("[name=bpSystolic]")?.focus();
+    const errors = validateNursingMeasurements(draft, rawMeasurements, temperatureUnit);
+    const keys: NursingMeasurementKey[] = [
+      "bpSystolic", "bpDiastolic", "pulseRate", "temperatureC",
+      "oxygenSaturation", "respiratoryRate", "weightKg", "heightCm",
+    ];
+    setTouchedMeasurements(Object.fromEntries(keys.map((key) => [key, true])));
+    const firstInvalid = keys.find((key) => errors[key]);
+    if (firstInvalid) {
+      const input = form.current?.querySelector<HTMLElement>(`[name=${firstInvalid}]`);
+      const details = input?.closest("details");
+      if (details) details.open = true;
+      requestAnimationFrame(() => {
+        input?.scrollIntoView({ block: "center", behavior: "smooth" });
+        input?.focus();
+      });
       return false;
     }
     return true;
   }
 
+  function measurementRawValue(key: NursingMeasurementKey) {
+    return rawMeasurements[key] ?? formatNursingMeasurement(
+      key, draft[key], key === "temperatureC" ? temperatureUnit : "C",
+    );
+  }
+
+  function changeMeasurement(key: NursingMeasurementKey, raw: string) {
+    setRawMeasurements((currentValues) => ({ ...currentValues, [key]: raw }));
+    const result = validateNursingMeasurement(key, raw, key === "temperatureC" ? temperatureUnit : "C");
+    if (!result.error) {
+      setDraft((currentDraft) => ({ ...currentDraft, [key]: result.value }));
+    }
+  }
+
+  function touchMeasurement(key: NursingMeasurementKey) {
+    setTouchedMeasurements((currentValues) => ({ ...currentValues, [key]: true }));
+  }
+
+  function visibleMeasurementError(key: NursingMeasurementKey) {
+    const relatedBloodPressureTouched = key === "bpSystolic" || key === "bpDiastolic"
+      ? Boolean(touchedMeasurements.bpSystolic || touchedMeasurements.bpDiastolic)
+      : false;
+    return touchedMeasurements[key] || relatedBloodPressureTouched ? measurementErrors[key] : undefined;
+  }
+
+  function changeTemperatureUnit(unit: NursingTemperatureUnit) {
+    const result = validateNursingMeasurement("temperatureC", measurementRawValue("temperatureC"), temperatureUnit);
+    if (result.error) {
+      touchMeasurement("temperatureC");
+      return;
+    }
+    setDraft((currentDraft) => ({ ...currentDraft, temperatureC: result.value }));
+    setRawMeasurements((currentValues) => ({
+      ...currentValues,
+      temperatureC: formatNursingMeasurement("temperatureC", result.value, unit),
+    }));
+    setTemperatureUnit(unit);
+  }
+
   async function commit(send: boolean) {
-    if (!selected || !canEdit || uncertain || !history || !start(send ? "handoff" : "save")) return;
+    if (!selected || !canEdit || uncertain || !history || !validateIntake() || !start(send ? "handoff" : "save")) return;
     const item = selected;
     let action: Uncertain | null = null;
     let saved = false;
@@ -534,25 +553,64 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (canEdit && !busy && !uncertain && validateIntake()) void commit(false);
+    if (canEdit && !busy && !uncertain) void commit(false);
   }
 
-  function backToEncounters() {
-    if (blocked || leaveGuard.current?.() === false) return;
-    clearSelected();
-    setSuccess("");
-    setError("");
+  async function backToEncounters() {
+    if (blocked || encounterNavigationPending.current) return;
+    encounterNavigationPending.current = true;
+    try {
+      if (leaveGuard.current && !await leaveGuard.current()) return;
+      if (busy !== null || uncertain !== null) return;
+      clearSelected();
+      setSuccess("");
+      setError("");
+    } finally {
+      encounterNavigationPending.current = false;
+    }
+  }
+
+  async function chooseAfterLeaveCheck(item: NursingQueueItem) {
+    if (blocked || encounterNavigationPending.current) return;
+    encounterNavigationPending.current = true;
+    try {
+      if (leaveGuard.current && !await leaveGuard.current()) return;
+      if (busy !== null || uncertain !== null || dialog !== null) return;
+      await choose(item);
+    } finally {
+      encounterNavigationPending.current = false;
+    }
   }
 
   function patientInitials(name: string) {
     return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "?";
   }
 
-  const targetItem = target && target !== "unavailable"
-    ? queue.find((row) => row.patientVisitId === target.patientVisitId && row.queueEntryId === target.queueEntryId)
+  const targetContext = target && target !== "unavailable" && target.patientVisitId === targetVisitId ? target : null;
+  const targetItem = targetContext
+    ? queue.find((row) => row.patientVisitId === targetContext.patientVisitId && row.queueEntryId === targetContext.queueEntryId)
     : undefined;
-  const bmi = draft.heightCm && draft.weightKg ? (draft.weightKg / ((draft.heightCm / 100) ** 2)).toFixed(1) : "—";
+  const bmi = draft.heightCm !== null && draft.weightKg !== null
+    && !measurementErrors.heightCm && !measurementErrors.weightKg
+    ? (draft.weightKg / ((draft.heightCm / 100) ** 2)).toFixed(1)
+    : "—";
   const blocked = busy !== null || uncertain !== null || dialog !== null;
+  const targetAction = queueState === "ready" && targetItem
+    ? targetContext?.status === "WAITING" && targetContext.ownedByCurrentNurse === false
+      && targetItem.status === "WAITING" && targetItem.claimedByStaffId === null
+      ? "Start intake"
+      : targetContext?.status === "CLAIMED" && targetContext.ownedByCurrentNurse === true && ownsClaim(targetItem, staffId)
+        ? "Continue intake" : null
+    : null;
+  const targetMessage = target === "unavailable" ? "This visit is unavailable in Nursing. Refresh or review the active queue."
+    : !targetContext ? "Checking encounter status…"
+      : targetContext.status === "HANDED_OFF" ? "This encounter has already been sent to the Doctor."
+        : targetContext.status === "CLAIMED" && !targetContext.ownedByCurrentNurse ? "This encounter is claimed by another nurse."
+          : queueState === "unavailable" ? "The nursing queue is unavailable. Refresh before starting intake."
+            : !targetItem ? "Refresh the queue to confirm this encounter is still available."
+              : targetAction === "Start intake" ? "Start intake for this confirmed check-in."
+                : targetAction === "Continue intake" ? "Your claim is active. Continue intake when ready."
+                  : "The encounter status could not be confirmed. Refresh the queue before proceeding.";
 
   const hasAdditionalNotes = draft.heightCm !== null || intakeNotes.some(([key]) => draft[key].trim());
   const encounterDetails = selected && (
@@ -568,20 +626,29 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     </aside>
   );
 
-  function vitalInput([key, label, min, max, step]: (typeof vitals)[number] | typeof height) {
-    return <label key={key}>{label}<input name={key} type="number" min={min} max={max} step={step} value={draft[key] ?? ""}
-      onChange={(event) => { const value = event.target.value; setDraft((currentDraft) => ({ ...currentDraft, [key]: value === "" ? null : Number(value) })); }} /></label>;
+  function vitalInput([key, label]: (typeof vitals)[number] | typeof height) {
+    const error = visibleMeasurementError(key);
+    const inputId = `nursing-${key}`;
+    const errorId = `${inputId}-error`;
+    return <div key={key} className={`nursing-vital-field${error ? " has-error" : ""}`}>
+      <label htmlFor={inputId}>{label}</label>
+      <input id={inputId} name={key} type="text" inputMode="decimal" value={measurementRawValue(key)}
+        aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
+        onChange={(event) => changeMeasurement(key, event.target.value)}
+        onBlur={() => touchMeasurement(key)} />
+      {error && <span id={errorId} className="nursing-vital-error">{error}</span>}
+    </div>;
   }
 
   function queueAction(item: NursingQueueItem) {
     if (item.status === "WAITING") {
       return <button type="button" disabled={blocked}
-        onClick={() => { if (leaveGuard.current?.() !== false) void choose(item); }}>Start intake</button>;
+        onClick={() => { void chooseAfterLeaveCheck(item); }}>Start intake</button>;
     }
     if (ownsClaim(item, staffId)) {
       const intakeOpen = selected?.queueEntryId === item.queueEntryId && canEdit;
       return <button type="button" disabled={blocked || intakeOpen}
-        onClick={() => { if (leaveGuard.current?.() !== false) void choose(item); }}>{intakeOpen ? "Intake open" : "Continue intake"}</button>;
+        onClick={() => { void chooseAfterLeaveCheck(item); }}>{intakeOpen ? "Intake open" : "Continue intake"}</button>;
     }
     return <span className="nursing-handoff-label">{item.status === "HANDED_OFF" ? "Handed off" : "Claimed by another nurse"}</span>;
   }
@@ -595,13 +662,10 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
         <div className="nursing-target-context"><strong>{targetItem?.patientName || `Check-in visit #${targetVisitId}`}</strong>
           {targetItem && <span>Patient #{targetItem.patientId} · Visit #{targetItem.patientVisitId} · {targetItem.assignedDoctorName || "Unassigned doctor"}</span>}
           {targetItem?.emergencyPriority && <span className="nursing-priority"><i aria-hidden="true" />Emergency priority</span>}
-          <p role="status">{target === "unavailable" ? "This visit is unavailable in Nursing. Refresh or review the active queue."
-            : !target ? "Checking encounter status…"
-              : target.status === "HANDED_OFF" ? "This encounter has already been sent to the Doctor."
-                : target.status === "CLAIMED" && !target.ownedByCurrentNurse ? "This encounter is claimed by another nurse."
-                  : !targetItem ? "Refresh the queue to confirm this encounter is still available."
-                    : target.status === "WAITING" ? "Start intake for this confirmed check-in." : "Your claim is active."}</p>
+          <p role="status">{targetMessage}</p>
         </div>
+        {targetAction && targetItem && <button type="button" className="nursing-target-action" disabled={blocked}
+          onClick={() => { void chooseAfterLeaveCheck(targetItem); }}>{targetAction}</button>}
       </section>}
       {error && <p className="staff-inline-error" role="alert">{error}</p>}
       {success && <p className="nursing-success" role="status">{success}</p>}
@@ -696,8 +760,10 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                           <h4>Vital signs</h4>
                           <div className="nursing-vitals-grid">
                             {vitals.slice(0, 3).map(vitalInput)}
-                            <IntakeTemperature key={selected.queueEntryId} celsius={draft.temperatureC}
-                              onChange={(temperatureC) => setDraft((currentDraft) => ({ ...currentDraft, temperatureC }))} />
+                            <IntakeTemperature key={selected.queueEntryId} rawValue={measurementRawValue("temperatureC")}
+                              unit={temperatureUnit} error={visibleMeasurementError("temperatureC")}
+                              onChange={(raw) => changeMeasurement("temperatureC", raw)}
+                              onBlur={() => touchMeasurement("temperatureC")} onUnitChange={changeTemperatureUnit} />
                             {vitals.slice(3).map(vitalInput)}
                           </div>
                         </div>
@@ -725,7 +791,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                   <div className="nursing-form-actions" aria-label="Intake actions">
                     <button type="button" className="nursing-back-button" disabled={blocked} onClick={backToEncounters}>Back to encounters</button>
                     {canEdit && <button type="button" disabled={blocked || hasUnsaved} onClick={() => setDialog("release")}>Release claim</button>}
-                    <button type="submit" disabled={blocked || !canEdit || Boolean(latest && !hasUnsaved)}>{busy === "save" ? "Saving…" : "Save intake"}</button>
+                    <button type="submit" disabled={blocked || !canEdit || Boolean(latest && !hasUnsaved && !hasInvalidMeasurementInput)}>{busy === "save" ? "Saving…" : "Save intake"}</button>
                     <button type="button" className="handoff" disabled={blocked || !canEdit || selected.assignedDoctorId === null}
                       onClick={() => { if (validateIntake()) { setError(""); setDialog("handoff"); } }}>Save &amp; Send to Doctor</button>
                   </div>
@@ -740,20 +806,34 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
         description={dialog === "handoff"
           ? "This saves any unsaved intake and sends the visit to the assigned Doctor. Nursing intake closes after handoff."
           : "This returns the encounter to the shared nursing queue. Saved intake revisions remain available to the next nurse."}
+        eyebrow={dialog === "handoff" ? "NURSING HANDOFF" : "CLAIM MANAGEMENT"}
+        variant={dialog === "handoff" ? "confirmation" : "warning"}
+        icon={dialog === "handoff" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 12h15" /><path d="m13 5 7 7-7 7" />
+        </svg> : undefined}
+        illustration={dialog === "handoff" ? <img src="/illustrations/nursing-handoff-doctor.webp" alt="" /> : undefined}
+        details={selected ? [
+          { label: "Patient", value: selected.patientName, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="8" r="3.3" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+          </svg> },
+          { label: "Visit ID", value: `#${selected.patientVisitId}`, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5h6M9 10h6M9 14h6" />
+          </svg> },
+          ...(dialog === "handoff" ? [{ label: "Assigned doctor", value: selected.assignedDoctorName, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 11l2 2 3.5-4" />
+          </svg> }] : []),
+        ] : []}
         cancelLabel={dialog === "handoff" ? "Cancel" : "Keep claim"}
         confirmLabel={dialog === "handoff" ? "Confirm send to Doctor" : "Release claim"}
+        confirmIcon={dialog === "handoff" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 12h15" /><path d="m13 5 7 7-7 7" />
+        </svg> : undefined}
+        error={error || undefined}
         busy={busy !== null}
         busyLabel={dialog === "handoff" ? "Saving and sending…" : "Releasing claim…"}
         onCancel={() => { setDialog(null); setError(""); }}
         onConfirm={() => { if (dialog === "handoff") void commit(true); else void release(); }}
-      >
-        {selected && <div className="confirm-dialog__details">
-          <div className="confirm-dialog__detail"><span>Patient name</span><strong>{selected.patientName}</strong></div>
-          <div className="confirm-dialog__detail"><span>Visit ID</span><strong>#{selected.patientVisitId}</strong></div>
-          {dialog === "handoff" && <div className="confirm-dialog__detail"><span>Assigned Doctor</span><strong>{selected.assignedDoctorName}</strong></div>}
-          {error && <p className="confirm-dialog__error" role="alert">{error}</p>}
-        </div>}
-      </ConfirmDialog>
+      />
     </section>
   );
 }

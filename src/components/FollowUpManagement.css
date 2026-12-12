@@ -1,3 +1,254 @@
+.follow-up-management {
+  color: #172033;
+  font-family: inherit;
+}
+
+.follow-up-management > h2 {
+  margin: 0 0 8px;
+  color: #172033;
+  font-size: 21px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+
+.follow-up-management > p:not(.records-count) {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.follow-up-management .follow-up-toolbar {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 16px;
+}
+
+.follow-up-filter-label {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.follow-up-filter-label svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #7047d7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.follow-up-management #follow-up-filter {
+  width: min(220px, 100%);
+  min-height: 40px;
+  padding: 0 36px 0 12px;
+  border: 1px solid #d8dced;
+  border-radius: 9px;
+  appearance: none;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%2364758B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 11px center;
+  background-repeat: no-repeat;
+  color: #263248;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.follow-up-management #follow-up-filter:hover:not(:disabled) {
+  border-color: #a895e4;
+}
+
+.follow-up-management #follow-up-filter:focus-visible,
+.follow-up-management .records-retry-button:focus-visible,
+.follow-up-management .export-button:focus-visible,
+.follow-up-management .column-visibility__trigger:focus-visible {
+  outline: 3px solid rgb(112 71 215 / 24%);
+  outline-offset: 2px;
+}
+
+.follow-up-management #follow-up-filter:disabled {
+  background-color: #f8fafc;
+  color: #94a3b8;
+  cursor: wait;
+}
+
+.follow-up-management .records-retry-button,
+.follow-up-management .export-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid #d8dced;
+  border-radius: 9px;
+  background: #fff;
+  color: #3f326e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.follow-up-management .records-retry-button:hover:not(:disabled),
+.follow-up-management .export-button:hover:not(:disabled) {
+  border-color: #b6a4e9;
+  background: #f8f6ff;
+  color: #5633b4;
+  box-shadow: 0 2px 6px rgb(57 36 117 / 7%);
+}
+
+.follow-up-management .records-retry-button:disabled,
+.follow-up-management .export-button:disabled {
+  opacity: 0.62;
+  cursor: wait;
+}
+
+.follow-up-management .records-retry-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.follow-up-management .column-visibility__trigger {
+  min-height: 40px;
+  border-radius: 9px;
+}
+
+.follow-up-management .table-wrapper {
+  overflow: hidden;
+  border: 1px solid #e2e7f0;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.follow-up-management .records-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.follow-up-management .records-table th,
+.follow-up-management .records-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #edf0f5;
+  vertical-align: middle;
+}
+
+.follow-up-management .records-table th {
+  height: 42px;
+  background: #f8f9fc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: 0.055em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.follow-up-management .records-table td {
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.follow-up-management .records-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.follow-up-management .records-table tbody tr:hover td {
+  background: #fbfaff;
+}
+
+.follow-up-management .records-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.follow-up-management .follow-up-col--patient { width: 17%; color: #202a3d; font-weight: 650; }
+.follow-up-management .follow-up-col--patient-id { width: 10%; font-variant-numeric: tabular-nums; }
+.follow-up-management .follow-up-col--previous-visit { width: 13%; font-variant-numeric: tabular-nums; }
+.follow-up-management .follow-up-col--follow-up-date { width: 14%; font-variant-numeric: tabular-nums; }
+.follow-up-management .follow-up-col--notes { width: 25%; overflow-wrap: anywhere; white-space: normal; }
+.follow-up-management .follow-up-col--status { width: 12%; }
+.follow-up-management .follow-up-col--actions { width: 9%; text-align: center; }
+
+.follow-up-management .follow-up-badge {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.follow-up-management .follow-up-badge--scheduled,
+.follow-up-management .follow-up-badge--in-progress {
+  border-color: #d7cafa;
+  background: #f5f0ff;
+  color: #5633b4;
+}
+
+.follow-up-management .follow-up-badge--completed {
+  border-color: #b8e4d1;
+  background: #edfaf3;
+  color: #176144;
+}
+
+.follow-up-management .follow-up-badge--cancelled,
+.follow-up-management .follow-up-badge--missed {
+  border-color: #f2c9ca;
+  background: #fff1f1;
+  color: #a5333b;
+}
+
+.follow-up-management .follow-up-overdue-indicator {
+  display: inline-flex;
+  margin: 5px 0 0 5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #fff4e8;
+  color: #99500a;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.follow-up-management .empty-records {
+  min-height: 82px;
+  color: #64748b;
+  text-align: center;
+}
+
+.follow-up-management .records-message {
+  margin: 12px 0;
+}
+
+.follow-up-management .records-error .records-retry-button {
+  margin-left: 10px;
+}
+
 .follow-up-kebab-trigger {
   display: inline-grid;
   width: 38px;
@@ -26,8 +277,7 @@
 
 .follow-up-kebab-trigger:active:not(:disabled) { transform: scale(.96); }
 .follow-up-kebab-trigger:focus-visible,
-.follow-up-action-menu button:focus-visible,
-.follow-up-confirm-dialog button:focus-visible {
+.follow-up-action-menu button:focus-visible {
   outline: 3px solid rgba(89, 108, 190, .35);
   outline-offset: 2px;
 }
@@ -89,69 +339,106 @@
   animation: follow-up-menu-enter 160ms ease-out both;
 }
 
-.follow-up-confirm-overlay {
-  position: fixed;
-  z-index: 10002;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(19, 28, 48, .42);
-  backdrop-filter: blur(3px);
-}
-
-.follow-up-confirm-dialog {
-  width: min(440px, 100%);
-  padding: 26px;
-  border: 1px solid #e7e9f0;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 24px 70px rgba(19, 28, 48, .25);
-  animation: follow-up-menu-enter 150ms ease-out both;
-}
-
-.follow-up-confirm-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 12px;
-  background: #fff0f0;
-  color: #b63743;
-  font-weight: 800;
-}
-.follow-up-confirm-dialog h3 { margin: 17px 0 8px; color: #26314a; font-size: 18px; }
-.follow-up-confirm-dialog p { margin: 0; color: #68728a; font-size: 14px; line-height: 1.6; }
-.follow-up-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-.follow-up-confirm-danger {
-  min-height: 38px;
-  padding: 9px 14px;
-  border: 1px solid #b63d49;
-  border-radius: 10px;
-  background: #b63d49;
-  color: white;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.follow-up-confirm-danger:hover:not(:disabled) { border-color: #962c37; background: #962c37; }
-.follow-up-confirm-danger:disabled { opacity: .6; cursor: wait; }
-
 @keyframes follow-up-menu-enter {
   from { opacity: 0; transform: translateY(-4px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @media (max-width: 600px) {
+  .follow-up-management .follow-up-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .follow-up-management #follow-up-filter {
+    flex: 1 1 150px;
+    width: auto;
+  }
+  .follow-up-management .records-table,
+  .follow-up-management .records-table tbody {
+    display: block;
+  }
+  .follow-up-management .records-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+  .follow-up-management .records-table tbody {
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+  }
+  .follow-up-management .records-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid #e2e7f0;
+    border-radius: 9px;
+  }
+  .follow-up-management .records-table tbody tr:hover td {
+    background: #fff;
+  }
+  .follow-up-management .records-table tbody td {
+    display: flex;
+    min-width: 0;
+    width: auto;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px;
+    border-bottom: 1px solid #edf0f5;
+    font-size: 11px;
+    text-align: right;
+  }
+  .follow-up-management .records-table tbody td::before {
+    flex: 0 0 auto;
+    color: #64748b;
+    content: attr(data-label);
+    font-size: 9px;
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .follow-up-management .records-table tbody td.follow-up-col--patient,
+  .follow-up-management .records-table tbody td.follow-up-col--notes,
+  .follow-up-management .records-table tbody td.follow-up-col--actions,
+  .follow-up-management .records-table tbody td:only-child {
+    grid-column: 1 / -1;
+  }
+  .follow-up-management .records-table tbody td.follow-up-col--patient {
+    justify-content: flex-start;
+    color: #202a3d;
+    text-align: left;
+  }
+  .follow-up-management .records-table tbody td.follow-up-col--notes {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: start;
+    justify-content: stretch;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .follow-up-management .records-table tbody td.follow-up-col--actions {
+    justify-content: flex-end;
+    border-bottom: 0;
+  }
+  .follow-up-management .records-table tbody td:only-child {
+    display: grid;
+    justify-content: center;
+    text-align: center;
+  }
+  .follow-up-management .records-table tbody td:only-child::before {
+    content: none;
+  }
   .follow-up-action-menu { width: 200px; }
   .follow-up-success-toast { right: 16px; bottom: 16px; }
-  .follow-up-confirm-dialog { padding: 22px; }
-  .follow-up-confirm-actions { flex-direction: column-reverse; }
-  .follow-up-confirm-actions button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .follow-up-action-menu, .follow-up-success-toast, .follow-up-confirm-dialog { animation: none; }
+  .follow-up-action-menu, .follow-up-success-toast { animation: none; }
   .follow-up-kebab-trigger, .follow-up-action-menu button { transition: none; }
 }

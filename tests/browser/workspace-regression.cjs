@@ -146,7 +146,7 @@ const transformationMocks = function transformationMocks() {
   const base=window.fetch;
   const doctor={id:8,fullName:"Fixture Doctor",email:"directory@example.invalid",enabled:true,approvalStatus:"APPROVED",specialization:"General medicine",mobileNumber:null,qualification:null,medicalRegistrationNumber:null,createdAt:null};
   const patient={id:9,fullName:"Fixture Patient",age:44,gender:"Other",phone:"9000000009",visitDate:"2026-04-20"};
-  const follow={followUpId:51,visitId:60,originalVisitId:60,patientId:9,patientName:patient.fullName,followUpDate:"2026-12-09",status:"SCHEDULED",followUpNotes:"",checkedInVisitId:null};
+  const follow={followUpId:51,visitId:60,originalVisitId:60,patientId:9,patientName:patient.fullName,followUpDate:"2026-12-09",status:"SCHEDULED",followUpNotes:"Synthetic follow-up note to verify that longer clinical scheduling notes wrap within the available table column without clipping or creating horizontal overflow.",checkedInVisitId:null};
   const staff={id:3,staffId:3,fullName:"Fixture Staff",email:"staff@example.invalid",enabled:true,mobileNumber:null,createdAt:null,roles:["RECEPTION","NURSE","CHECKOUT"]};
   const counters={totalPatients:4,todaysVisits:2,availableDoctors:1,pendingFollowUps:1,registeredRecords:4,clinicalNotes:2};
   window.fetch=(input,init)=>{
@@ -186,6 +186,8 @@ const transformationMocks = function transformationMocks() {
      ? join(process.cwd(),'reports','staff-phase-6','final')
      : stage==='doctor-patient-reported-complaints'
        ? join(process.cwd(),'reports','doctor-patient-reported-complaints')
+       : stage==='doctor-follow-ups-styling'
+         ? join(process.cwd(),'reports','doctor-follow-ups-styling','after')
        : stage==='doctor-patient-records'
          ? join(process.cwd(),'reports','doctor-patient-records')
        : join(process.cwd(),'reports',stage==='doctor-portal' ? 'doctor-portal' : stage==='visual' ? 'visual-review' : 'autonomous-review',stage==='visual' || stage==='doctor-portal' ? 'after' : stage);
@@ -408,6 +410,56 @@ const transformationMocks = function transformationMocks() {
  async function go(path){await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+path});}
  async function tap(selector,label){
    return evaluate(`(()=>{const node=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.textContent.replace(/[^a-zA-Z ]/g,'').trim()===${JSON.stringify(label)});if(node)node.click();return Boolean(node);})()`);
+ }
+ if(stage==='doctor-follow-ups-styling'){
+   await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+   await go('/dashboard');
+   assert.ok(await wait('Boolean(document.querySelector(".app-sidebar button"))'));
+   assert.ok(await tap('.app-sidebar button','Followups'));
+   assert.ok(await wait('Boolean(document.querySelector("#follow-up-filter")) && document.querySelector(".table-wrapper")?.getAttribute("aria-busy")!=="true"'));
+   await evaluate(`(() => {
+     const filter=document.querySelector("#follow-up-filter");
+     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(filter,"all");
+     filter.dispatchEvent(new Event("change",{bubbles:true}));
+   })()`);
+   assert.ok(await wait('Boolean(document.querySelector(".records-table tbody tr[id^=follow-up-]"))'));
+   assert.ok(await evaluate('Array.from(document.querySelector("#follow-up-filter").options).map(option=>option.value).join("|")==="upcoming|today|overdue|in_progress|completed|cancelled|missed|all"'));
+   assert.ok(await evaluate('document.querySelector("td.follow-up-col--notes")?.textContent.includes("longer clinical scheduling notes")'));
+   assert.ok(await evaluate('getComputedStyle(document.querySelector("td.follow-up-col--notes")).overflowWrap==="anywhere"'));
+   assert.ok(await evaluate(`(() => {
+     const heights=["#follow-up-filter",".records-retry-button",".column-visibility__trigger"]
+       .map(selector=>Math.round(document.querySelector(selector).getBoundingClientRect().height));
+     return Boolean(heights.every(height=>height===40) &&
+       document.querySelector(".follow-up-filter-label svg") &&
+       document.querySelector(".records-retry-button svg") &&
+       document.querySelector(".column-visibility__trigger svg") &&
+       document.querySelector(".follow-up-badge--scheduled") &&
+       document.querySelector(".follow-up-overdue-indicator"));
+   })()`));
+   for(const [width,height,device] of dims){
+     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+     await pause(120);
+     const measure=await evaluate(`(()=>({
+       viewport:innerWidth,
+       overflow:document.documentElement.scrollWidth>innerWidth,
+       toolbar:[...document.querySelectorAll(".follow-up-toolbar > *")].map(node=>Math.round(node.getBoundingClientRect().height)),
+       noteHeight:Math.round(document.querySelector("td.follow-up-col--notes").getBoundingClientRect().height),
+       rowCount:document.querySelectorAll(".records-table tbody tr[id^=follow-up-]").length
+     }))()`);
+     results.push({name:"doctor-follow-ups-styling",device,rendered:true,...measure});
+     const capture=await call('Page.captureScreenshot',{format:'png'});
+     writeFileSync(join(report,'doctor-follow-ups-'+device+'.png'),Buffer.from(capture.data,'base64'));
+   }
+   assert.ok(results.find(item=>item.device==="mobile").noteHeight<150,"Long follow-up notes should wrap into readable lines on mobile.");
+   await evaluate('document.querySelector(".records-retry-button").click();true');
+   assert.ok(await wait('Boolean(document.querySelector(".records-table tbody tr[id^=follow-up-]"))'));
+   writeFileSync(join(report,'follow-up-styling-regression.json'),JSON.stringify({
+     passed:["all eight existing filter options remain available","synthetic follow-up renders in the selected All view","filter, Refresh and Columns controls use 40px sizing and icons","scheduled and overdue states remain text-labelled","long notes wrap readably on mobile","Refresh reloads the follow-up list"],
+     viewportSizes:dims.map(([width,height])=>({width,height}))
+   },null,2));
+   assert.ok(results.every(item=>item.rendered&&!item.overflow&&item.rowCount===1));
+   console.log("Doctor Follow-ups styling browser regressions passed; screenshots saved");
+   return;
  }
  if(stage==='directory-after'){
    await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});

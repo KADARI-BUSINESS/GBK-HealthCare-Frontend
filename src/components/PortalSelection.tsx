@@ -1,7 +1,12 @@
 import { PortalBranding } from "./PortalBranding";
 import { PortalIcon, type PortalIconName } from "./PortalIcon";
 
-const portals: { title: string; description: string; href: string; icon: PortalIconName }[] = [
+const portals: {
+  title: string;
+  description: string;
+  href: string;
+  icon: PortalIconName;
+}[] = [
   {
     title: "Admin Portal",
     description: "Manage doctors, staff, users and clinic operations.",
@@ -27,9 +32,15 @@ function PortalSelection() {
     <main className="portal-selection">
       <PortalBranding />
 
-      <section className="portal-workspaces" aria-labelledby="portal-workspaces-title">
+      <section
+        className="portal-workspaces"
+        aria-labelledby="portal-workspaces-title"
+      >
         <div className="portal-workspaces__secure">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="10" width="14" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+          </svg>
           Secure access
         </div>
 
@@ -40,16 +51,23 @@ function PortalSelection() {
             <p>Access the workspace designed for your role.</p>
           </header>
 
-          <nav className="portal-workspaces__cards" aria-label="Choose a portal">
+          <nav
+            className="portal-workspaces__cards"
+            aria-label="Choose a portal"
+          >
             {portals.map(({ title, description, href, icon }) => (
               <a className="portal-card" href={href} key={href}>
-                <span className="portal-card__icon"><PortalIcon name={icon} /></span>
+                <span className="portal-card__icon">
+                  <PortalIcon name={icon} />
+                </span>
                 <div className="portal-card__copy">
                   <h3>{title}</h3>
                   <p>{description}</p>
                 </div>
                 <span className="portal-card__arrow" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 12h14m-6-6 6 6-6 6" />
+                  </svg>
                 </span>
               </a>
             ))}

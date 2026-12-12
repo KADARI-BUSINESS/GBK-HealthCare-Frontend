@@ -145,7 +145,8 @@ function App() {
   const initialParams = new URLSearchParams(window.location.search);
   const initialSection = initialParams.get("section");
   const [activeSection, setActiveSection] = useState<Section>(initialSection === "records" || initialSection === "follow-ups" || initialSection === "todays-visits" || initialSection === "consultation-queue" ? initialSection : "dashboard");
-  const consultationLeaveGuard = useRef<(() => boolean) | null>(null);
+  const consultationLeaveGuard = useRef<((leavingPage?: boolean) => Promise<boolean>) | null>(null);
+  const signOutPending = useRef(false);
   const [activityTarget, setActivityTarget] = useState<{ type: "patient" | "visit" | "follow-up"; id: number } | null>(() => {
     for (const [key, type] of [["patientId", "patient"], ["visitId", "visit"], ["followUpId", "follow-up"]] as const) {
       const id = Number(initialParams.get(key));
@@ -261,7 +262,10 @@ function App() {
   }, []);
 
   async function signOut() {
-    if (signingOut || consultationLeaveGuard.current?.() === false) return;
+    if (signingOut || signOutPending.current) return;
+    signOutPending.current = true;
+    try {
+    if (consultationLeaveGuard.current && !await consultationLeaveGuard.current(true)) return;
     setSigningOut(true);
     setProfileMenuOpen(false);
     setLogoutError("");
@@ -283,6 +287,9 @@ function App() {
       setProfileMenuOpen(false);
       setActiveSection("dashboard");
       setLogoutError(cause instanceof Error ? cause.message : "Doctor logout could not be confirmed. Your local session was cleared; the server session may still be active.");
+    }
+    } finally {
+      signOutPending.current = false;
     }
   }
 

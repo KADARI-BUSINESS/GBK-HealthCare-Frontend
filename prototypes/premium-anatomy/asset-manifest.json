@@ -1,0 +1,83 @@
+{
+  "license": "CC BY 4.0",
+  "files": [
+    {
+      "file": "Allen_M_Brain.glb",
+      "raw": 11977312,
+      "meshopt": 10105460,
+      "gzipRaw": 10310415,
+      "gzipMeshopt": 8738919,
+      "brotliRaw": 10112022,
+      "brotliMeshopt": 8710692,
+      "draco16Position14Normal": 3011532,
+      "sourceSha256": "2b9ad5b53e40e9f0936da74f7be38d2eed15604e26358c3870a0ea13499b9a35",
+      "meshoptSha256": "caae337bc29594778d30ce3cb9be70fc785be4a50aed4030dd06e322dc6a7cfe",
+      "sourceUrl": "https://raw.githubusercontent.com/hubmapconsortium/ccf-3d-reference-object-library/main/VH_Male/v1.2/Allen_M_Brain.glb"
+    },
+    {
+      "file": "VH_M_Blood_Vasculature_Heart.glb",
+      "raw": 2833072,
+      "meshopt": 1663268,
+      "gzipRaw": 2341948,
+      "gzipMeshopt": 1443433,
+      "brotliRaw": 2183186,
+      "brotliMeshopt": 1447187,
+      "draco16Position14Normal": 508900,
+      "sourceSha256": "51c8392b83cc96235f848d311f75b115b56c93df5e947658ec16a8c1e5d1c891",
+      "meshoptSha256": "9f068e586ae46e3ae7cb61c65c3974962df9d77481f55d8a20c4bcbe2fb4e27d",
+      "sourceUrl": "https://raw.githubusercontent.com/hubmapconsortium/ccf-3d-reference-object-library/main/VH_Male/v1.2/VH_M_Blood_Vasculature_Heart.glb"
+    },
+    {
+      "file": "VH_M_Heart.glb",
+      "raw": 4071500,
+      "meshopt": 1754864,
+      "gzipRaw": 2560817,
+      "gzipMeshopt": 1545767,
+      "brotliRaw": 2490145,
+      "brotliMeshopt": 1547722,
+      "draco16Position14Normal": 571636,
+      "sourceSha256": "b1237e7e765178e9357fd2ea7ccf19d55d0bf9ca55e187886635febe28244c70",
+      "meshoptSha256": "05207c061267aa0eb0e78b944dc34d2dd762fbd3585729c900d3cf0f10d1eda9",
+      "sourceUrl": "https://raw.githubusercontent.com/hubmapconsortium/ccf-3d-reference-object-library/main/VH_Male/v1.2/VH_M_Heart.glb"
+    },
+    {
+      "file": "VH_M_Knee_R.glb",
+      "raw": 439704,
+      "meshopt": 283080,
+      "gzipRaw": 360474,
+      "gzipMeshopt": 234467,
+      "brotliRaw": 338926,
+      "brotliMeshopt": 233707,
+      "draco16Position14Normal": 99892,
+      "sourceSha256": "fa894303d88ecc2337ed48cabd047604fa967d8be060aa57354a3dfe1274e1e5",
+      "meshoptSha256": "409ef2469fd72d1b29601ab8f13bd49009dfcb58feb8d294055b8252187ba4c8",
+      "sourceUrl": "https://raw.githubusercontent.com/hubmapconsortium/ccf-3d-reference-object-library/main/VH_Male/v1.2/VH_M_Knee_R.glb"
+    },
+    {
+      "file": "VH_M_Ligaments_Knee_R.glb",
+      "raw": 95964,
+      "meshopt": 62528,
+      "gzipRaw": 73776,
+      "gzipMeshopt": 50333,
+      "brotliRaw": 70192,
+      "brotliMeshopt": 49694,
+      "draco16Position14Normal": 25636,
+      "sourceSha256": "487ce5266c7e0543d16b147a872131d088a3d61881a51cc12ac5de5558d3e2a5",
+      "meshoptSha256": "107a81c7c4980c69f23bf357c19c358c9c08796c1f617187c9d1cbc17e7b7c04",
+      "sourceUrl": "https://raw.githubusercontent.com/hubmapconsortium/ccf-3d-reference-object-library/main/VH_Male/v1.2/VH_M_Ligaments_Knee_R.glb"
+    },
+    {
+      "file": "VH_M_Lung.glb",
+      "raw": 6355840,
+      "meshopt": 3871852,
+      "gzipRaw": 4913396,
+      "gzipMeshopt": 3414595,
+      "brotliRaw": 4677073,
+      "brotliMeshopt": 3397795,
+      "draco16Position14Normal": 1169844,
+      "sourceSha256": "e64351b72b0bc5289a4dc32ba2b402b9c974f9ec0b1972bf06b436864f917913",
+      "meshoptSha256": "de3ca5e345eec3e6683cc68da0e032b794754ce91b187b2ec0c775dd44934f9f",
+      "sourceUrl": "https://raw.githubusercontent.com/hubmapconsortium/ccf-3d-reference-object-library/main/VH_Male/v1.2/VH_M_Lung.glb"
+    }
+  ]
+}

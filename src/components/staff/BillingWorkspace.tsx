@@ -28,9 +28,11 @@ import {
   replaceBillingAttemptWithNewKey,
   refundRequestFingerprint,
 } from "../../api/billingIdempotency";
+import { useAppDialogs } from "../common/AppDialogContext";
 import "./BillingReceiptPrint.css";
 
 function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGuardRef: ClinicalLeaveGuard }) {
+  const { confirm, form, prompt } = useAppDialogs();
   const [queue, setQueue] = useState<CheckoutQueueItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [outstanding, setOutstanding] = useState<Invoice[]>([]);
@@ -61,14 +63,32 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
   );
   const busyRef = useRef(false);
   const refundPromptRef = useRef(false);
+  const paymentAttemptPromptRef = useRef(false);
+  const selectionConfirmPending = useRef(false);
+  const skipBeforeUnload = useRef(false);
   const billableServices = services.filter((service) => service.currentPrice !== null);
 
   const hasUnsavedEntries = Boolean(lines.length || discount || amount || reference || methodLabel || method !== "CASH");
 
   useEffect(() => {
-    leaveGuardRef.current = () => !busyRef.current && !refundPromptRef.current
-      && (!hasUnsavedEntries || window.confirm("Leave without saving your billing entries?"));
+    leaveGuardRef.current = async (leavingPage = false) => {
+      if (busyRef.current || refundPromptRef.current) return false;
+      if (!hasUnsavedEntries) return true;
+      const approved = await confirm({
+        title: "Discard unsaved billing entries?",
+        description: "Leaving checkout will discard the current invoice, payment, and adjustment entries.",
+        variant: "warning",
+        confirmLabel: "Leave without saving",
+        cancelLabel: "Keep working",
+      });
+      if (approved && leavingPage) skipBeforeUnload.current = true;
+      return approved;
+    };
     function warnBeforeUnload(event: BeforeUnloadEvent) {
+      if (skipBeforeUnload.current) {
+        skipBeforeUnload.current = false;
+        return;
+      }
       if (!hasUnsavedEntries && !busyRef.current && !refundPromptRef.current) return;
       event.preventDefault();
       event.returnValue = true;
@@ -78,7 +98,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       leaveGuardRef.current = null;
       window.removeEventListener("beforeunload", warnBeforeUnload);
     };
-  }, [hasUnsavedEntries, leaveGuardRef]);
+  }, [confirm, hasUnsavedEntries, leaveGuardRef]);
 
   async function reloadQueue() {
     const [queueResult, servicesResult, outstandingResult] = await Promise.allSettled([
@@ -152,10 +172,23 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
   }, []);
 
   async function select(item: CheckoutQueueItem) {
-    if (busyRef.current) return;
+    if (busyRef.current || selectionConfirmPending.current) return;
     if (selected && selected.patientVisitId !== item.patientVisitId
-      && hasUnsavedEntries
-      && !window.confirm("Change encounters and discard the current unsaved billing entries?")) return;
+      && hasUnsavedEntries) {
+      selectionConfirmPending.current = true;
+      try {
+        const approved = await confirm({
+          title: "Change checkout encounter?",
+          description: "Changing encounters will discard the current unsaved billing entries.",
+          variant: "warning",
+          confirmLabel: "Change encounter",
+          cancelLabel: "Stay here",
+        });
+        if (!approved) return;
+      } finally {
+        selectionConfirmPending.current = false;
+      }
+    }
     const request = ++selectionRequest.current;
     if (selected?.patientVisitId !== item.patientVisitId) {
       setLines([]);
@@ -333,15 +366,23 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     if (busyRef.current || refundPromptRef.current) return;
     refundPromptRef.current = true;
     try {
-      const reason = window.prompt("Refund reason");
-      if (!reason) return;
       const already = invoice!.refunds
         .filter((refundEntry) => refundEntry.paymentId === payment.id)
         .reduce((total, refundEntry) => total + refundEntry.amount, 0);
       const refundable = payment.amount - already;
       if (refundable <= 0) return;
-      const value = window.prompt(`Refund amount (up to ₹${refundable.toFixed(2)})`);
-      if (!value) return;
+      const values = await form({
+        title: "Record a refund",
+        description: `Enter the reason and amount. The refundable balance is ₹${refundable.toFixed(2)}.`,
+        variant: "warning",
+        confirmLabel: "Continue to refund",
+        fields: [
+          { name: "reason", label: "Refund reason", type: "textarea", required: true },
+          { name: "amount", label: "Amount (₹)", type: "number", min: 0.01, max: refundable, step: "any", required: true },
+        ],
+      });
+      if (!values) return;
+      const { reason, amount: value } = values;
       if (busyRef.current) {
         setError("Another billing action is in progress. Try again when it finishes.");
         return;
@@ -421,11 +462,15 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
   }
 
   async function startNewPaymentAttempt(invoiceId: number) {
-    if (
-      !window.confirm(
-        "The previous payment request may already have succeeded. Starting a new attempt uses a new key and could record an additional payment. Continue only if this is a separate payment.",
-      )
-    ) {
+    if (busyRef.current || paymentAttemptPromptRef.current) return;
+    paymentAttemptPromptRef.current = true;
+    try {
+    if (!await confirm({
+      title: "Start a new payment attempt?",
+      description: "The previous payment request may already have succeeded. A new key could record an additional payment. Continue only if this is a separate payment.",
+      variant: "warning",
+      confirmLabel: "Start new attempt",
+    })) {
       return;
     }
     if (!invoice || invoice.id !== invoiceId) {
@@ -465,14 +510,21 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The new payment key could not be saved.");
     }
+    } finally {
+      paymentAttemptPromptRef.current = false;
+    }
   }
 
   async function startNewRefundAttempt(paymentId: number) {
-    if (
-      !window.confirm(
-        "The previous refund request may already have succeeded. Starting a new attempt uses a new key and could record an additional refund. Continue only if this is a separate refund.",
-      )
-    ) {
+    if (busyRef.current || refundPromptRef.current) return;
+    refundPromptRef.current = true;
+    try {
+    if (!await confirm({
+      title: "Start a new refund attempt?",
+      description: "The previous refund request may already have succeeded. A new key could record an additional refund. Continue only if this is a separate refund.",
+      variant: "warning",
+      confirmLabel: "Start new attempt",
+    })) {
       return;
     }
     const paymentEntry = invoice?.payments.find((entry) => entry.id === paymentId);
@@ -480,7 +532,12 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       setError("Could not find the payment for this refund attempt.");
       return;
     }
-    const reason = window.prompt("Refund reason");
+    const reason = await prompt({
+      title: "Refund reason",
+      description: "Enter the reason to include with this refund record.",
+      variant: "warning",
+      field: { name: "reason", label: "Reason", type: "textarea", required: true },
+    });
     if (!reason) return;
     const already = invoice.refunds
       .filter((refundEntry) => refundEntry.paymentId === paymentId)
@@ -490,7 +547,12 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       setError("This payment has no refundable balance.");
       return;
     }
-    const value = window.prompt(`Refund amount (up to ₹${refundable.toFixed(2)})`);
+    const value = await prompt({
+      title: "Refund amount",
+      description: `Enter an amount up to ₹${refundable.toFixed(2)}.`,
+      variant: "warning",
+      field: { name: "amount", label: "Amount (₹)", type: "number", min: 0.01, max: refundable, step: "any", required: true },
+    });
     if (!value) return;
     const refundAmount = Number(value);
     if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > refundable) {
@@ -516,6 +578,9 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The new refund key could not be saved.");
+    }
+    } finally {
+      refundPromptRef.current = false;
     }
   }
 
@@ -840,18 +905,18 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                             type="button"
                             className="billing-secondary"
                             disabled={busy || invoice.outstandingAmount <= 0}
-                            onClick={() => {
-                              const value = window.prompt(
-                                "Adjustment amount (positive or negative)",
-                              );
-                              const reason = window.prompt("Reason for adjustment");
-                              if (value && reason) {
-                                void act(
-                                  () => addAdjustment(invoice.id, Number(value), reason),
-                                  "Invoice adjustment recorded.",
-                                );
-                              }
-                            }}
+                            onClick={() => void form({
+                              title: "Record invoice adjustment",
+                              description: "Enter the adjustment amount (positive or negative) and the reason.",
+                              variant: "warning",
+                              fields: [
+                                { name: "amount", label: "Adjustment amount (₹)", type: "number", step: "any", required: true },
+                                { name: "reason", label: "Reason", type: "textarea", required: true },
+                              ],
+                            }, (values) => act(
+                              () => addAdjustment(invoice.id, Number(values.amount), values.reason),
+                              "Invoice adjustment recorded.",
+                            ))}
                           >
                             Adjustment
                           </button>
@@ -1028,17 +1093,24 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                           ? selected.checkoutBlockers.join(" ")
                           : undefined
                       }
-                      onClick={() => {
-                        if (window.confirm("Complete checkout for this encounter?")) {
-                          void act(
-                            async () => {
-                              await completeCheckout(invoice.id);
-                              setSelected((current) => current ? { ...current, checkoutStatus: "COMPLETE" } : current);
-                            },
-                            "Checkout completed.",
-                          );
-                        }
-                      }}
+                      onClick={() => void confirm({
+                        title: "Complete checkout for this encounter?",
+                        description: "This marks the encounter checkout as complete after confirming the payment and invoice are settled.",
+                        variant: "confirmation",
+                        details: [
+                          { label: "Patient", value: selected.patientName },
+                          { label: "Visit ID", value: `#${selected.patientVisitId}` },
+                          { label: "Invoice", value: invoice.invoiceNumber },
+                        ],
+                        confirmLabel: "Complete checkout",
+                        busyLabel: "Completing checkout…",
+                      }, async () => act(
+                        async () => {
+                          await completeCheckout(invoice.id);
+                          setSelected((current) => current ? { ...current, checkoutStatus: "COMPLETE" } : current);
+                        },
+                        "Checkout completed.",
+                      ))}
                     >
                       Complete checkout
                     </button>

@@ -1,0 +1,66 @@
+﻿:root { font-family: system-ui, sans-serif; color: #291e37; background: #f6f4f9; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.review { max-width: 1440px; margin: auto; padding: 28px clamp(14px, 3vw, 44px); }
+.review-header p, .organ-heading p, footer { color: #625971; }
+.review-header h1 { font-size: clamp(26px, 4vw, 44px); letter-spacing: -.04em; margin: 4px 0 8px; }
+.review-header p { margin: 0; }
+.review-header .brand { font-size: .9rem; font-weight: 700; color: #513094; }
+.choices { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; margin: 23px 0 16px; }
+nav, .camera-tools, .structure-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+button, select { font: inherit; min-height: 42px; border: 1px solid #dbd3e8; border-radius: 8px; padding: 7px 11px; color: #382550; background: white; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: #7855b6; background: #f5efff; }
+button[aria-pressed=true], button.primary { color: white; background: #5c359c; border-color: #5c359c; }
+button[aria-pressed=true]:hover, button.primary:hover { color: white; background: #4e2b89; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #8754d2; outline-offset: 3px; }
+.organ-heading h2 { margin: 0 0 3px; font-size: 22px; }
+.organ-heading p { margin: 0 0 12px; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 275px); gap: 12px; }
+.viewport { position: relative; overflow: hidden; isolation: isolate; min-height: 460px; height: clamp(460px, 63vh, 780px); background: radial-gradient(ellipse at 49% 39%, #fbf9fb 1%, #e6dfed 95%); border: 1px solid #dcd4e6; border-radius: 14px; }
+.viewport:fullscreen, .viewport.expanded { height: 100dvh; width: 100vw; border: 0; border-radius: 0; }
+.viewport.expanded { position: fixed; inset: 0; z-index: 10; }
+.surface { position: absolute; inset: 0; }
+.surface canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.surface canvas:focus-visible { outline-offset: -4px; }
+.camera-tools { position: absolute; left: 10px; bottom: 10px; right: 10px; pointer-events: none; }
+.camera-tools button { pointer-events: auto; }
+.mesh-label { position: absolute; z-index: 1; transform: translate(-50%, -115%); background: #322048; color: white; padding: 6px 9px; border-radius: 7px; font-size: 13px; pointer-events: none; max-width: 42%; text-align: center; }
+.stage-message { position: absolute; inset: 0; padding: 18px; display: grid; place-content: center; justify-items: center; gap: 10px; background: #f5f0f8dd; }
+.stage-message img { width: min(160px, 45vw); }
+.stage-message progress { accent-color: #5c359c; }
+.structure-panel { background: white; border: 1px solid #e4dcee; padding: 15px; border-radius: 14px; display: flex; flex-direction: column; align-self: start; gap: 10px; min-width: 0; }
+.structure-panel h3 { margin: 0 0 4px; }
+.structure-panel select { width: 100%; }
+.structure-panel output { float: right; color: #625971; }
+.structure-panel input { accent-color: #5c359c; }
+.structure-actions button { min-height: 38px; }
+.toggle { display: flex; gap: 7px; align-items: center; min-height: 30px; }
+.gesture { color: #635a71; font-size: .87rem; line-height: 1.5; margin: 2px 0 0; }
+.open-view { min-height: 340px; display: grid; place-items: center; background: #ece5f5; border-radius: 14px; }
+footer { padding-top: 13px; font-size: .85rem; }
+footer a { color: #513094; }
+@media (max-width: 730px) {
+  .review { padding-block: 16px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .viewport { height: 53vh; min-height: 350px; }
+  .choices { gap: 7px; margin-top: 14px; }
+  .camera-tools { gap: 4px; }
+  .camera-tools button { padding-inline: 8px; font-size: .86rem; }
+}
+
+.organ-heading .mode { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: .9rem; }
+.structure-panel input[type=search] { width: 100%; min-height: 42px; border: 1px solid #dbd3e8; border-radius: 8px; padding: 8px 11px; font: inherit; color: #382550; background: #fff; }
+
+.heart-looks { margin: 0 0 8px; }
+.heart-studio { background: radial-gradient(ellipse at 49% 42%, #fbfbfa 4%, #e6e6e7 100%); }
+.heart-views { position: absolute; top: 10px; left: 10px; display: flex; gap: 5px; }
+.heart-views button { min-height: 38px; padding-inline: 10px; }
+.heart-legend { display: flex; flex-wrap: wrap; gap: 5px 10px; margin: 0; color: #625971; font-size: .8rem; }
+.heart-legend span::before { content: ''; display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: .35em; background: var(--tissue-color); }
+.legend-arteries { --tissue-color: #a54853; }
+.legend-veins { --tissue-color: #536e9c; }
+.legend-pulmonary { --tissue-color: #7770a4; }
+.legend-valves { --tissue-color: #e0bc83; }
+.legend-coronary { --tissue-color: #cf8755; }

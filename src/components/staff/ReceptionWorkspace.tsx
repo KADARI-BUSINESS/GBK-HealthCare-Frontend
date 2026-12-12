@@ -111,7 +111,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
   }, [view]);
 
   useEffect(() => {
-    leaveGuardRef.current = () => !checkIn && !workspace.current?.querySelector("dialog[open]");
+    leaveGuardRef.current = async () => !checkIn && !workspace.current?.querySelector("dialog[open]");
     return () => { leaveGuardRef.current = null; };
   }, [checkIn, leaveGuardRef]);
 

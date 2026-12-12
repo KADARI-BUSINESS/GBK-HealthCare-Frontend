@@ -1,0 +1,51 @@
+{
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.108",
+    "revision": "@5ff9b21a37fbc784561076fb23670ae4694bb605",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.84"
+  },
+  "rendererMode": "quality",
+  "forcedSwiftShader": false,
+  "gpu": {
+    "devices": [
+      {
+        "vendorString": "",
+        "deviceString": "AMD Radeon(TM) Graphics",
+        "driverVersion": "31.0.12044.3"
+      },
+      {
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1650",
+        "driverVersion": "32.0.15.9227"
+      },
+      {
+        "vendorString": "",
+        "deviceString": "Microsoft Basic Render Driver",
+        "driverVersion": "10.0.26100.10248"
+      }
+    ],
+    "glRenderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.12044.3)",
+    "glVendor": "Google Inc. (AMD)",
+    "webgl": "disabled_off"
+  },
+  "profiles": {
+    "desktop": {
+      "width": 1600,
+      "height": 1000,
+      "deviceScaleFactor": 1,
+      "mobile": false
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 2,
+      "mobile": true
+    }
+  },
+  "rows": [],
+  "checks": [
+    "WebGL disabled: static preview appears and the comparison page stays usable"
+  ]
+}
