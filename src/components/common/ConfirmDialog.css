@@ -469,3 +469,24 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* Native top-layer host for confirmations launched from the billing drawer. */
+.billing-confirm-native-layer {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: inherit;
+  box-shadow: none;
+}
+.billing-confirm-native-layer::backdrop { background: transparent; }
+.billing-confirm-native-layer .confirm-dialog-overlay { box-sizing: border-box; overflow: auto; }

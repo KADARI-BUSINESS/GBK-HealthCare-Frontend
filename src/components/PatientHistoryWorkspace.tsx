@@ -1,6 +1,8 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import DatePicker from "./common/DatePicker";
 import PatientClinicalReportEmail from "./PatientClinicalReportEmail";
+import VisitClinicalHistory from "./VisitClinicalHistory";
+import { recordedVisitVitals, type VisitClinicalHistory as ClinicalHistory } from "./visitHistoryData";
 
 export type Patient = {
   id: number;
@@ -36,6 +38,7 @@ export type PatientVisit = {
   diagnosis?: string | null;
   treatmentPlan?: string | null;
   createdAt?: string | null;
+  clinicalHistory?: ClinicalHistory;
 };
 
 export type PatientFollowUp = {
@@ -93,27 +96,27 @@ const vitalMetrics: VitalMetric[] = [
     label: "Blood pressure",
     unit: "mmHg",
     series: [
-      { id: "systolic", label: "Systolic", color: "#7047D7", getValue: (visit) => visit.bpSystolic },
-      { id: "diastolic", label: "Diastolic", color: "#1C7F8C", getValue: (visit) => visit.bpDiastolic },
+      { id: "systolic", label: "Systolic", color: "#7047D7", getValue: (visit) => recordedVisitVitals(visit).systolic },
+      { id: "diastolic", label: "Diastolic", color: "#1C7F8C", getValue: (visit) => recordedVisitVitals(visit).diastolic },
     ],
   },
   {
     id: "pulse",
     label: "Pulse",
     unit: "bpm",
-    series: [{ id: "pulse", label: "Pulse", color: "#7047D7", getValue: (visit) => visit.pulseRate }],
+    series: [{ id: "pulse", label: "Pulse", color: "#7047D7", getValue: (visit) => recordedVisitVitals(visit).pulse }],
   },
   {
     id: "temperature",
     label: "Temperature",
     unit: "°F",
-    series: [{ id: "temperature", label: "Temperature", color: "#7047D7", getValue: (visit) => visit.temperature }],
+    series: [{ id: "temperature", label: "Temperature", color: "#7047D7", getValue: (visit) => recordedVisitVitals(visit).temperature }],
   },
   {
     id: "oxygen",
     label: "Oxygen saturation",
     unit: "%",
-    series: [{ id: "oxygen", label: "SpO₂", color: "#7047D7", getValue: (visit) => visit.spo2 }],
+    series: [{ id: "oxygen", label: "SpO₂", color: "#7047D7", getValue: (visit) => recordedVisitVitals(visit).oxygen }],
   },
 ];
 
@@ -413,7 +416,6 @@ function PatientHistoryWorkspace({
                           </div>
                           <div className="patient-visit-statuses">
                             <span className={`follow-up-badge${followUpLoadError ? " is-unavailable" : ""}`}>{followUpLabel(visit.id)}</span>
-                            <span className="patient-history-unavailable" title="Consultation status is not included in the existing patient history response">Consultation status unavailable</span>
                           </div>
                         </div>
                         <div className="patient-visit-highlights">
@@ -445,18 +447,7 @@ function PatientHistoryWorkspace({
                               <div><dt>Treatment plan</dt><dd>{visit.treatmentPlan?.trim() || "Not recorded"}</dd></div>
                               <div><dt>Follow-up assessment</dt><dd>{scheduledFollowUp?.followUpNotes || visit.followUpNotes || "No follow-up assessment notes saved."}</dd></div>
                             </dl>
-                            <div className="patient-history-data-notice">
-                              <span><strong>Patient-reported complaint:</strong> not included in the current patient history response.</span>
-                              <span><strong>Consultation status, assessment, and doctor notes:</strong> not included in the current patient history response.</span>
-                              <span><strong>Nursing intake and allergy details:</strong> not available through the visit-history endpoint.</span>
-                            </div>
-                            <div className="patient-visit-vitals">
-                              {visit.bpSystolic != null || visit.bpDiastolic != null ? <span><small>Blood pressure</small><strong>{visit.bpSystolic ?? "—"}/{visit.bpDiastolic ?? "—"} mmHg</strong></span> : null}
-                              {visit.pulseRate != null ? <span><small>Pulse</small><strong>{visit.pulseRate} bpm</strong></span> : null}
-                              {visit.temperature != null ? <span><small>Temperature</small><strong>{visit.temperature} °F</strong></span> : null}
-                              {visit.spo2 != null ? <span><small>Oxygen saturation</small><strong>{visit.spo2}%</strong></span> : null}
-                              {visit.bpSystolic == null && visit.bpDiastolic == null && visit.pulseRate == null && visit.temperature == null && visit.spo2 == null && <span>No vitals recorded for this visit.</span>}
-                            </div>
+                            <VisitClinicalHistory visit={visit} />
                             {scheduledFollowUp && (
                               <div className="follow-up-readonly-details">
                                 <strong>Scheduled follow-up</strong>
@@ -466,6 +457,13 @@ function PatientHistoryWorkspace({
                                 <p>To reschedule, complete, or cancel this follow-up, open Follow-up Management.</p>
                               </div>
                             )}
+                            {records.filter(record => record !== scheduledFollowUp).map(record => (
+                              <div className="follow-up-readonly-details" key={record.id}>
+                                <strong>Follow-up · {formatDate(record.followUpDate)}</strong>
+                                <p>Status: {record.status.toLowerCase().replace(/_/g, " ")}</p>
+                                {record.followUpNotes && <p>{record.followUpNotes}</p>}
+                              </div>
+                            ))}
                             {isLatest && !scheduledFollowUp && !followUpLoadError && (
                               <div className="follow-up-form">
                                 <h4>Schedule next follow-up</h4>

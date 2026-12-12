@@ -19,7 +19,7 @@ const server = createServer((request, response) => {
   const file = assetPath ? pathname.slice(1) : 'index.html';
   const contentType = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[extname(file)];
   try {
-    const content = readFileSync(join(process.cwd(), 'dist', file));
+    const content = readFileSync(join(process.env.GBK_BROWSER_BUILD || join(process.cwd(), 'dist'), file));
     response.writeHead(200, { 'Content-Type': contentType }).end(content);
   } catch {
     response.writeHead(404).end();
@@ -180,7 +180,7 @@ const transformationMocks = function transformationMocks() {
  const dims=stage==='doctor-patient-records'
    ? [[1920,1080,'wide'],[1536,864,'large-desktop'],[1440,900,'desktop'],[1366,768,'laptop'],[820,900,'tablet'],[390,844,'mobile']]
    : [[1920,1080,'wide'],[1440,900,'desktop'],[1366,768,'laptop'],[820,900,'tablet'],[390,844,'mobile']];
- const report=stage==='directory-after'
+ const report=process.env.GBK_BROWSER_REPORT || (stage==='directory-after'
    ? join(process.cwd(),'reports','staff-phase-4','after')
    : stage==='staff-phase-6'
      ? join(process.cwd(),'reports','staff-phase-6','final')
@@ -190,7 +190,7 @@ const transformationMocks = function transformationMocks() {
          ? join(process.cwd(),'reports','doctor-follow-ups-styling','after')
        : stage==='doctor-patient-records'
          ? join(process.cwd(),'reports','doctor-patient-records')
-       : join(process.cwd(),'reports',stage==='doctor-portal' ? 'doctor-portal' : stage==='visual' ? 'visual-review' : 'autonomous-review',stage==='visual' || stage==='doctor-portal' ? 'after' : stage);
+       : join(process.cwd(),'reports',stage==='doctor-portal' ? 'doctor-portal' : stage==='visual' ? 'visual-review' : 'autonomous-review',stage==='visual' || stage==='doctor-portal' ? 'after' : stage));
  require('node:fs').mkdirSync(report,{recursive:true});
  const results=[];
  async function wait(expression){
@@ -200,7 +200,11 @@ const transformationMocks = function transformationMocks() {
  async function view(name,query){
    const rendered=await wait('Boolean(document.querySelector('+JSON.stringify(query)+')?.getClientRects().length)');
    if(!rendered){results.push({name,rendered:false});return;}
-   if(stage==='doctor-patient-records' && name!=="doctor-patient-records-directory") await evaluate('document.querySelector('+JSON.stringify(query)+')?.scrollIntoView({block:"start"});true');
+   if(stage==='doctor-patient-records' && name!=="doctor-patient-records-directory") await evaluate(`(() => {
+     const node = document.querySelector(${JSON.stringify(query)});
+     node.style.scrollMarginTop = "84px";
+     node.scrollIntoView({block:"start"});
+   })()`);
    await pause(350);
    for(const [width,height,device] of dims){
     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
@@ -287,6 +291,79 @@ const transformationMocks = function transformationMocks() {
    })()`);
    assert.ok(await tap('.app-sidebar button','Patient Records'));
    assert.ok(await wait('document.querySelector(".records-summary-card strong")?.textContent.trim()==="23" && document.querySelector(".records-table tbody tr")?.id==="patient-record-9"'));
+   const historyVerification = process.env.GBK_VISIT_HISTORY_CHECK;
+   if (historyVerification) {
+     await evaluate(`(() => {
+       const fixture = window.patientRecordsFixture;
+       const details = { patientReportedComplaints: "Synthetic original complaint", consultationStatus: "SIGNED",
+         checkoutStatus: "COMPLETE", assessment: "Synthetic assessment", doctorNotes: "Synthetic doctor notes",
+         nurseName: "Fixture Nurse", nursingIntakePending: false, prescriptions: [], investigations: [] };
+       const intake = { recordId: 701, revision: 2, recordedAt: "2026-03-22T10:30:00", signedAt: "2026-03-22T10:30:00",
+         bpSystolic: 120, bpDiastolic: 80, pulseRate: 76, temperatureC: 37, respiratoryRate: 18, oxygenSaturation: 98,
+         heightCm: 170, weightKg: 68, bmi: 23.53, nursingNotes: "Synthetic nursing note",
+         medicationReconciliation: null, allergies: "Synthetic allergy note" };
+       for (const visit of fixture.visits) {
+         Object.assign(visit, {temperature:null,pulseRate:null,spo2:null,bpSystolic:null,bpDiastolic:null});
+         if (${JSON.stringify(historyVerification)} === 'after') visit.clinicalHistory = {
+           ...details, nursingIntake: visit.id === 603 ? intake : visit.id === 602
+             ? {...intake, recordId: 702, pulseRate: 88, respiratoryRate: null, weightKg: null, temperatureC: null,
+                 recordedAt: "2026-01-12T10:00:00", signedAt: "2026-01-12T10:00:00"} : null,
+           prescriptions: visit.id === 603 ? [{id: 801, patientVisitId: 603, revision: 1, signedAt: "2026-03-22T11:00:00",
+             notes: null, items: [{id: 802, medicineName: "Fixture medication", dosage: "Fixture dosage", route: "Fixture route",
+               frequency: "Fixture frequency", duration: null, quantity: null, instructions: null, startDate: null}]}] : [],
+           investigations: visit.id === 603 ? [{id: 803, patientVisitId: 603, name: "Fixture investigation",
+             status: "COMPLETED", type: "LAB", indication: null}] : []
+         };
+       }
+     })()`);
+     await evaluate('document.querySelector(".records-history-button").click();true');
+     assert.ok(await wait('Boolean(document.querySelector("#visit-record-603 .patient-visit-details-toggle"))'));
+     await evaluate('document.querySelector("#visit-record-603 .patient-visit-details-toggle").click();true');
+     if (historyVerification === "before") {
+       assert.ok(await wait('document.querySelector("#patient-visit-details-603").textContent.includes("No vitals recorded for this visit")'));
+       await view("visit-vitals-before", "#patient-visit-details-603");
+       return;
+     }
+     assert.ok(await wait('document.querySelector("#patient-visit-details-603")?.textContent.includes("76 bpm")'));
+     assert.ok(await evaluate('document.querySelector("#patient-visit-details-603").textContent.includes("Fixture Nurse") && document.querySelector("#patient-visit-details-603").textContent.includes("98.6 °F") && document.querySelector("#patient-visit-details-603").textContent.includes("Synthetic allergy note")'));
+     await view("visit-vitals-after", "#patient-visit-details-603 .visit-clinical-history");
+     assert.ok(await evaluate('document.querySelector("#patient-visit-details-603").textContent.includes("Fixture medication") && document.querySelector("#patient-visit-details-603").textContent.includes("Fixture investigation")'));
+     await evaluate('document.querySelector("#visit-record-602 .patient-visit-details-toggle").click();true');
+     assert.ok(await wait('document.querySelector("#patient-visit-details-602")?.textContent.includes("88 bpm") && document.querySelector("#patient-visit-details-602")?.textContent.includes("Not recorded") && !document.querySelector("#patient-visit-details-602")?.textContent.includes("76 bpm")'));
+     await evaluate('document.querySelector("#visit-record-601 .patient-visit-details-toggle").click();true');
+     assert.ok(await wait('document.querySelector("#patient-visit-details-601")?.textContent.includes("No vitals recorded for this visit")'));
+     await evaluate('document.querySelector(".records-back-button").click();true');
+     await evaluate('window.patientRecordsFixture.failVisits=true;document.querySelector(".records-history-button").click();true');
+     assert.ok(await wait('document.querySelector(".patient-history-state-error")?.textContent.includes("503")'));
+     await evaluate('document.querySelector(".patient-history-state-error button").click();true');
+     assert.ok(await wait('Boolean(document.querySelector("#visit-record-603 .patient-visit-details-toggle"))'));
+     await evaluate('document.querySelector("#visit-record-603 .patient-visit-details-toggle").click();true');
+     assert.ok(await wait('document.querySelector("#patient-visit-details-603")?.textContent.includes("76 bpm")'));
+     const persistedVisits = await evaluate("window.patientRecordsFixture.visits");
+     await call("Page.addScriptToEvaluateOnNewDocument", {source: `(() => {
+       const base = window.fetch;
+       window.fetch = (input, init) => {
+         const path = new URL(input, location.href).pathname;
+         if (path === "/api/patients/paged") return Promise.resolve(Response.json({
+           content: [{id:9, fullName:"Asha Patel", age:34, gender:"Female", phone:null, visitDate:"2024-12-01", doctor:"Fixture Doctor"}],
+           totalElements:1, totalPages:1, size:10, number:0, first:true, last:true
+         }));
+         if (path === "/api/patients/9/visits") return Promise.resolve(Response.json(${JSON.stringify(persistedVisits)}));
+         return base(input, init);
+       };
+     })();`});
+     await call("Page.reload");
+     assert.ok(await wait('Boolean(document.querySelector(".app-sidebar button"))'));
+     assert.ok(await tap('.app-sidebar button','Patient Records'));
+     assert.ok(await wait('Boolean(document.querySelector(".records-history-button"))'));
+     await evaluate('document.querySelector(".records-history-button").click();true');
+     assert.ok(await wait('Boolean(document.querySelector("#visit-record-603 .patient-visit-details-toggle"))'));
+     await evaluate('document.querySelector("#visit-record-603 .patient-visit-details-toggle").click();true');
+     assert.ok(await wait('document.querySelector("#patient-visit-details-603")?.textContent.includes("76 bpm")'));
+     assert.ok(results.every(item => item.rendered && !item.overflow));
+     writeFileSync(join(report, "history-verification.json"), JSON.stringify(results, null, 2));
+     return;
+   }
    assert.ok(await evaluate('document.querySelector(".records-list-heading")?.textContent.includes("1–10 of 23 matching patients") && document.querySelectorAll(".records-table tbody tr[id^=patient-record-]").length===10'));
    await evaluate(`(() => {
      URL.createObjectURL=()=>"blob:synthetic";
@@ -376,7 +453,7 @@ const transformationMocks = function transformationMocks() {
    await evaluate('document.querySelector(".patient-visit-details-toggle").click();true');
    assert.ok(await wait('document.querySelector(".patient-visit-details")?.textContent.includes("Routine follow-up")'));
    await view("doctor-patient-history-expanded-visit",".patient-visit-details");
-   assert.ok(await evaluate('document.querySelector(".patient-visit-details")?.textContent.includes("Patient-reported complaint: not included") && !document.querySelector(".patient-visit-details")?.textContent.includes("Synthetic original check-in complaint")'));
+   assert.ok(await evaluate('document.querySelector(".patient-visit-details")?.textContent.includes("Recorded Vital Signs") && !document.querySelector(".patient-visit-details")?.textContent.includes("Synthetic original check-in complaint")'));
    await tap(".patient-history-tablist button","Vitals");
    assert.ok(await wait('Boolean(document.querySelector(".patient-vital-chart")) && document.querySelectorAll(".patient-vital-controls button").length===4'));
    assert.ok(await evaluate('document.querySelector(".patient-vital-table")?.textContent.includes("Not recorded") && document.querySelectorAll(".patient-vital-point").length===5'));

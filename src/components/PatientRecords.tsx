@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE_URL, FOLLOW_UP_API_URL, PATIENT_API_URL } from "../config/api";
 import { authenticatedFetch } from "../auth/session";
+import { isVisitClinicalHistory } from "./visitHistoryData";
 import { notifyDashboardStatsChanged } from "../dashboardStatsCache";
 import "./PatientRecords.css";
 import "./PatientRecordsCalendar.css";
@@ -129,7 +130,8 @@ function isPatientVisit(value: unknown): value is PatientVisit {
     && Number.isSafeInteger(visit.visitNumber) && (visit.visitNumber ?? 0) > 0
     && isNullableString(visit.visitDate)
     && textFields.every((field) => visit[field] === undefined || isNullableString(visit[field]))
-    && measurementFields.every((field) => isNullableMeasurement(visit[field]));
+    && measurementFields.every((field) => isNullableMeasurement(visit[field]))
+    && (visit.clinicalHistory === undefined || isVisitClinicalHistory(visit.clinicalHistory, visit.id!));
 }
 
 function isPatientFollowUp(value: unknown): value is PatientFollowUp {

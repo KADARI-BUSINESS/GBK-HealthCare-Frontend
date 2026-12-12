@@ -1,0 +1,6 @@
+{
+  "checks": [],
+  "timezone": "America/Los_Angeles",
+  "fixtures": "synthetic",
+  "browser": "Chrome"
+}

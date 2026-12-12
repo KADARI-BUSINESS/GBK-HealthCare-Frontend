@@ -1,4 +1,5 @@
 .follow-up-management {
+  container-type: inline-size;
   color: #172033;
   font-family: inherit;
 }
@@ -182,13 +183,63 @@
   border-bottom: 0;
 }
 
-.follow-up-management .follow-up-col--patient { width: 17%; color: #202a3d; font-weight: 650; }
-.follow-up-management .follow-up-col--patient-id { width: 10%; font-variant-numeric: tabular-nums; }
-.follow-up-management .follow-up-col--previous-visit { width: 13%; font-variant-numeric: tabular-nums; }
-.follow-up-management .follow-up-col--follow-up-date { width: 14%; font-variant-numeric: tabular-nums; }
-.follow-up-management .follow-up-col--notes { width: 25%; overflow-wrap: anywhere; white-space: normal; }
+.follow-up-management .follow-up-col--patient { width: 16%; color: #202a3d; font-weight: 650; overflow-wrap: anywhere; }
+.follow-up-management .follow-up-col--patient-id { width: 9%; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.follow-up-management .follow-up-col--previous-visit { width: 12%; }
+.follow-up-management .follow-up-col--follow-up-date { width: 13%; }
+.follow-up-management .follow-up-col--notes { width: 23%; overflow-wrap: anywhere; white-space: normal; }
 .follow-up-management .follow-up-col--status { width: 12%; }
-.follow-up-management .follow-up-col--actions { width: 9%; text-align: center; }
+.follow-up-management .follow-up-col--actions { width: 15%; text-align: right; }
+
+.follow-up-date-text { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.follow-up-notes-preview {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.follow-up-notes-preview span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.follow-up-notes-preview:hover span { text-decoration: underline; }
+.follow-up-notes-preview svg, .follow-up-edit-button svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.follow-up-full-notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.follow-up-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.follow-up-edit-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid var(--color-primary-border, #d7cafa);
+  border-radius: 9px;
+  background: var(--color-primary-light, #f5f0ff);
+  color: var(--color-primary, #5933bf);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.follow-up-edit-button:hover:not(:disabled) { border-color: var(--color-primary, #7047d7); }
+.follow-up-edit-button:disabled { cursor: wait; opacity: .6; }
+.follow-up-edit-button:focus-visible, .follow-up-notes-preview:focus-visible {
+  outline: 2px solid var(--color-primary, #7047d7);
+  outline-offset: 2px;
+}
+.follow-up-row-actions .follow-up-kebab-trigger { flex: 0 0 34px; width: 34px; height: 36px; }
 
 .follow-up-management .follow-up-badge {
   display: inline-flex;
@@ -344,7 +395,7 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@media (max-width: 600px) {
+@container (max-width: 720px) {
   .follow-up-management .follow-up-toolbar {
     flex-wrap: wrap;
     gap: 8px;
@@ -414,6 +465,14 @@
     color: #202a3d;
     text-align: left;
   }
+  .follow-up-management .records-table tbody td:is(.follow-up-col--patient-id, .follow-up-col--previous-visit, .follow-up-col--follow-up-date, .follow-up-col--status) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .follow-up-management .records-table tbody td:is(.follow-up-col--patient-id, .follow-up-col--previous-visit, .follow-up-col--follow-up-date, .follow-up-col--status)::before {
+    width: 100%;
+  }
   .follow-up-management .records-table tbody td.follow-up-col--notes {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -426,6 +485,8 @@
     justify-content: flex-end;
     border-bottom: 0;
   }
+  .follow-up-row-actions .follow-up-kebab-trigger, .follow-up-edit-button { min-height: 44px; }
+  .follow-up-notes-preview { min-height: 36px; }
   .follow-up-management .records-table tbody td:only-child {
     display: grid;
     justify-content: center;
@@ -434,8 +495,43 @@
   .follow-up-management .records-table tbody td:only-child::before {
     content: none;
   }
+}
+
+.confirm-dialog.edit-follow-up-dialog {
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  padding: clamp(16px, 4vw, 30px);
+}
+.edit-follow-up-dialog .confirm-dialog__actions { flex-direction: row; }
+.edit-follow-up-dialog:not(.confirm-dialog--success) .confirm-dialog__hero { grid-template-columns: minmax(0, 1fr); }
+.edit-follow-up-dialog .confirm-dialog__actions > button { min-height: 44px; }
+.edit-follow-up-dialog .confirm-dialog__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.edit-follow-up-fields { display: grid; gap: 16px; }
+.edit-follow-up-fields label { display: block; margin-bottom: 7px; color: #30294f; font-size: .85rem; font-weight: 700; }
+.edit-follow-up-fields label span { color: #666079; font-weight: 450; }
+.edit-follow-up-fields textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 104px;
+  resize: vertical;
+  padding: 11px 12px;
+  border: 1px solid #e2def2;
+  border-radius: 12px;
+  background: #fff;
+  color: #30294f;
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.edit-follow-up-fields textarea:focus-visible { outline: 2px solid var(--color-primary, #7047d7); outline-offset: 2px; }
+.edit-follow-up-fields textarea:disabled { opacity: .65; }
+
+@media (max-width: 600px) {
   .follow-up-action-menu { width: 200px; }
   .follow-up-success-toast { right: 16px; bottom: 16px; }
+  .edit-follow-up-dialog .confirm-dialog__actions > button { width: auto; flex: 1; padding-inline: 10px; }
+  .edit-follow-up-dialog .confirm-dialog__detail { min-width: 0; padding: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

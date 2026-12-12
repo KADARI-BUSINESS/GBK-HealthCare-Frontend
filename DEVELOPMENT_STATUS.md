@@ -340,3 +340,19 @@ The [Phase 2 report](reports/premium-anatomy-phase-2/README.md) links four high-
 The standalone prototype now has a high-quality heart material pass, structure search, on-demand rendering, adaptive motion resolution, tissue-group consolidation and a shadow-free performance mode. On AMD Radeon hardware, the Phase 2 heart ran at roughly 60 FPS versus 1.6 FPS in the earlier SwiftShader sample. Phase 3 measured 47.1–60.3 FPS in desktop quality mode. Opaque heart draws dropped from 51 to 4 and brain draws from 283 to 2. Physical mobile, clinical review and owner visual approval remain pending.
 
 The [Phase 3 report](reports/premium-anatomy-phase-3/README.md) links benchmark data, six comparison studies, licensing and verification. The kidney candidate showed bilateral artery-to-hilum gaps and the digestive candidate still needs clinical review of its junctions. Both shipped assets and the production application were untouched.
+
+## Doctor Follow-up edit modal and shared calendar
+
+Replaced the inline Doctor Follow-up editor with a Royal Violet modal for the existing scheduled, unlinked follow-up update. It preserves the draft on failure and shows the shared illustrated success confirmation after a successful API response. Follow-up dates display as date-only values, notes truncate with a full-text dialog, and responsive rows retain filters, Refresh and Columns. The picker uses viewport-aware top-layer positioning and the Patient History stylesheet no longer duplicates calendar rules.
+
+Verified desktop and mobile success, failure, retry, duplicate-submit protection, cancel, filters, columns, keyboard calendar controls, outside-click dismissal and the shared Patient History date limit with synthetic data. TypeScript, ESLint, all 47 Node tests and the production build passed. The existing model-viewer chunk-size advisory remains. See [the follow-up editor report](reports/doctor-follow-up-editor/README.md) for before-and-after captures, root causes and the file list.
+
+## Doctor visit clinical history and missing Nursing vitals
+
+The old visit history read legacy visit fields and omitted the signed Nursing snapshot. The existing authorized history endpoint now batches visit-scoped clinical reads and returns the latest signed handoff revision. Doctor Patient History uses the handoff for vital cards and trends, retains legacy measurements, and distinguishes incomplete, pending, failed, and confirmed empty data. The read path adds no schema changes.
+
+TypeScript, ESLint, 47 frontend tests, 92 targeted offline backend tests, and production build passed. Synthetic Chrome captures and verification are in [the clinical history report](reports/doctor-visit-clinical-history/README.md). Local MySQL verification remains blocked by the unavailable test database credential. No real encounter was queried or changed.
+
+## Historical vitals live verification - 12 December 2026
+
+Local port 5000 is served by Java PID 32328, started at 11:29. The checkout's history service class was compiled at 14:37 and the packaged JAR predates this change. Process inspection could not verify the running profile or datasource catalog. An authenticated Patient History request, restart and browser capture remain pending a verified local launch using the existing authorized IntelliJ credentials. This check used the owner's SQL findings without rerunning the query. The offline implementation and test results are recorded in the [visit history report](reports/doctor-visit-clinical-history/README.md).

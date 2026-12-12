@@ -13,6 +13,7 @@ export type ConfirmDialogDetail = {
 
 type ConfirmDialogProps = {
   open: boolean;
+  className?: string;
   title: string;
   description: string;
   eyebrow?: string;
@@ -26,6 +27,7 @@ type ConfirmDialogProps = {
   confirmLabel?: string;
   confirmIcon?: ReactNode;
   busy?: boolean;
+  confirmDisabled?: boolean;
   busyLabel?: string;
   showCancel?: boolean;
   initialFocus?: "cancel" | "confirm";
@@ -63,6 +65,7 @@ function VariantIcon({ variant }: { variant: ConfirmDialogVariant }) {
 
 function ConfirmDialog({
   open,
+  className,
   title,
   description,
   eyebrow = "PLEASE CONFIRM",
@@ -76,6 +79,7 @@ function ConfirmDialog({
   confirmLabel = "Confirm",
   confirmIcon,
   busy = false,
+  confirmDisabled = false,
   busyLabel = "Processing…",
   showCancel = true,
   initialFocus = "cancel",
@@ -88,6 +92,12 @@ function ConfirmDialog({
   const descriptionId = useId();
   const errorId = useId();
   const dialogRef = useRef<HTMLElement>(null);
+  // Billing uses a native modal dialog. A body portal alone cannot appear
+  // above its top layer. Keep this choice for the lifetime of this request.
+  const [useNativeLayer] = useState(() =>
+    typeof document !== "undefined" && Boolean(document.querySelector("dialog.patient-billing-drawer[open]")),
+  );
+  const nativeLayerRef = useRef<HTMLDialogElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const busyRef = useRef(busy);
@@ -135,6 +145,8 @@ function ConfirmDialog({
     previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+    const nativeLayer = nativeLayerRef.current;
+    if (nativeLayer && !nativeLayer.open) nativeLayer.showModal();
     const previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     (initialFocusRef?.current
@@ -175,6 +187,7 @@ function ConfirmDialog({
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousBodyOverflow;
+      if (nativeLayer?.open) nativeLayer.close();
       if (previouslyFocusedRef.current?.isConnected) previouslyFocusedRef.current.focus();
       previouslyFocusedRef.current = null;
     };
@@ -189,7 +202,7 @@ function ConfirmDialog({
   }
 
   function confirm() {
-    if (busyRef.current || closingRef.current || confirmPendingRef.current) return;
+    if (busyRef.current || confirmDisabled || closingRef.current || confirmPendingRef.current) return;
     confirmPendingRef.current = true;
     try {
       onConfirm();
@@ -201,15 +214,15 @@ function ConfirmDialog({
 
   if (!present) return null;
 
-  return createPortal(
+  const content = (
     <div className={`confirm-dialog-overlay${exiting ? " is-closing" : ""}`}>
       <section
         ref={dialogRef}
-        className={`confirm-dialog confirm-dialog--${variant}${exiting ? " is-closing" : ""}`}
-        role={role}
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={error ? `${descriptionId} ${errorId}` : descriptionId}
+        className={`confirm-dialog confirm-dialog--${variant}${className ? ` ${className}` : ""}${exiting ? " is-closing" : ""}`}
+        role={useNativeLayer ? undefined : role}
+        aria-modal={useNativeLayer ? undefined : true}
+        aria-labelledby={useNativeLayer ? undefined : titleId}
+        aria-describedby={useNativeLayer ? undefined : error ? `${descriptionId} ${errorId}` : descriptionId}
         aria-busy={busy}
         tabIndex={-1}
         onKeyDown={stopDialogKeyPropagation}
@@ -248,7 +261,7 @@ function ConfirmDialog({
             ref={confirmButtonRef}
             type="button"
             className="confirm-dialog__confirm"
-            disabled={busy || exiting}
+            disabled={busy || exiting || confirmDisabled}
             onClick={confirm}
           >
             {busy ? <><span className="confirm-dialog__spinner" aria-hidden="true" />{busyLabel}</>
@@ -256,7 +269,26 @@ function ConfirmDialog({
           </button>
         </div>
       </section>
-    </div>,
+    </div>
+  );
+
+  return createPortal(
+    useNativeLayer ? (
+      <dialog
+        ref={nativeLayerRef}
+        className="billing-confirm-native-layer"
+        role={role}
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={error ? `${descriptionId} ${errorId}` : descriptionId}
+        onCancel={(event) => {
+          // Escape is already handled by the shared confirmation logic.
+          event.preventDefault();
+        }}
+      >
+        {content}
+      </dialog>
+    ) : content,
     document.body,
   );
 }

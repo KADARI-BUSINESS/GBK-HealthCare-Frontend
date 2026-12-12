@@ -68,28 +68,42 @@
   color: #89849e;
 }
 
-.follow-up-date-trigger-action {
-  margin-left: auto;
-  color: var(--color-primary);
-  font-size: 11px;
-  font-weight: 750;
+.gbk-date-trigger-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.follow-up-date-trigger-icon svg { width: 19px; height: 19px; }
+.gbk-date-chevron { flex: 0 0 16px; width: 16px; height: 16px; color: var(--color-primary, #7047d7); }
+
 .follow-up-calendar-popover {
   box-sizing: border-box;
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 1000;
-  width: min(390px, calc(100vw - 40px));
-  max-width: 100%;
-  padding: 18px;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 1250;
+  width: min(352px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px;
   border: 1px solid var(--color-primary-border);
   border-radius: 18px;
   background: #fff;
+  color: #30294f;
+  font-family: inherit;
   box-shadow: 0 18px 48px rgba(43, 32, 91, 0.18);
   animation: follow-up-calendar-enter 160ms ease-out;
+}
+
+.follow-up-calendar-popover.is-inline { position: static; width: 100%; margin-top: 8px; }
+.follow-up-calendar-popover .follow-up-calendar-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .follow-up-calendar-month-selects {
@@ -129,13 +143,6 @@
 .follow-up-calendar-month-selects select:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-.follow-up-calendar-helper {
-  margin: 0 0 14px;
-  color: #89849e;
-  font-size: 11px;
-  line-height: 1.5;
 }
 
 @keyframes follow-up-calendar-enter {
@@ -179,10 +186,6 @@
     padding: 9px;
   }
 
-  .follow-up-date-trigger-action {
-    font-size: 10px;
-  }
-
   .follow-up-calendar-weekdays,
   .follow-up-calendar-grid { gap: 3px; }
   .follow-up-calendar-day { border-radius: 8px; font-size: 11px; }
@@ -196,6 +199,7 @@
 
 .calendar-nav-button {
   display: grid;
+  flex: 0 0 auto;
   width: 36px;
   height: 36px;
   place-items: center;
@@ -238,8 +242,9 @@
 .follow-up-calendar-day {
   display: grid;
   min-width: 0;
-  aspect-ratio: 1 / 1;
+  min-height: 37px;
   place-items: center;
+  padding: 0;
   border: 1px solid transparent;
   border-radius: 11px;
   background: #fff;
@@ -261,7 +266,7 @@
 }
 
 .follow-up-calendar-day.is-outside-month {
-  color: #b9b5c7;
+  color: #77718b;
 }
 
 .follow-up-calendar-day.is-today:not(.is-selected) {
