@@ -9,6 +9,7 @@ import { staffTaskUrl, type ReceptionTask } from "./staffTasks";
 import { checkInReceiptSlot } from "../../api/receptionCheckInAttempt";
 import type { ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 import "./ReceptionWorkspace.css";
+import "./ReceptionPremium.css";
 import {
   getReceptionCheckInReceipt,
   getReceptionDoctors,
@@ -63,11 +64,21 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
   const workspace = useRef<HTMLElement>(null);
   const [followUpRevision, setFollowUpRevision] = useState(0);
   const [search, setSearch] = useState("");
+  const searchWork = useRef({ revision: 0, timer: undefined as number | undefined });
   const [patientSearch, setPatientSearch] = useState<
     | { status: "idle" | "loading" }
     | { status: "error"; message: string }
     | { status: "ready"; results: ReceptionPatient[] }
   >({ status: "idle" });
+  const [previousView, setPreviousView] = useState(view);
+  if (previousView !== view) {
+    setPreviousView(view);
+    setPatientSearch({ status: "idle" });
+  }
+  useEffect(() => {
+    const work = searchWork.current;
+    return () => { window.clearTimeout(work.timer); work.revision++; };
+  }, [view]);
   const [checkIn, setCheckIn] = useState<{
     patient: CheckInPatient | null;
     trigger: HTMLElement;
@@ -124,17 +135,32 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     });
   }
 
-  async function submitSearch(event?: FormEvent<HTMLFormElement>) {
+  async function submitSearch(event?: FormEvent<HTMLFormElement>, value = search) {
     event?.preventDefault();
-    const query = search.trim();
-    if (checkIn || patientSearch.status === "loading" || !query) return;
+    window.clearTimeout(searchWork.current.timer);
+    const query = value.trim();
+    if (checkIn || !query) return;
+    const revision = ++searchWork.current.revision;
     setPatientSearch({ status: "loading" });
     try {
-      setPatientSearch({ status: "ready", results: await searchReceptionPatients(query) });
+      const results = await searchReceptionPatients(query);
+      if (revision === searchWork.current.revision) setPatientSearch({ status: "ready", results });
     } catch (cause) {
+      if (revision !== searchWork.current.revision) return;
       setPatientSearch({ status: "error", message: cause instanceof TypeError
         ? "Could not reach the server. Check your connection and try again."
         : cause instanceof Error ? cause.message : "Patient search failed. Try again." });
+    }
+  }
+
+  function changeSearch(value: string) {
+    window.clearTimeout(searchWork.current.timer);
+    searchWork.current.revision++;
+    setSearch(value);
+    setPatientSearch({ status: "idle" });
+    const query = value.trim();
+    if (/^\\d{5,}$/.test(query) || (!/^\\d+$/.test(query) && query.length >= 3)) {
+      searchWork.current.timer = window.setTimeout(() => void submitSearch(undefined, value), 450);
     }
   }
 
@@ -143,6 +169,8 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     setRecentCheckIns((current) => addRecentCheckIn(current, result, details));
     setPreferredDoctorId(result.assignedDoctorId);
     setCheckIn(null);
+    window.clearTimeout(searchWork.current.timer);
+    searchWork.current.revision++;
     setSearch("");
     setPatientSearch({ status: "idle" });
     void queueRefresh.refresh(true);
@@ -176,14 +204,14 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
   const queueStatusAnnouncement = queue.status === "ready"
     ? `Waiting today, India Standard Time. Nursing: ${queue.counts.waitingForNursing}. Emergency: ${queue.counts.emergencyWaiting}.`
     : queue.status === "loading" ? "Loading queue counts…" : queue.status === "unavailable" ? "Queue counts are currently unavailable." : "";
-  const searchStatus = patientSearch.status === "idle" ? "Look up the patient before creating a new record."
+  const searchStatus = patientSearch.status === "idle" ? "Search first to avoid duplicate patient records."
     : patientSearch.status === "loading" ? "Searching patient records…"
     : patientSearch.status === "ready" && patientSearch.results.length ? `${patientSearch.results.length} ${patientSearch.results.length === 1 ? "patient found" : "patients found"}`
     : patientSearch.status === "ready" ? "No matching patients. Check the search details or select New patient." : "";
-  const successNotice = success && <div className="reception-success">
+  const successNotice = success && <div className="reception-success reception-premium-success">
     <strong>Check-in complete</strong>
     <span>{success.patientName} · Visit #{success.visitNumber} · {success.assignedDoctorName}</span>
-    <small>Queue status at confirmation: {receptionQueueStatusLabel(success.nursingQueueStatus) || "Unavailable"}</small>
+    <small>At check-in: {receptionQueueStatusLabel(success.nursingQueueStatus) || "Unavailable"}</small>
     {onContinueToVitals && Number.isSafeInteger(success.visitId) && success.visitId > 0 &&
       <a className="reception-vitals-link" href={staffTaskUrl("opd-queue").href}
         onClick={(event) => onContinueToVitals(event, success.visitId)}>
@@ -211,20 +239,46 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
 
   return <section ref={workspace} className="reception-workspace" aria-labelledby="staff-task-title">
     <p className="reception-visually-hidden" role="status">{success ? `Check-in complete for ${success.patientName}. Visit ${success.visitNumber}.` : ""}</p>
-    {view === "check-in" && <div className="reception-view reception-check-in">
-      {successNotice}
+    {view === "check-in" && <div className="reception-view reception-check-in reception-premium">
       <header className="reception-command-header">
         <div>
           <time dateTime={clinicDay}>{clinicDateLabel.format(new Date(clinicDay))}</time>
         </div>
         <div className="reception-command-actions">
           <button type="button" className="reception-secondary-button" disabled={queue.status === "loading"} onClick={() => void queueRefresh.refresh()}>Refresh queue</button>
-          <button type="button" className="reception-primary-button" onClick={(event) => setCheckIn({ patient: null, trigger: event.currentTarget })}>
+          <button type="button" className="reception-primary-button" onClick={(event) => { window.clearTimeout(searchWork.current.timer); setCheckIn({ patient: null, trigger: event.currentTarget }); }}>
             <ReceptionIcon name="add" /> New patient
           </button>
         </div>
       </header>
 
+      <section className="reception-queue-summary" aria-labelledby="reception-queue-scope">
+        <p id="reception-queue-scope" className="reception-search-note reception-queue-scope">Today’s nursing queue · IST</p>
+        <p className="reception-visually-hidden" role="status">{queueStatusAnnouncement}</p>
+        <div className="reception-queue-cards">
+          <article>
+            <span className="reception-queue-icon"><ReceptionIcon name="clock" /></span>
+            <div>
+              <h2>Waiting for nursing</h2>
+              <strong>{queue.status === "ready" ? queue.counts.waitingForNursing : "—"}</strong>
+            </div>
+          </article>
+          <article className="is-urgent">
+            <span className="reception-queue-icon"><ReceptionIcon name="priority" /></span>
+            <div>
+              <h2>Emergency</h2>
+              <strong>{queue.status === "ready" ? queue.counts.emergencyWaiting : "—"}</strong>
+            </div>
+          </article>
+        </div>
+        {queue.status === "loading" && <p className="reception-queue-message">Loading queue counts…</p>}
+        {queue.status === "unavailable" && <p className="reception-queue-message">Queue counts are currently unavailable.</p>}
+        {queue.status === "error" && <p className="reception-queue-message is-error" role="alert">Could not load queue counts. Select Refresh queue to try again.</p>}
+        {queue.lastSuccessfulAt && <p className="reception-queue-message">
+          Last successful refresh <time dateTime={queue.lastSuccessfulAt}>{queueRefreshLabel.format(new Date(queue.lastSuccessfulAt))} IST</time>
+        </p>}
+      </section>
+      {successNotice}
       {error && <p className="staff-inline-error" role="alert">{error}</p>}
 
       <section className="reception-panel reception-overview-search"><div className="reception-panel-heading"><h2>Find a patient</h2></div>
@@ -232,12 +286,9 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
           <div>
             <div className="reception-search-control">
               <ReceptionIcon name="search" />
-              <input id="reception-search" ref={searchInput} aria-label="Patient search" value={search} onChange={(event) => {
-                setSearch(event.target.value);
-                setPatientSearch({ status: "idle" });
-              }} placeholder="Patient ID, name or 10-digit mobile" maxLength={120} readOnly={patientSearch.status === "loading"} required />
+              <input id="reception-search" ref={searchInput} aria-label="Patient search" value={search} onChange={(event) => changeSearch(event.target.value)} placeholder="Patient ID, name or 10-digit mobile" maxLength={120} required />
             </div>
-            <button type="submit" disabled={patientSearch.status === "loading"}>{patientSearch.status === "loading" ? "Searching…" : "Search patients"}</button>
+            <button type="submit" disabled={patientSearch.status === "loading"}>{patientSearch.status === "loading" ? "Searching…" : "Search"}</button>
           </div>
         </form>
         <p className={patientSearch.status === "ready" && !patientSearch.results.length ? "reception-empty" : searchStatus ? "reception-search-note" : "reception-visually-hidden"} role="status">{searchStatus}</p>
@@ -251,7 +302,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
               <div>
                 <strong>{patient.fullName}</strong>
                 <span>ID {patient.patientId} · {patient.age} yrs · {patient.gender}</span>
-                <small>{patient.mobileNumber}{patient.email ? ` · ${patient.email}` : ""}</small>
+                <small>{patient.mobileNumber}</small>
               </div>
               <button type="button" className="reception-secondary-button" aria-label={`Check in ${patient.fullName}, patient ID ${patient.patientId}`}
                 onClick={(event) => setCheckIn({ patient, trigger: event.currentTarget })}>Check in</button>
@@ -262,32 +313,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
 
       <ReceptionRecentCheckIns entries={recentCheckIns} />
 
-      <section className="reception-queue-summary" aria-labelledby="reception-queue-scope">
-        <p id="reception-queue-scope" className="reception-search-note reception-queue-scope">Waiting today · IST</p>
-        <p className="reception-visually-hidden" role="status">{queueStatusAnnouncement}</p>
-        <div className="reception-queue-cards">
-          <article>
-            <span className="reception-queue-icon"><ReceptionIcon name="clock" /></span>
-            <div>
-              <h2>Waiting for nursing</h2>
-              <strong>{queue.status === "ready" ? queue.counts.waitingForNursing : "—"}</strong>
-            </div>
-          </article>
-          <article className="is-urgent">
-            <span className="reception-queue-icon"><ReceptionIcon name="priority" /></span>
-            <div>
-              <h2>Emergency waiting for nursing</h2>
-              <strong>{queue.status === "ready" ? queue.counts.emergencyWaiting : "—"}</strong>
-            </div>
-          </article>
-        </div>
-        {queue.status === "loading" && <p className="reception-queue-message">Loading queue counts…</p>}
-        {queue.status === "unavailable" && <p className="reception-queue-message">Queue counts are currently unavailable.</p>}
-        {queue.status === "error" && <p className="reception-queue-message is-error" role="alert">Could not load queue counts. Select Refresh queue to try again.</p>}
-        {queue.lastSuccessfulAt && <p className="reception-queue-message">
-          Last successful refresh <time dateTime={queue.lastSuccessfulAt}>{queueRefreshLabel.format(new Date(queue.lastSuccessfulAt))} IST</time>
-        </p>}
-      </section>
+
 
     </div>}
     {view === "directory" && <div className="reception-view">

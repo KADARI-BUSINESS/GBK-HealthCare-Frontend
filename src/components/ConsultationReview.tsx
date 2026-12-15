@@ -5,17 +5,16 @@ import ConsultationDialog from "./ConsultationDialog";
 import PrescriptionDetails, { RecordedValue } from "./PrescriptionDetails";
 
 const recordFields = [
-  ["chiefComplaints", "Presenting complaints"],
-  ["presentIllness", "History of present illness"],
-  ["generalExamination", "General examination"],
-  ["heartExamination", "Heart examination"],
-  ["lungsExamination", "Lungs examination"],
-  ["abdomenExamination", "Abdominal examination"],
-  ["rectalExamination", "Rectal examination"],
+  ["chiefComplaints", "Patient complaints"],
+  ["generalExamination", "Examination findings"],
   ["diagnosis", "Diagnosis"],
-  ["assessment", "Assessment"],
-  ["treatmentPlan", "Treatment plan and follow-up recommendations"],
-  ["doctorNotes", "Doctor notes"],
+  ["treatmentPlan", "Treatment & advice"],
+] as const satisfies readonly (readonly [keyof ConsultationDraft, string])[];
+const optionalFields = [
+  ["presentIllness", "History of present illness"], ["assessment", "Clinical assessment"],
+  ["heartExamination", "Heart examination"], ["lungsExamination", "Lungs examination"],
+  ["abdomenExamination", "Abdominal examination"], ["rectalExamination", "Rectal examination"],
+  ["doctorNotes", "Additional notes"],
 ] as const satisfies readonly (readonly [keyof ConsultationDraft, string])[];
 
 type Orders = {
@@ -38,15 +37,16 @@ function ReviewOrders({ label, loading, count, children }: {
   </section>;
 }
 
-export default function ConsultationReview({ encounter, draft, vitals, allergies, busy, error, onDismiss, onConfirm }: {
+export default function ConsultationReview({ encounter, draft, vitals, allergies, missingVitals = [], busy, error, onDismiss, onConfirm }: {
   encounter: DoctorOpdQueueItem;
   draft: ConsultationDraft;
   vitals: ReactNode;
   allergies: string | null | undefined;
+  missingVitals?: string[];
   busy: boolean;
   error: string;
   onDismiss: () => void;
-  onConfirm: () => void;
+  onConfirm: (pendingPrescription: boolean) => void;
 }) {
   const [orders, setOrders] = useState<Orders | null>(null);
 
@@ -73,12 +73,15 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
   }, [encounter.queueEntryId]);
 
   const loading = orders === null;
-  const draftPrescriptions = orders?.prescriptions?.some((prescription) => prescription.status === "DRAFT");
+  const draftPrescriptions = orders?.prescriptions?.some((prescription) => prescription.status === "DRAFT") ?? false;
+  const recordedOptional = optionalFields.filter(([key]) => draft[key]?.trim());
+  const missing = recordFields.filter(([key]) => !draft[key]?.trim()).map(([, label]) => label);
+  const ordersUnavailable = !loading && (!orders?.prescriptions || !orders?.investigations || !orders?.referrals);
 
   return <ConsultationDialog title="Review & sign consultation" variant="review" busy={busy} onDismiss={onDismiss}
     actions={<>
       <button type="button" className="button-secondary" disabled={busy} onClick={onDismiss}>Return to editing</button>
-      <button type="button" className="button-primary" disabled={busy || loading} onClick={onConfirm}>
+      <button type="button" className="button-primary" disabled={busy || loading || ordersUnavailable} onClick={() => onConfirm(draftPrescriptions)}>
         {busy ? "Signing..." : "Confirm & sign"}
       </button>
     </>}>
@@ -92,16 +95,20 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
       </section>
       <p className="consultation-review-notice">Signing makes the clinical record read-only. Use an addendum for corrections. Prescription signing remains a separate action.</p>
       {error && <p className="doctor-opd-error" role="alert">{error}</p>}
+      {(missing.length > 0 || missingVitals.length > 0 || !allergies?.trim() || !vitals) && <div className="doctor-completion-warning" role="status"><strong>Information not recorded or unavailable</strong><p>{[...missing, ...missingVitals, ...(!allergies?.trim() ? ["Allergies"] : []), ...(!vitals ? ["Nursing handoff"] : [])].join(" · ")}. Review before signing; missing information is not evidence of normal findings.</p></div>}
+      {ordersUnavailable && <p className="doctor-opd-error" role="alert">Clinical orders could not be verified. Return to editing and reopen review to retry before signing.</p>}
+      {draftPrescriptions && <div className="doctor-completion-warning" role="status"><strong>Unsigned prescription</strong><p>Signing the consultation does not sign prescriptions. Return to editing to review them, or continue with this separate clinical-record action.</p></div>}
       <section className="consultation-review-section">
         <h3>Nursing vitals &amp; allergies</h3>
         {vitals ? <>{vitals}<p><strong>Allergies</strong> <RecordedValue value={allergies} /></p></> :
           <p>Nursing handoff unavailable.</p>}
       </section>
       <section className="consultation-review-section">
-        <h3>Clinical record</h3>
+        <h3>Clinical summary</h3>
         <dl className="consultation-review-fields">
           {recordFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}
         </dl>
+        {recordedOptional.length > 0 && <details className="doctor-simple-details" open><summary>Additional recorded clinical details ({recordedOptional.length})</summary><dl className="consultation-review-fields">{recordedOptional.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}</dl></details>}
       </section>
       <div className="consultation-review-orders">
         <ReviewOrders label="Prescriptions" loading={loading} count={orders?.prescriptions?.length}>

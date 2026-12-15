@@ -117,6 +117,24 @@ export const anatomyCatalog = {
     coverage: "Abdominal overview with the stomach, intestines, liver and pancreas.",
     structures: organStructures.digestive,
   },
+  teeth: {
+    id: "teeth", title: "Adult Teeth and Jaw", label: "Teeth & jaw", specialty: "Dentistry",
+    model: `${assets}teeth.glb`, illustration: `${assets}teeth-preview.webp`,
+    credit: "BodyParts3D / Anatomography, © The Database Center for Life Science. Adapted by OrganUI. CC BY-SA 2.1 Japan. GBK preview cropped and resized.",
+    provenance: `${assets}credits/teeth/ATTRIBUTION.md`,
+    reference: "https://github.com/organui/teeth-3d/blob/main/docs/MODEL_PROVENANCE.md",
+    coverage: "28 permanent teeth, gums and jaw bones. Wisdom teeth, primary teeth and internal tooth layers are not modelled.",
+    structures: organStructures.teeth,
+  },
+  ear: {
+    id: "ear", title: "Right Ear and Auditory System", label: "Ear & hearing", specialty: "Audiology",
+    model: `${assets}ear.glb`, illustration: `${assets}ear-preview.webp`,
+    credit: "Z-Anatomy, Gauthier Kervyn, Lluís Vinent Juanico and contributors; based in part on BodyParts3D / DBCLS. Adapted by OrganUI. CC BY-SA 4.0. GBK preview cropped and resized.",
+    provenance: `${assets}credits/ear/ATTRIBUTION.md`,
+    reference: "https://www.nidcd.nih.gov/health/how-do-we-hear",
+    coverage: "Right ear reference. Ear canal, middle-ear air space and internal cochlear ducts are not modelled; source gaps are intentional limitations.",
+    structures: organStructures.ear,
+  },
 } as const satisfies Record<string, AnatomyModel>;
 
 export type AnatomyId = keyof typeof anatomyCatalog;

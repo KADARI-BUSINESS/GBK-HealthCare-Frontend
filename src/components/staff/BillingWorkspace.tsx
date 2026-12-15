@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { ClinicalLeaveGuard } from "../common/useClinicalDraftGuard";
 import {
@@ -30,33 +30,61 @@ import {
 } from "../../api/billingIdempotency";
 import { useAppDialogs } from "../common/AppDialogContext";
 import PatientBillingDrawer from "./PatientBillingDrawer";
+import "./BillingSignature.css";
+import BillingReceipt from "./BillingReceipt";
+import { money } from "./billingMoney";
 
-function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGuardRef: ClinicalLeaveGuard }) {
+function verifiedVisit(visit: CheckoutQueueItem, rows: CheckoutQueueItem[], list: Invoice[]) {
+  const active = list.filter(entry => entry.status !== "VOID");
+  const bill = active[0];
+  if (active.length > 1 || list.some(entry => entry.patientVisitId !== visit.patientVisitId || entry.patientId !== visit.patientId)) {
+    throw new Error("Invoice history could not be verified for this visit.");
+  }
+  if (!rows.length && bill?.checkoutStatus === "COMPLETE" && bill.status === "PAID" && bill.outstandingAmount === 0) {
+    return { ...visit, checkoutStatus: bill.checkoutStatus, invoiceId: bill.id, invoiceStatus: bill.status,
+      checkoutReady: false, checkoutBlockers: [] };
+  }
+  const row = rows[0];
+  if (rows.length !== 1 || row.patientId !== visit.patientId || row.consultationStatus !== "SIGNED" ||
+      row.checkoutStatus !== "PENDING" || (bill?.id ?? null) !== (row.invoiceId ?? null) ||
+      (bill && (bill.checkoutStatus !== row.checkoutStatus || bill.status !== row.invoiceStatus ||
+        bill.outstandingAmount !== row.outstandingBalance))) {
+    throw new Error("Billing status changed. Reload the encounter before continuing.");
+  }
+  return row;
+}
+
+function BillingWorkspace({ staffId, leaveGuardRef, targetVisitId, onReturnToOverview }: { staffId: number; leaveGuardRef: ClinicalLeaveGuard; targetVisitId?: number; onReturnToOverview?: () => void }) {
   const { confirm, form, prompt } = useAppDialogs();
-  const [queue, setQueue] = useState<CheckoutQueueItem[]>([]);
-  const [checkoutSuccess, setCheckoutSuccess] = useState<null | { patientName: string; patientId: number; visitId: number; invoiceNumber: string; total: number; paid: number; outstanding: number }>(null);
+  const [queueRows, setQueue] = useState<CheckoutQueueItem[]>([]);
+  const shownNotice = useRef<Invoice | null>(null);
+  const [completedNotice, setCompletedNotice] = useState<{ visit: CheckoutQueueItem; bill: Invoice } | null>(null);
+  const [lastReceipt, setLastReceipt] = useState<CheckoutQueueItem | null>(null);
+
   const [searchName, setSearchName] = useState("");
-  const [searchPatientId, setSearchPatientId] = useState("");
-  const [searchVisitId, setSearchVisitId] = useState("");
+  const [stageFilter, setStageFilter] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("");
-  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("");
-  const [checkoutStatusFilter, setCheckoutStatusFilter] = useState("");
+
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [activeTab, setActiveTab] = useState<"invoice" | "payment" | "checkout">("invoice");
   const [services, setServices] = useState<Service[]>([]);
   const [outstanding, setOutstanding] = useState<Invoice[]>([]);
   const [selected, setSelected] = useState<CheckoutQueueItem | null>(null);
+  const queue = useMemo(() => queueRows.filter(row => row.checkoutStatus === "PENDING" &&
+    !(selected?.checkoutStatus === "COMPLETE" && selected.patientVisitId === row.patientVisitId)), [queueRows, selected]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [invoiceHistoryState, setInvoiceHistoryState] = useState<"loading" | "ready" | "error">("loading");
   const [queueKnown, setQueueKnown] = useState(false);
   const [outstandingKnown, setOutstandingKnown] = useState(false);
   const selectionRequest = useRef(0);
+  const targetHandled = useRef(false);
+  const [targetNotice, setTargetNotice] = useState("");
   const [lines, setLines] = useState<{ serviceId: number; quantity: number }[]>([]);
   const [discount, setDiscount] = useState(0);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<string | null>(null);
   const [method, setMethod] = useState<Payment["method"]>("CASH");
+  const [methodChosen, setMethodChosen] = useState(false);
   const [methodLabel, setMethodLabel] = useState("");
   const [reference, setReference] = useState("");
   const [loading, setLoading] = useState(true);
@@ -76,16 +104,33 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
   const paymentAttemptPromptRef = useRef(false);
   const selectionConfirmPending = useRef(false);
   const skipBeforeUnload = useRef(false);
-  const billableServices = services.filter((service) => service.currentPrice !== null);
+  const billableServices = services.filter((service) => service.active && service.currentPrice !== null);
+  const consultationServices = billableServices.filter(service => service.category === "CONSULTATION");
+  const additionalServices = billableServices.filter(service => service.category !== "CONSULTATION");
+  const invalidQuantities = lines.some(row => !Number.isSafeInteger(row.quantity) || row.quantity < 1 || row.quantity > 999999 ||
+    (consultationServices.some(service => service.id === row.serviceId) && row.quantity !== 1)) ||
+    lines.filter(row => consultationServices.some(service => service.id === row.serviceId)).length > 1;
+  const invalidDiscount = !Number.isSafeInteger(discount) || discount < 0;
+
+  function billingStage(item: CheckoutQueueItem) {
+    if (item.checkoutStatus === "COMPLETE") return "Completed";
+    if (item.checkoutStatus !== "PENDING") return "Verify status";
+    if (item.invoiceStatus === "PAID") return item.checkoutReady ? "Ready for checkout" : "Checkout blocked";
+    if (item.invoiceStatus === "PARTIALLY_PAID") return "Balance due";
+    if (item.invoiceStatus === "ISSUED") return "Awaiting payment";
+    if (item.invoiceStatus === "DRAFT") return "Bill under review";
+    return "Pending billing";
+  }
 
   const doctors = Array.from(new Set(queue.map((q) => q.assignedDoctorName).filter(Boolean))) as string[];
   const filteredQueue = queue.filter((item) => {
-    if (searchName && !item.patientName.toLowerCase().includes(searchName.toLowerCase())) return false;
-    if (searchPatientId && !String(item.patientId).includes(searchPatientId)) return false;
-    if (searchVisitId && !String(item.patientVisitId).includes(searchVisitId)) return false;
+    const query = searchName.trim().toLowerCase();
+    if (query && ![item.patientName.toLowerCase(), String(item.patientId), String(item.patientVisitId)].some(value => value.includes(query))) return false;
     if (doctorFilter && item.assignedDoctorName !== doctorFilter) return false;
-    if (invoiceStatusFilter && (item.invoiceStatus || "NONE") !== invoiceStatusFilter) return false;
-    if (checkoutStatusFilter && (item.checkoutStatus || "") !== checkoutStatusFilter) return false;
+    const stage = billingStage(item);
+    if (stageFilter === "billing" && !["Pending billing", "Bill under review"].includes(stage)) return false;
+    if (stageFilter === "payment" && !["Awaiting payment", "Balance due"].includes(stage)) return false;
+    if (stageFilter === "checkout" && !["Ready for checkout", "Checkout blocked"].includes(stage)) return false;
     return true;
   });
   const totalPages = Math.max(1, Math.ceil(filteredQueue.length / pageSize));
@@ -94,11 +139,11 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
   const rangeStart = filteredQueue.length ? (safePage - 1) * pageSize + 1 : 0;
   const rangeEnd = Math.min(safePage * pageSize, filteredQueue.length);
 
-  const hasUnsavedEntries = Boolean(lines.length || discount || amount || reference || methodLabel || method !== "CASH");
+  const hasUnsavedEntries = Boolean(lines.length || discount || amount || reference || methodLabel || methodChosen);
 
   useEffect(() => {
     leaveGuardRef.current = async (leavingPage = false) => {
-      if (busyRef.current || refundPromptRef.current) return false;
+      if (busyRef.current || refundPromptRef.current || paymentAttemptPromptRef.current) return false;
       if (!hasUnsavedEntries) return true;
       const approved = await confirm({
         title: "Discard unsaved billing entries?",
@@ -137,11 +182,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       const q = queueResult.value;
       setQueue(q);
       setQueueKnown(true);
-      setSelected((current) =>
-        current
-          ? q.find((item) => item.patientVisitId === current.patientVisitId) || current
-          : null,
-      );
+
     } else {
       setQueueKnown(false);
       failures.push(`Checkout queue: ${queueResult.reason instanceof Error ? queueResult.reason.message : "Could not load checkout queue."}`);
@@ -162,6 +203,8 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       failures.push(`Outstanding invoices: ${outstandingResult.reason instanceof Error ? outstandingResult.reason.message : "Could not load outstanding invoices."}`);
     }
     if (failures.length > 0) throw new Error(failures.join(" "));
+    if (queueResult.status !== "fulfilled") throw new Error("Checkout queue unavailable.");
+    return queueResult.value;
   }
 
   useEffect(() => {
@@ -198,7 +241,9 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
   }, []);
 
   async function select(item: CheckoutQueueItem) {
-    if (busyRef.current || selectionConfirmPending.current) return;
+    if (busyRef.current || selectionConfirmPending.current || paymentAttemptPromptRef.current || refundPromptRef.current) return;
+    targetHandled.current = true;
+    setTargetNotice("");
     if (selected && selected.patientVisitId !== item.patientVisitId
       && hasUnsavedEntries) {
       selectionConfirmPending.current = true;
@@ -219,23 +264,27 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     if (selected?.patientVisitId !== item.patientVisitId) {
       setLines([]);
       setDiscount(0);
-      setAmount("");
-      setMethod("CASH");
+      setAmount(null);
+      setMethod("CASH"); setMethodChosen(false);
       setMethodLabel("");
       setReference("");
     }
-    setSelected(item);
-    if (item.checkoutStatus === "COMPLETE") setActiveTab("checkout");
-    else if (item.invoiceStatus === "PAID") setActiveTab("checkout");
-    else if (item.invoiceStatus && item.invoiceStatus !== "NONE" && item.invoiceStatus !== "DRAFT") setActiveTab("payment");
-    else setActiveTab("invoice");
+    setSuccess("");
+
+    setSelected({ ...item, checkoutStatus: null });
     setInvoiceHistoryState("loading");
     setInvoice(null);
     setInvoices([]);
     setError("");
     try {
-      const list = await getEncounterInvoices(item.patientVisitId);
+      const [list, freshQueue] = await Promise.all([getEncounterInvoices(item.patientVisitId), getCheckoutQueue()]);
       if (request !== selectionRequest.current) return;
+      const fresh = freshQueue.filter(row => row.patientVisitId === item.patientVisitId);
+      setQueue(freshQueue);
+      setQueueKnown(true);
+      const verified = verifiedVisit(item, fresh, list);
+      setSelected(verified);
+      if (verified.checkoutStatus === "COMPLETE") setLastReceipt(verified);
       setInvoices(list);
       setInvoice(list.find((entry) => entry.status !== "VOID") || null);
       setInvoiceHistoryState("ready");
@@ -246,12 +295,106 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     }
   }
 
-  async function syncInvoices(visitId: number) {
-    const list = await getEncounterInvoices(visitId);
-    setInvoices(list);
-    setInvoice(list.find((entry) => entry.status !== "VOID") || null);
-    await reloadQueue();
+  // A card action supplies one encounter. Never substitute another queue row.
+  useEffect(() => {
+    if (targetVisitId === undefined || targetHandled.current || loading || !queueKnown) return;
+    const timer = window.setTimeout(() => {
+      if (targetHandled.current || selected || busyRef.current || selectionConfirmPending.current) return;
+      targetHandled.current = true;
+      const matches = queue.filter(item => item.patientVisitId === targetVisitId);
+      if (matches.length !== 1 || matches[0].consultationStatus !== "SIGNED" || matches[0].checkoutStatus !== "PENDING") {
+        setTargetNotice(`Visit #${targetVisitId} is no longer available for checkout. Review the current queue.`);
+        return;
+      }
+      void select(matches[0]);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // One attempt per mounted navigation target; manual selection/closing must not reopen it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetVisitId, loading, queueKnown, queue, selected]);
+
+  async function reloadSelectedBilling() {
+    if (!selected || busyRef.current) return;
+    const visitId = selected.patientVisitId;
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const rows = await reloadQueue();
+      const matches = rows.filter(row => row.patientVisitId === visitId);
+      const list = await getEncounterInvoices(visitId);
+      const verified = verifiedVisit(selected, matches, list);
+      setSelected(verified);
+      if (verified.checkoutStatus === "COMPLETE") setLastReceipt(verified);
+      setInvoices(list);
+      setInvoice(list.find(entry => entry.status !== "VOID") || null);
+      setInvoiceHistoryState("ready");
+    } catch (cause) {
+      setInvoiceHistoryState("error");
+      setError(cause instanceof Error ? cause.message : "Could not verify billing status.");
+    } finally { busyRef.current = false; setBusy(false); }
   }
+
+  async function syncInvoices(visit: CheckoutQueueItem) {
+    const list = await getEncounterInvoices(visit.patientVisitId);
+    const rows = (await reloadQueue()).filter(row => row.patientVisitId === visit.patientVisitId);
+    setSelected(verifiedVisit(visit, rows, list));
+    setInvoices(list);
+    setInvoice(list.find(entry => entry.status !== "VOID") ?? null);
+  }
+
+  async function finishCheckout(visit: CheckoutQueueItem, bill: Invoice) {
+    const rows = (await getCheckoutQueue()).filter(row => row.patientVisitId === visit.patientVisitId);
+    const current = verifiedVisit(visit, rows, [bill]);
+    if (!current.checkoutReady || bill.status !== "PAID" || bill.outstandingAmount !== 0) {
+      throw new Error("Checkout readiness changed. Reload billing status.");
+    }
+    const result = await completeCheckout(bill.id);
+    const completed = verifiedVisit(visit, [], [result]);
+    if (result.id !== bill.id || completed.checkoutStatus !== "COMPLETE") throw new Error("Checkout could not be verified.");
+    setInvoice(result);
+    setSelected(completed);
+    setLastReceipt(completed);
+    setQueue(previous => previous.filter(row => row.patientVisitId !== visit.patientVisitId));
+    setCompletedNotice({ visit: completed, bill: result });
+  }
+
+  const resetDrawer = useCallback(() => {
+            selectionRequest.current += 1;
+            setSelected(null);
+            setSuccess("");
+            setError("");
+            setLines([]);
+            setDiscount(0);
+            setAmount(null);
+            setMethod("CASH"); setMethodChosen(false);
+            setMethodLabel("");
+            setReference("");
+            setInvoice(null);
+            setInvoices([]);
+            if (selected?.patientVisitId === targetVisitId) onReturnToOverview?.();
+  }, [onReturnToOverview, selected?.patientVisitId, targetVisitId]);
+
+  useEffect(() => {
+    if (busy || !completedNotice || shownNotice.current === completedNotice.bill) return;
+    shownNotice.current = completedNotice.bill;
+    const { visit, bill } = completedNotice;
+    setCompletedNotice(null);
+    const noPayment = bill.payments.length === 0;
+    void confirm({
+      className: "billing-final-success",
+      eyebrow: noPayment ? "VISIT COMPLETED" : "PAYMENT SUCCESSFUL",
+      variant: "success", title: "Checkout complete",
+      description: noPayment ? "The visit is closed. No payment was recorded." : "Payment recorded and patient visit closed.",
+      details: [
+        { label: "Patient / visit", value: `${visit.patientName} · #${visit.patientVisitId}` },
+        { label: "Amount paid", value: money(bill.paidAmount) },
+        { label: "Outstanding balance", value: money(bill.outstandingAmount) },
+      ],
+      cancelLabel: "Done", confirmLabel: "View receipt",
+    }).then(view => { if (!view) resetDrawer(); });
+  }, [busy, completedNotice, confirm, resetDrawer]);
 
   async function act(
     task: () => Promise<unknown>,
@@ -266,8 +409,9 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     try {
       await task();
       setSuccess(message);
-      await syncInvoices(selected.patientVisitId).catch(() => {
+      await syncInvoices(selected).catch(() => {
         setInvoiceHistoryState("error");
+        setSuccess("");
         setError("Billing action completed. Reload the encounter to verify its current invoices.");
       });
       return true;
@@ -282,6 +426,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       } else {
         setError(e instanceof Error ? e.message : "Billing action failed.");
       }
+      setInvoiceHistoryState("error");
       return false;
     } finally {
       busyRef.current = false;
@@ -289,107 +434,116 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     }
   }
 
-  function addLine() {
-    const service = billableServices[0];
-    if (!service) return;
-    setLines((current) => [...current, { serviceId: service.id, quantity: 1 }]);
+  function chooseConsultation(serviceId: number) {
+    setLines(current => [...current.filter(row => !consultationServices.some(service => service.id === row.serviceId)), ...(serviceId ? [{serviceId, quantity: 1}] : [])]);
+  }
+  function toggleService(serviceId: number, checked: boolean) {
+    setLines(current => checked ? [...current.filter(row => row.serviceId !== serviceId), {serviceId, quantity: 1}] : current.filter(row => row.serviceId !== serviceId));
+  }
+  function serviceTotal(service: Service, quantity = 1) {
+    const base = Math.round(((service.currentPrice ?? 0) * quantity + Number.EPSILON) * 100);
+    return (base + Math.round(base * (service.taxRatePercent ?? 0) / 100)) / 100;
   }
 
-  const preview = lines.reduce((sum, row) => {
-    const service = services.find((item) => item.id === row.serviceId);
-    if (!service || service.currentPrice === null) return sum;
-    const base = Math.round((service.currentPrice * row.quantity + Number.EPSILON) * 100) / 100;
-    const tax = Math.round((base * (service.taxRatePercent || 0) / 100 + Number.EPSILON) * 100) / 100;
-    return sum + base + tax;
-  }, 0);
+  const items = lines.map(row => {
+    const service = billableServices.find(item => item.id === row.serviceId);
+    return { ...row, name: service?.name, total: service ? serviceTotal(service, row.quantity) : 0 };
+  });
+  const preview = items.reduce((sum, item) => sum + Math.round(item.total * 100), 0) / 100;
+
+  async function confirmBilling(options: Parameters<typeof confirm>[0]) {
+    if (busyRef.current || paymentAttemptPromptRef.current) return false;
+    paymentAttemptPromptRef.current = true;
+    try { return await confirm(options); }
+    finally { paymentAttemptPromptRef.current = false; }
+  }
 
   async function draft(e: FormEvent) {
     e.preventDefault();
-    if (!selected) return;
-    await act(async () => {
-      const created = await createInvoice(selected.patientVisitId, lines, discount);
+    if (!selected || busyRef.current || !queueKnown || servicesLoading || servicesError || invoiceHistoryState !== "ready" || invoice) return;
+    if (selected.checkoutStatus !== "PENDING" || selected.consultationStatus !== "SIGNED" || new Set(lines.map(row => row.serviceId)).size !== lines.length || !lines.length || invalidDiscount || invalidQuantities || lines.some(row => !billableServices.some(service => service.id === row.serviceId))) return;
+    const visitId = selected.patientVisitId;
+    const expected = Math.round((preview - discount + Number.EPSILON) * 100) / 100;
+    const currentVisit = selected;
+    const combined = discount === 0 && expected > 0;
+    const zeroCharge = discount === 0 && expected === 0;
+    if (discount > preview || (combined && !methodChosen) || (combined && method === "OTHER" && !methodLabel.trim())) return;
+    if (!await confirmBilling({ title: combined ? "Confirm payment & checkout?" : zeroCharge ? "Confirm no-charge checkout?" : "Request discount approval", description: combined ? "Confirm that you have received the displayed amount. If the server price changes, payment will not be recorded." : zeroCharge ? "Close this visit with the selected zero-priced services. No payment will be recorded." : "Save the bill for Admin approval before payment.", variant: "confirmation", details: [{label:"Patient / visit",value:`${currentVisit.patientName} · #${visitId}`},{label:"Amount",value:`${money(expected)}`}, ...(combined ? [{label:"Payment method",value:method}] : [])], confirmLabel: combined || zeroCharge ? "Confirm & checkout" : "Request approval" })) return;
+    const ok = await act(async () => {
+      const freshRows = (await getCheckoutQueue()).filter(row => row.patientVisitId === visitId);
+      if (freshRows.length !== 1 || freshRows[0].consultationStatus !== "SIGNED" || freshRows[0].checkoutStatus !== "PENDING" || freshRows[0].invoiceId != null) throw new Error("Visit billing status changed. Reload before continuing.");
+      const existing = await getEncounterInvoices(visitId);
+      if (existing.some(entry => entry.patientVisitId !== visitId)) throw new Error("Invoice history belongs to a different visit.");
+      if (existing.some(entry => entry.status !== "VOID")) throw new Error("An invoice already exists. Reload to review it.");
+      const created = await createInvoice(visitId, lines, discount);
+      if (created.patientVisitId !== visitId || created.patientId !== currentVisit.patientId || created.checkoutStatus !== "PENDING") throw new Error("Invoice visit could not be verified.");
       setInvoice(created);
       setInvoices((current) => [created, ...current]);
       setLines([]);
       setDiscount(0);
-    }, "Draft invoice created.");
+      if (discount === 0 && created.status === "DRAFT" && created.discountStatus === "NOT_REQUESTED" && Math.round(created.total * 100) === Math.round(expected * 100)) {
+        const issued = await issueInvoice(created.id);
+        if (issued.id !== created.id || issued.patientVisitId !== visitId || issued.patientId !== currentVisit.patientId || issued.checkoutStatus !== "PENDING" || Math.round(issued.total * 100) !== Math.round(expected * 100)) throw new Error("Issued bill does not match the confirmed amount. Review before recording payment.");
+        setInvoice(issued);
+        if (zeroCharge) {
+          if (issued.status !== "PAID" || issued.outstandingAmount !== 0) throw new Error("Zero balance could not be verified. Reload billing status.");
+          await finishCheckout(currentVisit, issued);
+        }
+        if (combined) {
+          if (issued.status !== "ISSUED" || Math.round(issued.outstandingAmount * 100) !== Math.round(expected * 100)) throw new Error("Bill balance changed. Review before recording payment.");
+          await recordReceivedPayment(issued, currentVisit, {invoiceId:issued.id,amount:issued.outstandingAmount,method,methodLabel:method === "OTHER" ? methodLabel : "",paymentReference:reference}, true);
+        }
+      } else if (combined || zeroCharge) {
+        throw new Error("A bill was saved for review. The confirmed price or invoice status changed; no payment was recorded. Reload billing status before continuing.");
+      }
+    }, combined || zeroCharge ? "Billing updated. Review the current status." : "Bill saved for review.", combined ? "payment" : undefined);
+    if (!ok) setInvoiceHistoryState("error");
   }
 
   async function payment(e: FormEvent) {
     e.preventDefault();
-    if (!invoice || busyRef.current) return;
+    if (!invoice || !selected || busyRef.current || refundPromptRef.current || paymentAttemptPromptRef.current || invoiceHistoryState !== "ready" || !queueKnown || selected.checkoutStatus !== "PENDING" || invoice.patientVisitId !== selected.patientVisitId || selected.invoiceId !== invoice.id) return;
+    const currentInvoice = invoice;
+    const currentVisit = selected;
+    const paymentAmount = Number(amount ?? currentInvoice.outstandingAmount);
+    if (!methodChosen || !Number.isFinite(paymentAmount) || paymentAmount <= 0 || paymentAmount > currentInvoice.outstandingAmount || (method === "OTHER" && !methodLabel.trim())) return;
+    const fullPayment = Math.round(paymentAmount * 100) === Math.round(currentInvoice.outstandingAmount * 100);
+    const request = { invoiceId: currentInvoice.id, amount: paymentAmount, method, methodLabel: method === "OTHER" ? methodLabel : "", paymentReference: reference };
+    if (!await confirmBilling({ title: "Confirm payment received?", description: "Record only money actually received. No bank transaction will be initiated.", variant: "confirmation", details: [{label:"Patient / visit",value:`${currentVisit.patientName} · #${currentVisit.patientVisitId}`},{label:"Amount",value:`${money(paymentAmount)}`},{label:"Method",value:method}], confirmLabel: fullPayment ? "Confirm & checkout" : "Record payment" })) return;
+    await act(() => recordReceivedPayment(currentInvoice, currentVisit, request, fullPayment), "Payment recorded.", "payment");
+  }
 
-    const request = {
-      invoiceId: invoice.id,
-      amount: Number(amount),
-      method,
-      methodLabel,
-      paymentReference: reference,
-    };
-    let fingerprint: string;
-    try {
-      fingerprint = await paymentRequestFingerprint(request);
-    } catch (cause) {
-      setError(
-        cause instanceof BillingAttemptError
-          ? cause.message
-          : "Could not fingerprint this payment. No request was sent.",
-      );
-      return;
-    }
-
-    let attempt: ReturnType<typeof getOrCreateBillingAttempt>;
-    try {
-      attempt = getOrCreateBillingAttempt(staffId, "payment", invoice.id, fingerprint);
-    } catch (cause) {
-      setPaymentAttemptsPending((current) => new Set(current).add(invoice.id));
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not load the saved payment attempt. No request was sent.",
-      );
-      return;
-    }
-    setPaymentAttemptsPending((current) => new Set(current).add(invoice.id));
-
-    const finishRequest = beginBillingAttemptRequest(staffId);
-    let completed: boolean;
-    try {
-      completed = await act(
-        () =>
-          addPayment(
-            invoice.id,
-            request.amount,
-            method,
-            methodLabel,
-            reference,
-            attempt.idempotencyKey,
-          ),
-        "Payment recorded. No payment gateway was contacted.",
-        "payment",
-      );
-    } finally {
-      finishRequest();
-    }
-    if (completed) {
+  async function recordReceivedPayment(currentInvoice: Invoice, currentVisit: CheckoutQueueItem, request: { invoiceId: number; amount: number; method: Payment["method"]; methodLabel: string; paymentReference: string }, fullPayment: boolean) {
+      const paymentAmount = request.amount;
+      const freshInvoices = await getEncounterInvoices(currentVisit.patientVisitId);
+      if (freshInvoices.some(entry => entry.patientVisitId !== currentVisit.patientVisitId)) throw new Error("Invoice history belongs to a different visit.");
+      const active = freshInvoices.filter(entry => entry.status !== "VOID");
+      if (active.length !== 1 || active[0].checkoutStatus !== "PENDING" || active[0].id !== currentInvoice.id || active[0].patientVisitId !== currentVisit.patientVisitId || !["ISSUED", "PARTIALLY_PAID"].includes(active[0].status) || active[0].outstandingAmount !== currentInvoice.outstandingAmount) throw new Error("Invoice balance or status changed. Verify payment history before continuing.");
+      setAmount(paymentAmount.toFixed(2));
+      const fingerprint = await paymentRequestFingerprint(request);
+      setPaymentAttemptsPending(current => new Set(current).add(currentInvoice.id));
+      const attempt = getOrCreateBillingAttempt(staffId, "payment", currentInvoice.id, fingerprint);
+      const finishRequest = beginBillingAttemptRequest(staffId);
+      let recorded: Invoice;
       try {
-        clearBillingAttempt(staffId, "payment", invoice.id);
-        setPaymentAttemptsPending((current) => {
-          const next = new Set(current);
-          next.delete(invoice.id);
-          return next;
-        });
-        setAmount("");
-        setMethodLabel("");
-        setReference("");
+        recorded = await addPayment(request.invoiceId, request.amount, request.method, request.methodLabel, request.paymentReference, attempt.idempotencyKey);
+      } finally { finishRequest(); }
+      if (recorded.id !== currentInvoice.id || recorded.patientVisitId !== currentVisit.patientVisitId || recorded.patientId !== currentVisit.patientId) throw new Error("Payment response could not be verified. Reload billing status before retrying.");
+      setInvoice(recorded);
+      try { clearBillingAttempt(staffId, "payment", currentInvoice.id); }
+      catch (cause) { throw new Error(`Payment was recorded, but its retry key could not be cleared. Verify payment history before continuing. ${cause instanceof Error ? cause.message : ""}`, { cause }); }
+      setPaymentAttemptsPending(current => { const next = new Set(current); next.delete(currentInvoice.id); return next; });
+      setAmount(null);
+      setMethodChosen(false);
+      setMethodLabel("");
+      setReference("");
+      if (!fullPayment) return;
+      // Do not charge or record payment again if checkout fails. Only proceed on fresh server-confirmed readiness.
+      try {
+        await finishCheckout(currentVisit, recorded);
       } catch (cause) {
-        setError(
-          `Payment was recorded, but its retry key could not be cleared. Retry the same details to retrieve that payment. ${
-            cause instanceof Error ? cause.message : ""
-          }`,
-        );
+        throw new Error(`Payment recorded successfully. Checkout was not confirmed. Do not record the payment again; reload billing status. ${cause instanceof Error ? cause.message : ""}`, { cause });
       }
-    }
   }
 
   async function refund(payment: Payment) {
@@ -403,7 +557,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       if (refundable <= 0) return;
       const values = await form({
         title: "Record a refund",
-        description: `Enter the reason and amount. The refundable balance is ₹${refundable.toFixed(2)}.`,
+        description: `Enter the reason and amount. The refundable balance is ${money(refundable)}.`,
         variant: "warning",
         confirmLabel: "Continue to refund",
         fields: [
@@ -507,13 +661,13 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
       setError("The selected invoice changed. Reload it before starting a new payment attempt.");
       return;
     }
-    const paymentAmount = Number(amount);
+    const paymentAmount = Number(amount ?? invoice.outstandingAmount);
     if (
       !Number.isFinite(paymentAmount) ||
       paymentAmount <= 0 ||
       paymentAmount > invoice.outstandingAmount
     ) {
-      setError(`Enter a payment amount greater than zero and no more than ₹${invoice.outstandingAmount.toFixed(2)}.`);
+      setError(`Enter a payment amount greater than zero and no more than ${money(invoice.outstandingAmount)}.`);
       return;
     }
     if (method === "OTHER" && !methodLabel.trim()) {
@@ -579,14 +733,14 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
     }
     const value = await prompt({
       title: "Refund amount",
-      description: `Enter an amount up to ₹${refundable.toFixed(2)}.`,
+      description: `Enter an amount up to ${money(refundable)}.`,
       variant: "warning",
       field: { name: "amount", label: "Amount (₹)", type: "number", min: 0.01, max: refundable, step: "any", required: true },
     });
     if (!value) return;
     const refundAmount = Number(value);
     if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > refundable) {
-      setError(`Enter a refund amount greater than zero and no more than ₹${refundable.toFixed(2)}.`);
+      setError(`Enter a refund amount greater than zero and no more than ${money(refundable)}.`);
       return;
     }
     let fingerprint: string;
@@ -624,15 +778,18 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
 
   return (
     <>
-    <section className="billing-workspace">
+    <section className="billing-workspace signature-billing-v3">
       <div className="billing-heading">
         <div>
           <h2>Billing and checkout</h2>
           <p>
-            Record clinic payments and reconcile outstanding balances. Payments are
-            recorded manually; this workspace does not contact a payment gateway.
+            Record payments received at the clinic. No payment gateway is connected.
           </p>
         </div>
+        {lastReceipt && !queue.some(row => row.patientVisitId === lastReceipt.patientVisitId) && (
+          <button className="billing-row-action last-receipt" type="button" disabled={busy}
+            onClick={() => void select(lastReceipt)}>Last receipt · Visit #{lastReceipt.patientVisitId}</button>
+        )}
       </div>
       <div className="billing-kpis">
         <article>
@@ -645,48 +802,27 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
         </article>
         <article>
           <span>Outstanding balance</span>
-          <strong>{outstandingKnown ? `₹${outstanding.reduce((total, item) => total + item.outstandingAmount, 0).toFixed(2)}` : "Unavailable"}</strong>
+          <strong>{outstandingKnown ? `${money(outstanding.reduce((total, item) => total + item.outstandingAmount, 0))}` : "Unavailable"}</strong>
         </article>
       </div>
-      {error && (
+      {error && !selected && (
         <p className="staff-inline-error" role="alert">
           {error}
         </p>
       )}
-      {success && (
-        <p className="billing-success" role="status">
-          {success}
-        </p>
-      )}
+      {targetNotice && <p className="staff-inline-error" role="status">{targetNotice}</p>}
+
 
       <div className="billing-layout billing-layout--queue">
         <section className="billing-panel billing-queue-panel">
           <header>
-            <h3>Checkout review</h3>
+            <h3>Billing queue</h3>
             <span>{queue.length}</span>
           </header>
       <div className="billing-filters">
-        <input aria-label="Patient name" placeholder="Patient name" value={searchName} onChange={(e) => { setSearchName(e.target.value); setPage(1); }} />
-        <input aria-label="Patient ID" placeholder="Patient ID" value={searchPatientId} onChange={(e) => { setSearchPatientId(e.target.value); setPage(1); }} />
-        <input aria-label="Visit ID" placeholder="Visit ID" value={searchVisitId} onChange={(e) => { setSearchVisitId(e.target.value); setPage(1); }} />
-        <select aria-label="Doctor" value={doctorFilter} onChange={(e) => { setDoctorFilter(e.target.value); setPage(1); }}>
-          <option value="">All doctors</option>
-          {doctors.map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <select aria-label="Invoice status" value={invoiceStatusFilter} onChange={(e) => { setInvoiceStatusFilter(e.target.value); setPage(1); }}>
-          <option value="">All invoice statuses</option>
-          <option value="NONE">No invoice</option>
-          <option value="DRAFT">Draft</option>
-          <option value="ISSUED">Issued</option>
-          <option value="PARTIALLY_PAID">Partially paid</option>
-          <option value="PAID">Paid</option>
-        </select>
-        <select aria-label="Checkout status" value={checkoutStatusFilter} onChange={(e) => { setCheckoutStatusFilter(e.target.value); setPage(1); }}>
-          <option value="">All checkout statuses</option>
-          <option value="PENDING">Pending</option>
-          <option value="COMPLETE">Complete</option>
-        </select>
-        <button type="button" onClick={() => { setSearchName(""); setSearchPatientId(""); setSearchVisitId(""); setDoctorFilter(""); setInvoiceStatusFilter(""); setCheckoutStatusFilter(""); setPage(1); }}>Clear filters</button>
+        <input aria-label="Search patient, patient ID or visit ID" placeholder="Search patient name, patient ID or visit ID" value={searchName} onChange={e => {setSearchName(e.target.value);setPage(1);}} />
+        <select aria-label="Doctor" value={doctorFilter} onChange={e => {setDoctorFilter(e.target.value);setPage(1);}}><option value="">All doctors</option>{doctors.map(d => <option key={d} value={d}>{d}</option>)}</select>
+        <select aria-label="Billing stage" value={stageFilter} onChange={e => {setStageFilter(e.target.value);setPage(1);}}><option value="">All pending</option><option value="billing">Pending billing</option><option value="payment">Awaiting payment</option><option value="checkout">Ready / blocked checkout</option></select>
         <button type="button" onClick={() => void reloadQueue().catch((c) => setError(c instanceof Error ? c.message : "Could not refresh."))}>Refresh</button>
       </div>
       {!queueKnown ? (
@@ -699,21 +835,18 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
           <table className="records-table" aria-label="Billing queue">
             <thead>
               <tr>
-                <th>Patient</th><th>Patient ID</th><th>Visit ID</th><th>Doctor</th><th>Invoice status</th><th>Outstanding</th><th>Checkout status</th><th>Actions</th>
+                <th>Patient / visit</th><th>Assigned doctor</th><th>Billing status</th><th>Balance due</th><th>Next action</th>
               </tr>
             </thead>
             <tbody>
               {pagedQueue.map((item) => (
                 <tr key={item.patientVisitId}>
-                  <td>{item.patientName}</td>
-                  <td>{item.patientId}</td>
-                  <td>{item.patientVisitId}</td>
+                  <td><strong>{item.patientName}</strong><small className="signature-visit-id">Patient #{item.patientId} · Visit #{item.patientVisitId}</small></td>
                   <td>{item.assignedDoctorName || "—"}</td>
-                  <td><span className={`billing-status ${(item.invoiceStatus || "none").toLowerCase()}`}>{item.invoiceStatus?.replaceAll("_", " ") || "No invoice"}</span></td>
-                  <td className="billing-currency">{item.invoiceId != null && Number.isFinite(item.outstandingBalance) ? `₹${item.outstandingBalance.toFixed(2)}` : "—"}</td>
-                  <td><span className={`billing-status ${(item.checkoutStatus || "unknown").toLowerCase()}`}>{item.checkoutStatus || "—"}</span></td>
+                  <td><span className={`billing-status ${(item.invoiceStatus || "none").toLowerCase()}`}>{billingStage(item)}</span></td>
+                  <td className="billing-currency">{item.invoiceId != null && Number.isFinite(item.outstandingBalance) ? `${money(item.outstandingBalance)}` : "—"}</td>
                   <td>
-                    <button className="billing-row-action" type="button" disabled={busy} onClick={() => void select(item)}>Open</button>
+                    <button className="billing-row-action" type="button" disabled={busy} onClick={() => void select(item)}>{billingStage(item) === "Ready for checkout" ? "Complete checkout" : ["Awaiting payment", "Balance due"].includes(billingStage(item)) ? "Collect payment" : "Open billing"}</button>
                   </td>
                 </tr>
               ))}
@@ -734,38 +867,25 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
         </section>
 
         <PatientBillingDrawer
-          open={!!selected && !checkoutSuccess}
+          open={!!selected}
           title={selected?.patientName || "Billing"}
           subtitle={selected ? `Patient #${selected.patientId} · Visit #${selected.patientVisitId} · ${selected.assignedDoctorName || "Doctor not recorded"}` : ""}
-          onClose={() => {
+          onClose={async () => {
             if (busyRef.current || refundPromptRef.current || paymentAttemptPromptRef.current || selectionConfirmPending.current) return;
-            if (hasUnsavedEntries && !window.confirm("Discard unsaved billing entries?")) return;
-            selectionRequest.current += 1;
-            setSelected(null);
-            setLines([]);
-            setDiscount(0);
-            setAmount("");
-            setMethod("CASH");
-            setMethodLabel("");
-            setReference("");
-            setInvoice(null);
-            setInvoices([]);
+            if (hasUnsavedEntries) {
+              selectionConfirmPending.current = true;
+              try {
+                if (!await leaveGuardRef.current?.()) return;
+              } finally {
+                selectionConfirmPending.current = false;
+              }
+            }
+            resetDrawer();
           }}
         >
-        <div className="billing-drawer-summary">
-          <div><span>Invoice total</span><strong>{selected?.invoiceId != null && Number.isFinite(selected.invoiceTotal) ? `₹${selected.invoiceTotal.toFixed(2)}` : "—"}</strong></div>
-          <div><span>Paid (net)</span><strong>{selected?.invoiceId != null && Number.isFinite(selected.amountPaid) ? `₹${selected.amountPaid.toFixed(2)}` : "—"}</strong></div>
-          <div><span>Outstanding</span><strong>{selected?.invoiceId != null && Number.isFinite(selected.outstandingBalance) ? `₹${selected.outstandingBalance.toFixed(2)}` : "—"}</strong></div>
-        </div>
-        <nav className="billing-drawer-tabs" aria-label="Billing stages">
-          {(["invoice", "payment", "checkout"] as const).map((t) => (
-            <button key={t} type="button" aria-pressed={activeTab === t} onClick={() => setActiveTab(t)}>
-              {t.charAt(0).toUpperCase() + t.slice(1)}
-            </button>
-          ))}
-        </nav>
+        <div className="signature-billing-intro"><span>Billing &amp; checkout</span><span className={`billing-status ${selected?.checkoutStatus === "COMPLETE" ? "paid" : ""}`}>{selected ? (selected.checkoutStatus === "COMPLETE" ? "Completed" : invoiceHistoryState !== "ready" || !queueKnown ? "Verify billing status" : billingStage(selected)) : ""}</span></div>
         {error && <p className="staff-inline-error" role="alert">{error}</p>}
-        {success && <p className="billing-success" role="status">{success}</p>}
+        {success && selected?.checkoutStatus !== "COMPLETE" && invoiceHistoryState === "ready" && <p className="billing-success" role="status">{success}</p>}
         <section className="billing-panel">
           {!selected ? (
             <p className="billing-muted">
@@ -773,27 +893,16 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
             </p>
           ) : invoiceHistoryState === "loading" ? (
             <p role="status">Loading invoice history for the selected encounter…</p>
-          ) : invoiceHistoryState === "error" ? (
-            <button type="button" onClick={() => void select(selected)}>Reload invoice history</button>
+          ) : invoiceHistoryState === "error" && !(selected.checkoutStatus === "COMPLETE" && invoice?.patientVisitId === selected.patientVisitId) ? (
+            <button type="button" disabled={busy} onClick={() => void reloadSelectedBilling()}>Reload billing status</button>
           ) : (
             <>
-              <header>
-                <div>
-                  <span className="staff-eyebrow">
-                    PATIENT #{selected.patientId} · VISIT #{selected.patientVisitId}
-                  </span>
-                  <h3>{selected.patientName}</h3>
-                </div>
-                <span className="billing-status">{selected.checkoutStatus}</span>
-              </header>
-
-              {!invoice && activeTab !== "invoice" && <p className="billing-muted">Create and issue an invoice in the Invoice stage first.</p>}
               {!invoice ? (
-                <form hidden={activeTab !== "invoice"}
+                <form
                   className="billing-form"
                   onSubmit={(event) => void draft(event)}
                 >
-                  <h4>Create invoice draft</h4>
+                  <fieldset disabled={busy} className="signature-form-fields"><div className="bill-choices"><h4>Services</h4><p className="billing-muted">Select the services provided during this visit. Displayed unit charges include applicable tax.</p>
                   {servicesLoading && (
                     <p className="billing-muted" role="status">
                       Loading billable services…
@@ -809,145 +918,117 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                       No active billable services with a configured price are available. Ask an Admin to activate a service and set its price.
                     </p>
                   )}
-                  {lines.map((line, index) => (
-                    <div className="billing-line-editor" key={index}>
-                      <select
-                        aria-label="Billable service"
-                        required
-                        value={line.serviceId}
-                        onChange={(event) =>
-                          setLines((current) =>
-                            current.map((item, currentIndex) =>
-                              currentIndex === index
-                                ? { ...item, serviceId: Number(event.target.value) }
-                                : item,
-                            ),
-                          )
-                        }
-                      >
-                        {services.map((service) => (
-                          <option
-                            key={service.id}
-                            value={service.id}
-                            disabled={service.currentPrice === null}
-                          >
-                            {service.name} ·{" "}
-                            {service.currentPrice === null
-                              ? "Price not set"
-                              : `₹${service.currentPrice} + ${service.taxRatePercent || 0}%`}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        aria-label="Quantity"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={line.quantity}
-                        onChange={(event) =>
-                          setLines((current) =>
-                            current.map((item, currentIndex) =>
-                              currentIndex === index
-                                ? { ...item, quantity: Number(event.target.value) }
-                                : item,
-                            ),
-                          )
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLines((current) =>
-                            current.filter((_, currentIndex) => currentIndex !== index),
-                          )
-                        }
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="billing-secondary"
-                    onClick={addLine}
-                    disabled={servicesLoading || billableServices.length === 0}
-                  >
-                    Add line item
-                  </button>
-                  <label>
-                    Discount amount
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={discount}
-                      onChange={(event) => setDiscount(Number(event.target.value))}
-                    />
-                    <small>Any discount requires Admin approval before invoice issue.</small>
-                  </label>
-                  <div className="billing-total">
-                    Preview total{" "}
-                    <strong>₹{Math.max(0, Math.round((preview - discount + Number.EPSILON) * 100) / 100).toFixed(2)}</strong>
+                  {consultationServices.length === 1 ? (() => {
+                    const service = consultationServices[0];
+                    const included = lines.some(row => row.serviceId === service.id);
+                    return <label className="signature-consult-switch">
+                      <span><strong>Consultation fee</strong><small>{included ? "Included in bill" : "Not included"} · {service.name}</small></span>
+                      <b>{money(serviceTotal(service))}</b>
+                      <input type="checkbox" role="switch" aria-label="Include consultation fee" checked={included} onChange={event => chooseConsultation(event.target.checked ? service.id : 0)} />
+                      <span className="signature-switch-track" aria-hidden="true"/>
+                    </label>;
+                  })() : consultationServices.length > 1 && <label>Consultation fee
+                    <select value={lines.find(row => consultationServices.some(service => service.id === row.serviceId))?.serviceId ?? 0}
+                      onChange={event => chooseConsultation(Number(event.target.value))}>
+                      <option value={0}>Not included</option>
+                      {consultationServices.map(service => <option key={service.id} value={service.id}>{service.name} · {money(serviceTotal(service))}</option>)}
+                    </select>
+                  </label>}
+                  {additionalServices.length > 0 && <div className="signature-charge-group" role="group" aria-label="Additional services"><h5>Additional services <small>Optional</small></h5><div className="signature-addons">
+                    {additionalServices.map(service => <label key={service.id} className="signature-charge-card"><input type="checkbox" checked={lines.some(row => row.serviceId === service.id)} onChange={e => toggleService(service.id, e.target.checked)} /><span>{service.name}</span><strong>{money(serviceTotal(service))}</strong></label>)}
+                  </div></div>}
+                  <details className="signature-billing-details" open={discount > 0 || undefined}><summary>More billing options</summary>
+                    {lines.filter(line => additionalServices.some(service => service.id === line.serviceId)).map(line => (
+                      <div className="signature-quantity" key={line.serviceId}>
+                        <span>{services.find(service => service.id === line.serviceId)?.name}</span>
+                        <span className="signature-stepper">
+                          <button type="button" aria-label={`Decrease quantity of ${services.find(service => service.id === line.serviceId)?.name}`} disabled={line.quantity <= 1} onClick={() => setLines(current => current.map(row => row.serviceId === line.serviceId ? {...row, quantity: row.quantity - 1} : row))}>−</button>
+                          <output>{line.quantity}</output>
+                          <button type="button" aria-label={`Increase quantity of ${services.find(service => service.id === line.serviceId)?.name}`} disabled={line.quantity >= 999999} onClick={() => setLines(current => current.map(row => row.serviceId === line.serviceId ? {...row, quantity: row.quantity + 1} : row))}>+</button>
+                        </span>
+                      </div>
+                    ))}
+                    <label>Request discount (₹)
+                      <input type="number" min="0" max={Math.floor(preview)} step="1" value={discount}
+                        onChange={event => setDiscount(Number(event.target.value))}/>
+                      <small>Whole rupees only. Admin approval is required.</small>
+                    </label>
+                    {invalidDiscount && <p role="alert" className="staff-inline-error">Enter a whole-rupee discount.</p>}
+                  </details>
                   </div>
-                  <button type="submit" disabled={busy || lines.length === 0}>
-                    Save invoice draft
-                  </button>
+                  <div className="bill-review">
+                    <h4>Bill summary</h4>
+                    <div aria-live="polite" className="bill-items">
+                      {!items.length && <span>Select the services provided. No-charge visits require a configured zero-priced service.</span>}
+                      {items.map(item => <div key={item.serviceId}>
+                        <span>{item.name ?? "Service unavailable"}{item.quantity !== 1 ? ` × ${item.quantity}` : ""}</span>
+                        <strong>{money(item.total)}</strong>
+                      </div>)}
+                      {discount > 0 && <div><span>Discount requested</span><strong>−{money(discount)}</strong></div>}
+                    </div>
+                    <div className="billing-total" aria-live="polite">
+                    Total payable (estimate){" "}
+                    <strong>{money(Math.max(0, Math.round((preview - discount + Number.EPSILON) * 100) / 100))}</strong>
+                  </div>
+                   <small>{discount > preview ? "Discount exceeds charges" : discount > 0 ? "Approval required before payment" : "Payment not recorded"}</small>
+                   {discount === 0 && preview > 0 && <div className="signature-method-field"><span>Payment method</span><span className="signature-payment-methods" role="group" aria-label="Payment method">{([["CASH","Cash"],["UPI","UPI"],["CARD","Card"],["OTHER","Other"]] as const).map(([value,label]) => <button type="button" key={value} aria-pressed={methodChosen && method === value} onClick={() => {setMethod(value);setMethodChosen(true);if(value !== "OTHER") setMethodLabel("");}}>{label}</button>)}</span>{method === "OTHER" && <label>Payment method label<input required maxLength={80} value={methodLabel} onChange={e => setMethodLabel(e.target.value)}/></label>}<details className="signature-billing-details"><summary>Payment reference (optional)</summary><label>Reference<input maxLength={180} value={reference} onChange={e => setReference(e.target.value)}/></label></details><small>Confirm only after receiving payment.</small></div>}
+                   <button type="submit" disabled={busy || !queueKnown || servicesLoading || !!servicesError || items.some(item => !item.name) || lines.length === 0 || invalidQuantities || invalidDiscount || selected.checkoutStatus !== "PENDING" || discount > preview || (discount === 0 && preview > 0 && !methodChosen) || (discount === 0 && preview > 0 && method === "OTHER" && !methodLabel.trim())}>
+                     {busy ? "Processing…" : discount > 0 ? "Request discount approval" : preview === 0 ? "Confirm no-charge checkout" : `Confirm ${money(preview)} received & checkout`}
+                   </button></div></fieldset>
                 </form>
               ) : (
                 <>
-                  <div className="billing-invoice receipt-print" hidden={activeTab !== "invoice"}>
+                  <div className={`billing-invoice receipt-print${selected.checkoutStatus === "COMPLETE" && invoice.status === "PAID" ? " signature-settled-receipt" : ""}`}>
                     <div className="billing-invoice-title">
                       <div>
-                        <small>INVOICE</small>
-                        <strong>{invoice.invoiceNumber}</strong>
+                        <small>{selected.checkoutStatus === "COMPLETE" && invoice.status === "PAID" ? "AMOUNT PAID" : "BILL SUMMARY"}</small>
+                        <strong className="signature-receipt-amount">{money(selected.checkoutStatus === "COMPLETE" ? invoice.paidAmount : invoice.outstandingAmount)}</strong>
                       </div>
-                      <span className={`billing-status ${invoice.status.toLowerCase()}`}>
-                        {invoice.status.replaceAll("_", " ")}
-                      </span>
+                      {!(selected.checkoutStatus === "COMPLETE" && invoice.status === "PAID") && <span className={`billing-status ${invoice.status.toLowerCase()}`}>{invoice.status.replaceAll("_", " ")}</span>}
                     </div>
                     <p>
-                      {invoice.patientName} · Visit #{invoice.patientVisitId} ·{" "}
-                      {new Date(invoice.invoiceDate).toLocaleString()}
+                      Issued / created: {new Date(invoice.invoiceDate).toLocaleString()}
                     </p>
                     <div className="billing-invoice-lines">
                       {invoice.lines.map((line) => (
                         <div key={line.id}>
                           <span>
-                            {line.serviceName} · {line.quantity} × ₹{line.unitPrice.toFixed(2)}
+                            {line.serviceName} · {line.quantity} × {money(line.unitPrice)}
                             {line.taxRatePercent
                               ? ` + ${line.taxRatePercent}% tax`
                               : ""}
                           </span>
-                          <strong>₹{line.lineTotal.toFixed(2)}</strong>
+                          <strong>{money(line.lineTotal)}</strong>
                         </div>
                       ))}
                     </div>
                     <dl>
                       <div>
                         <dt>Subtotal</dt>
-                        <dd>₹{invoice.subtotal.toFixed(2)}</dd>
+                        <dd>{money(invoice.subtotal)}</dd>
                       </div>
-                      <div>
-                        <dt>Discount · {invoice.discountStatus}</dt>
-                        <dd>- ₹{invoice.discountAmount.toFixed(2)}</dd>
-                      </div>
+                      {invoice.discountAmount !== 0 && <div>
+                        <dt>Discount{invoice.discountStatus === "PENDING" ? " (approval pending)" : invoice.discountStatus === "REJECTED" ? " (rejected)" : ""}</dt>
+                        <dd>−{money(invoice.discountAmount)}</dd>
+                      </div>}
                       <div>
                         <dt>Tax</dt>
-                        <dd>₹{invoice.taxAmount.toFixed(2)}</dd>
+                        <dd>{money(invoice.taxAmount)}</dd>
                       </div>
                       <div>
                         <dt>Total</dt>
-                        <dd>₹{invoice.total.toFixed(2)}</dd>
+                        <dd>{money(invoice.total)}</dd>
                       </div>
                       <div>
                         <dt>Paid</dt>
-                        <dd>₹{invoice.paidAmount.toFixed(2)}</dd>
+                        <dd>{money(invoice.paidAmount)}</dd>
                       </div>
                       <div className="outstanding">
                         <dt>Outstanding</dt>
-                        <dd>₹{invoice.outstandingAmount.toFixed(2)}</dd>
+                        <dd>{money(invoice.outstandingAmount)}</dd>
                       </div>
                     </dl>
+                    <details className="signature-billing-details signature-invoice-meta"><summary>Invoice details</summary><span>{invoice.invoiceNumber}</span></details>
                     <div className="billing-ui-controls">
                       {invoice.status === "DRAFT" && (
                         <>
@@ -967,28 +1048,23 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                           >
                             Issue invoice
                           </button>
-                          <button
+                          <details className="signature-billing-details" open={invoice.discountStatus === "PENDING" || invoice.discountStatus === "REJECTED" || undefined}><summary>Draft correction</summary><button
                             type="button"
                             className="billing-secondary"
                             disabled={busy}
                             onClick={() =>
-                              void act(() => voidInvoice(invoice.id), "Draft invoice voided.")
+                              void confirm({ title: "Cancel this draft?", description: "The draft will be voided and its history retained. You can prepare a new bill for this visit.", variant: "warning", confirmLabel: "Cancel draft" }, () => act(() => voidInvoice(invoice.id), "Draft invoice voided. Prepare a new bill."))
                             }
                           >
-                            Void draft
-                          </button>
+                            Cancel draft & prepare new bill
+                          </button></details>
                         </>
                       )}
                       {invoice.status !== "DRAFT" && invoice.status !== "VOID" && (
                         <>
-                          <button
-                            type="button"
-                            className="billing-secondary"
-                            onClick={() => window.print()}
-                          >
-                            Print receipt
-                          </button>
-                          <button
+                          <BillingReceipt invoice={invoice} doctorName={selected.assignedDoctorName} />
+                          {selected.checkoutStatus === "COMPLETE" && <button type="button" className="signature-receipt-done" disabled={busy} onClick={resetDrawer}>Done</button>}
+                          {selected.checkoutStatus === "PENDING" && <details className="signature-billing-details"><summary>Advanced actions</summary><button
                             type="button"
                             className="billing-secondary"
                             disabled={busy || invoice.outstandingAmount <= 0}
@@ -1006,14 +1082,70 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                             ))}
                           >
                             Adjustment
-                          </button>
+                          </button></details>}
                         </>
                       )}
                     </div>
                   </div>
 
-                  <div className="billing-tab-content" hidden={activeTab !== "payment"}>
-                  {invoice.status === "DRAFT" && <p className="billing-muted">Issue the invoice before collecting payment.</p>}
+                  <div className="billing-tab-content">
+                  {invoice.status === "DRAFT" && <div className="signature-draft-notice" role="status"><strong>{invoice.discountStatus === "PENDING" ? "Waiting for Admin approval" : invoice.discountStatus === "REJECTED" ? "Discount not approved" : "Review draft before issue"}</strong><p>{invoice.discountStatus === "PENDING" ? "Payment is blocked until the discount is approved. If the discount or charges are incorrect, cancel the draft and prepare a new bill." : invoice.discountStatus === "REJECTED" ? "Cancel the draft and prepare a corrected bill if needed." : "Verify charges and quantities before issuing the invoice."}</p>{invoice.lines.some(line => !Number.isSafeInteger(line.quantity) || line.quantity < 1 || (consultationServices.some(service => service.code === line.serviceCode) && line.quantity !== 1)) && <p>Some recorded quantities are invalid under the current billing rules. Cancel this draft and prepare a corrected bill.</p>}</div>}
+                  {selected.checkoutStatus === "PENDING" && ["ISSUED", "PARTIALLY_PAID"].includes(invoice.status) && (
+                    <form
+                      className="billing-payment-form"
+                      onSubmit={(event) => void payment(event)}
+                    >
+                      <fieldset disabled={busy} className="signature-form-fields signature-existing-payment">
+                      <div className="billing-total"><span>Amount to collect</span><strong>{money(Number(amount ?? invoice.outstandingAmount))}</strong></div>
+                      <div className="signature-method-field">
+                        <span>Payment method</span>
+                        <span className="signature-payment-methods" role="group" aria-label="Payment method">
+                          {([ ["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["OTHER", "Other"] ] as const).map(([value, label]) => <button type="button" key={value} disabled={busy} aria-pressed={methodChosen && method === value} onClick={() => { setMethod(value);setMethodChosen(true); if (value !== "OTHER") setMethodLabel(""); }}>{label}</button>)}
+                        </span>
+                      </div>
+                      <details className="signature-billing-details">
+                        <summary>More payment options</summary>
+                        <label>Partial payment amount
+                          <input type="number" required min="0.01" max={invoice.outstandingAmount} step="0.01" value={amount ?? invoice.outstandingAmount.toFixed(2)} onChange={event => setAmount(event.target.value)}/>
+                        </label>
+                        <button type="button" className="billing-secondary" onClick={() => setAmount(null)}>Use full balance</button>
+                        <label>Payment reference (optional)<input maxLength={180} value={reference} onChange={event => setReference(event.target.value)}/></label>
+                      </details>
+                      <small>Confirm only after receiving payment. No bank transaction is initiated.</small>
+                      {method === "OTHER" && (
+                        <label>
+                          Other payment method
+                          <input
+                            maxLength={80}
+                            required
+                            value={methodLabel}
+                            onChange={(event) => setMethodLabel(event.target.value)}
+                          />
+                        </label>
+                      )}
+                      <button type="submit" disabled={busy || !methodChosen || !queueKnown || selected.checkoutStatus !== "PENDING" || selected.invoiceId !== invoice.id || Number(amount ?? invoice.outstandingAmount) <= 0 || Number(amount ?? invoice.outstandingAmount) > invoice.outstandingAmount}>
+                        {busy ? "Processing…" : Number(amount ?? invoice.outstandingAmount) === invoice.outstandingAmount ? `Confirm ${money(invoice.outstandingAmount)} received & checkout` : `Confirm ${money(Number(amount ?? invoice.outstandingAmount))} received`}
+                      </button>
+                      {paymentAttemptsPending.has(invoice.id) && (
+                        <>
+                          <small>
+                            Retry unchanged details to reuse this key. The previous request
+                            may already have succeeded; a new attempt can record another
+                            payment.
+                          </small>
+                          <button
+                            type="button"
+                            className="billing-secondary"
+                            disabled={busy}
+                            onClick={() => startNewPaymentAttempt(invoice.id)}
+                          >
+                            Start new payment attempt
+                          </button>
+                        </>
+                      )}
+                    </fieldset></form>
+                  )}
+                  {(invoice.payments.length > 0 || invoice.refunds.length > 0 || invoice.adjustments.length > 0) && <details className="signature-billing-details" open={paymentAttemptsPending.has(invoice.id) || refundAttemptsPending.size > 0 || undefined}><summary>Payments, receipts &amp; adjustments history</summary>
                   {invoice.payments.map((paymentEntry) => (
                     <article
                       className="billing-payment billing-receipt-print"
@@ -1029,14 +1161,8 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                           {new Date(paymentEntry.paidAt).toLocaleString()}
                         </small>
                       </div>
-                      <b>₹{paymentEntry.amount.toFixed(2)}</b>
-                      <button
-                        type="button"
-                        className="billing-secondary"
-                        onClick={() => window.print()}
-                      >
-                        Print receipt
-                      </button>
+                      <b>{money(paymentEntry.amount)}</b>
+                      {selected.checkoutStatus === "PENDING" && <>
                       <button
                         type="button"
                         className="billing-secondary"
@@ -1062,6 +1188,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                           </button>
                         </>
                       )}
+                      </>}
                     </article>
                   ))}
                   {invoice.refunds.map((refundEntry) => (
@@ -1077,7 +1204,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                           {refundEntry.refundedByStaffId}
                         </small>
                       </div>
-                      <b>- ₹{refundEntry.amount.toFixed(2)}</b>
+                      <b>- {money(refundEntry.amount)}</b>
                     </article>
                   ))}
                   {invoice.adjustments.map((adjustment) => (
@@ -1099,86 +1226,13 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                       </b>
                     </article>
                   ))}
-                  {["ISSUED", "PARTIALLY_PAID"].includes(invoice.status) && (
-                    <form
-                      className="billing-payment-form"
-                      onSubmit={(event) => void payment(event)}
-                    >
-                      <h4>Collect payment</h4>
-                      <label>
-                        Amount
-                        <input
-                          type="number"
-                          required
-                          min="0.01"
-                          max={invoice.outstandingAmount}
-                          step="0.01"
-                          value={amount}
-                          onChange={(event) => setAmount(event.target.value)}
-                        />
-                        <small>Balance due: ₹{invoice.outstandingAmount.toFixed(2)}</small>
-                      </label>
-                      <label>
-                        Method
-                        <select
-                          value={method}
-                          onChange={(event) =>
-                            setMethod(event.target.value as Payment["method"])
-                          }
-                        >
-                          <option value="CASH">Cash</option>
-                          <option value="UPI">UPI</option>
-                          <option value="CARD">Card</option>
-                          <option value="OTHER">Other</option>
-                        </select>
-                      </label>
-                      <label>
-                        Payment reference (optional)
-                        <input
-                          maxLength={180}
-                          value={reference}
-                          onChange={(event) => setReference(event.target.value)}
-                        />
-                      </label>
-                      {method === "OTHER" && (
-                        <label>
-                          Other payment method
-                          <input
-                            maxLength={80}
-                            required
-                            value={methodLabel}
-                            onChange={(event) => setMethodLabel(event.target.value)}
-                          />
-                        </label>
-                      )}
-                      <button type="submit" disabled={busy}>
-                        Record payment
-                      </button>
-                      {paymentAttemptsPending.has(invoice.id) && (
-                        <>
-                          <small>
-                            Retry unchanged details to reuse this key. The previous request
-                            may already have succeeded; a new attempt can record another
-                            payment.
-                          </small>
-                          <button
-                            type="button"
-                            className="billing-secondary"
-                            disabled={busy}
-                            onClick={() => startNewPaymentAttempt(invoice.id)}
-                          >
-                            Start new payment attempt
-                          </button>
-                        </>
-                      )}
-                    </form>
-                  )}
+                  </details>}
                   </div>
-                  <div className="billing-tab-content" hidden={activeTab !== "checkout"}>
-                  {invoice.status === "PAID" && selected.checkoutStatus !== "COMPLETE" && (
+                  <div className="billing-tab-content">
+                  {invoice.status === "PAID" && selected.checkoutStatus === "PENDING" && (
                     <button
                       type="button"
-                      disabled={busy || !selected.checkoutReady}
+                      disabled={busy || !queueKnown || !selected.checkoutReady || selected.invoiceId !== invoice.id || invoice.outstandingAmount !== 0}
                       title={
                         !selected.checkoutReady
                           ? selected.checkoutBlockers.join(" ")
@@ -1196,21 +1250,7 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
                         confirmLabel: "Complete checkout",
                         busyLabel: "Completing checkout…",
                       }, async () => {
-                        const ok = await act(async () => {
-                          await completeCheckout(invoice.id);
-                          setSelected((current) => current ? { ...current, checkoutStatus: "COMPLETE" } : current);
-                        }, "Checkout completed.");
-                        if (ok) {
-                          setCheckoutSuccess({
-                            patientName: selected.patientName,
-                            patientId: selected.patientId,
-                            visitId: selected.patientVisitId,
-                            invoiceNumber: invoice.invoiceNumber,
-                            total: invoice.total,
-                            paid: invoice.paidAmount,
-                            outstanding: invoice.outstandingAmount,
-                          });
-                        }
+                        await act(() => finishCheckout(selected, invoice), "Checkout completed.");
                       })}
                     >
                       Complete checkout
@@ -1223,8 +1263,8 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
           )}
         </section>
 
-      {selected && invoiceHistoryState === "ready" && (
-        <section className="billing-panel billing-checkout-review" hidden={activeTab !== "checkout"}>
+      {selected && selected.checkoutStatus === "PENDING" && invoice && invoiceHistoryState === "ready" && (
+        <details className="billing-panel billing-checkout-review signature-billing-details" open={invoice?.status === "PAID" && !selected.checkoutReady || undefined}><summary>Checkout details</summary>
           <header>
             <div>
               <span className="staff-eyebrow">CHECKOUT VALIDATION</span>
@@ -1241,23 +1281,23 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
           <dl className="billing-checkout-summary">
             <div>
               <dt>Invoice total</dt>
-              <dd>{selected.invoiceId != null && Number.isFinite(selected.invoiceTotal) ? `₹${selected.invoiceTotal.toFixed(2)}` : "Unavailable"}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.invoiceTotal) ? `${money(selected.invoiceTotal)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Paid (net)</dt>
-              <dd>{selected.invoiceId != null && Number.isFinite(selected.amountPaid) ? `₹${selected.amountPaid.toFixed(2)}` : "Unavailable"}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.amountPaid) ? `${money(selected.amountPaid)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Refunds</dt>
-              <dd>{selected.invoiceId != null && Number.isFinite(selected.refundedAmount) ? `₹${selected.refundedAmount.toFixed(2)}` : "Unavailable"}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.refundedAmount) ? `${money(selected.refundedAmount)}` : "Unavailable"}</dd>
             </div>
             <div>
               <dt>Adjustments</dt>
-              <dd>{selected.invoiceId != null && Number.isFinite(selected.adjustmentAmount) ? `₹${selected.adjustmentAmount.toFixed(2)}` : "Unavailable"}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.adjustmentAmount) ? `${money(selected.adjustmentAmount)}` : "Unavailable"}</dd>
             </div>
             <div className="outstanding">
               <dt>Outstanding</dt>
-              <dd>{selected.invoiceId != null && Number.isFinite(selected.outstandingBalance) ? `₹${selected.outstandingBalance.toFixed(2)}` : "Unavailable"}</dd>
+              <dd>{selected.invoiceId != null && Number.isFinite(selected.outstandingBalance) ? `${money(selected.outstandingBalance)}` : "Unavailable"}</dd>
             </div>
           </dl>
           {!selected.checkoutReady && (
@@ -1270,12 +1310,11 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
               </ul>
             </div>
           )}
-        </section>
+        </details>
       )}
 
       {invoiceHistoryState === "ready" && invoices.length > 1 && (
-        <section className="billing-panel" hidden={activeTab !== "invoice"}>
-          <h3>Invoice history</h3>
+        <details className="billing-panel signature-billing-details"><summary>Invoice history</summary>
           {invoices.map((historyInvoice) => (
             <button
               type="button"
@@ -1289,38 +1328,12 @@ function BillingWorkspace({ staffId, leaveGuardRef }: { staffId: number; leaveGu
               {historyInvoice.total.toFixed(2)}
             </button>
           ))}
-        </section>
+        </details>
       )}
         </PatientBillingDrawer>
       </div>
     </section>
-      {checkoutSuccess && (
-        <div className="success-modal-overlay billing-success-overlay">
-          <section className="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-modal-title">
-            <h2 id="success-modal-title">Checkout completed successfully!</h2>
-            <p className="success-modal-description">The patient's OPD visit and billing process are complete.</p>
-            <div className="success-patient-card">
-              <div><span>Patient</span><strong>{checkoutSuccess.patientName}</strong></div>
-              <div><span>Patient ID</span><strong>{checkoutSuccess.patientId}</strong></div>
-              <div><span>Visit ID</span><strong>{checkoutSuccess.visitId}</strong></div>
-              <div><span>Invoice</span><strong>{checkoutSuccess.invoiceNumber}</strong></div>
-              <div><span>Total</span><strong>₹{checkoutSuccess.total.toFixed(2)}</strong></div>
-              <div><span>Paid</span><strong>₹{checkoutSuccess.paid.toFixed(2)}</strong></div>
-              <div><span>Outstanding</span><strong>₹{checkoutSuccess.outstanding.toFixed(2)}</strong></div>
-              <div><span>Status</span><strong>COMPLETE</strong></div>
-            </div>
-            <div className="success-modal-actions">
-              <button type="button" onClick={() => {
-                setCheckoutSuccess(null);
-                setSelected(null);
-                void reloadQueue().then(() => {
-                  setPage((p) => Math.min(p, Math.max(1, Math.ceil(filteredQueue.length / pageSize))));
-                }).catch(() => {});
-              }}>Back to Billing Queue</button>
-            </div>
-          </section>
-        </div>
-      )}
+
   </> );
 }
 

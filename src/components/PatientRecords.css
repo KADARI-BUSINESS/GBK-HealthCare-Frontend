@@ -1437,3 +1437,32 @@
     transition: none;
   }
 }
+
+/* Phase 2.4: scoped to the doctor directory, not clinical history. */
+.doctor-portal-content .premium-records {
+  width: 100%; max-width: none; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none;
+}
+.premium-records .records-page-heading {
+  align-items: center; gap: 16px; padding: 22px 26px; margin-bottom: 16px; border-radius: 16px;
+  background: radial-gradient(ellipse at 95% 0%, #7851be 0%, transparent 60%), linear-gradient(110deg,#211738,#39245c);
+  color: white; box-shadow: 0 6px 18px #27174319;
+}
+.premium-records .records-page-heading h1 { color: white; font-size: clamp(24px,2.3vw,32px); }
+.premium-records .records-page-heading .records-eyebrow { color: #e4d6ff; }
+.premium-records .records-page-heading > div > p:last-child { color: #e8dff5; font-size: 14px; }
+.pr-hero-count { display: grid; justify-items: end; gap: 4px; white-space: nowrap; }
+.pr-hero-count strong { font-size: 32px; line-height: 1; }
+.pr-hero-count span { font-size: 12px; color: #e8dff5; }
+.doctor-portal-content .premium-records .records-toolbar { padding: 14px; margin: 0 0 12px; border-radius: 12px; background: white; border: 1px solid #e5e2ee; align-items: end; }
+.premium-records .records-search input { font-size: 14px; }
+.premium-records .records-list-heading { padding: 12px 14px 8px; }
+.premium-records .table-wrapper { background: white; border: 1px solid #e5e2ee; border-radius: 12px; box-shadow: 0 3px 14px #27174308; }
+.premium-records .records-table th { background: #f4f1fa; color: #514563; font-size: 12px; }
+.premium-records .records-table td { font-size: 13px; padding-top: 9px; padding-bottom: 9px; }
+.premium-records .records-patient-identity strong { font-size: 14px; }
+.premium-records .patient-avatar { background: #eee8fc; color: #6941c6; }
+.premium-records .pr-clickable-row { cursor: pointer; }
+.premium-records .pr-clickable-row:hover td { background: #f7f3ff; }
+.premium-records .records-history-button { color: #6941c6; font-weight: 650; }
+.premium-records .records-pagination { background: white; padding: 12px; border-radius: 12px; margin-top: 12px; }
+@media(max-width:600px) { .premium-records .records-page-heading { padding: 16px; flex-wrap: wrap; } .pr-hero-count { justify-items: start; } }

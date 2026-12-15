@@ -48,9 +48,6 @@ type Props = {
 };
 function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, patientName, patientId, onDraftActivity }: Props) {
   const dialogs = useAppDialogs();
-  const [tab, setTab] = useState<
-    "prescriptions" | "investigations" | "referrals"
-  >("prescriptions");
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [referrals, setReferrals] = useState<Referral[]>([]);
@@ -190,7 +187,6 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
     setNotes(p.notes || "");
     setItems(p.items.map(editableItem));
     setExpandedItem(null);
-    setTab("prescriptions");
   }
   async function savePrescription(e: FormEvent) {
     e.preventDefault();
@@ -259,9 +255,9 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
     >
       <header className="clinical-orders-heading">
         <div>
-          <h4>Prescriptions & orders</h4>
+          <h4>Treatment</h4>
           <p>
-            Manage prescriptions, investigations and referrals for this encounter.
+            Add medicines or tests only when needed.
           </p>
         </div>
         <span className="clinical-orders-state">
@@ -271,6 +267,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
             checkoutStatus === "COMPLETE" ? "Complete" : "Consultation signed"}
         </span>
       </header>
+      {(prescriptionDirty || investigationDirty || referralDirty) && <p className="treatment-unsaved" role="status">Unsaved treatment changes. Save or clear them before signing the consultation.</p>}
       {error && (
         <p className="clinical-orders-alert" role="alert">
           {error}
@@ -281,35 +278,17 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
           {message}
         </p>
       )}
-      <nav className="clinical-orders-tabs" aria-label="Clinical order types">
-        {(
-          [
-            ["prescriptions", "Prescriptions"],
-            ["investigations", "Investigations"],
-            ["referrals", "Referrals"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={tab === key}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      <div className="clinical-orders-content prescription-workspace" hidden={tab !== "prescriptions"}>
+      <div id="doctor-treatment-prescriptions" className="clinical-orders-content prescription-workspace treatment-medicines">
         <form className="clinical-order-form prescription-draft" onSubmit={(event) => void savePrescription(event)}>
           <header className="prescription-draft-heading">
             <div>
-              <h5>{supersedes ? `Replacement for prescription #${supersedes}` : editing ? "Edit prescription draft" : "New prescription draft"}</h5>
+              <h5 tabIndex={-1}>{supersedes ? `Replacement for prescription #${supersedes}` : editing ? "Edit prescription draft" : "Medicines"}</h5>
               <small>{items.length} {items.length === 1 ? "medicine" : "medicines"}</small>
             </div>
             <button type="button" className="button-primary" disabled={busy || !canOrder || items.length >= 30}
-              onClick={() => { setMessage(""); setMedicineEditor({ index: null, item: emptyItem() }); }}>Add medicine</button>
+              onClick={() => { setMessage(""); setMedicineEditor({ index: null, item: emptyItem() }); }}>+ Add medicine</button>
           </header>
-          {items.length === 0 ? <p className="prescription-empty">No medicines in this draft.</p> :
+          {items.length === 0 ? <p className="prescription-empty">No medicines added to the current draft.</p> :
             <table className="prescription-table" aria-label="Draft medicines">
               <thead><tr><th scope="col">Medicine</th><th scope="col">Dosage</th><th scope="col">Frequency</th>
                 <th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
@@ -333,17 +312,17 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
                 {expandedItem === index && <tr className="prescription-expanded-row"><td colSpan={5}><MedicineDetails item={item} /></td></tr>}
               </tbody>)}
             </table>}
-          <label>Prescription notes
+          <details className="treatment-optional"><summary>Prescription notes (optional){notes.trim() ? " · Contains notes" : ""}</summary><label>Notes
             <textarea rows={2} maxLength={5000} value={notes} disabled={busy || !canOrder}
               onChange={(event) => { setNotes(event.target.value); setPrescriptionDirty(true); }} />
-          </label>
+          </label></details>
           <div className="clinical-order-actions">
-            <button type="submit" disabled={busy || !canOrder || !items.length}>Save prescription draft</button>
-            {(editing || supersedes || prescriptionDirty) && <button type="button" onClick={() => startEdit()} disabled={busy}>New draft</button>}
+            {(items.length > 0 || prescriptionDirty) && <button type="submit" disabled={busy || !canOrder || !items.length}>Save medicines as draft</button>}
+            {(editing || supersedes || prescriptionDirty) && <button type="button" onClick={() => startEdit()} disabled={busy}>Clear editor</button>}
           </div>
         </form>
-        <div className="clinical-order-history">
-          <h5>Prescription history</h5>
+        <div className="clinical-order-history" hidden={prescriptions.length === 0}>
+          <h5>Saved prescriptions for this visit</h5>
           {prescriptions.length === 0 ? <p>No prescriptions have been created for this encounter.</p> :
             prescriptions.map((prescription) => <article className="clinical-order-record" key={prescription.id}>
               <details>
@@ -376,13 +355,15 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
           <p>{patientName} &middot; Patient #{patientId} &middot; Visit #{printing.patientVisitId} &middot; Doctor #{printing.doctorId}</p>
           <PrescriptionDetails prescription={printing} />
         </section>, document.body)}
-      <div className="clinical-orders-content" hidden={tab !== "investigations"}>
+      <details id="doctor-treatment-investigations" className="treatment-optional treatment-section">
+          <summary><span><strong>Lab &amp; diagnostic tests</strong><small>Optional · {investigations.length} recorded{investigationDirty ? " · Unsaved changes" : ""}</small></span><span className="treatment-add-label">+ Add test</span></summary>
+          <div className="clinical-orders-content treatment-expanded">
           <form
             className="clinical-order-form"
             onChange={() => setInvestigationDirty(true)}
             onSubmit={(e) => void saveInvestigation(e)}
           >
-            <h5>New investigation</h5>
+            <h5>Order a test</h5>
             <div className="clinical-order-grid">
               <label>
                 Type
@@ -401,7 +382,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
                 </select>
               </label>
               <label className="wide">
-                Investigation
+                Test name
                 <input name="name" required maxLength={180} />
               </label>
               <label className="wide">
@@ -409,9 +390,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
                 <textarea name="indication" maxLength={10000} rows={2} />
               </label>
             </div>
-            <button type="submit" disabled={busy || !canOrder}>
-              Create order
-            </button>
+            <div className="clinical-order-actions"><button type="submit" disabled={busy || !canOrder}>Add test</button><button type="reset" disabled={busy} onClick={() => setInvestigationDirty(false)}>Clear</button></div>
           </form>
           <div className="clinical-order-history">
             <h5>Investigation orders</h5>
@@ -468,8 +447,10 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
               </article>
             ))}
           </div>
-        </div>
-      <div className="clinical-orders-content" hidden={tab !== "referrals"}>
+        </div></details>
+      <details id="doctor-treatment-referrals" className="treatment-optional treatment-section">
+        <summary><span><strong>Additional actions · Referrals</strong><small>Optional · {referrals.length} recorded{referralDirty ? " · Unsaved changes" : ""}</small></span><span className="treatment-add-label">+ Refer</span></summary>
+        <div className="clinical-orders-content treatment-expanded">
           <form
             className="clinical-order-form"
             onChange={() => setReferralDirty(true)}
@@ -507,9 +488,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
                 <textarea name="instructions" maxLength={10000} rows={2} />
               </label>
             </div>
-            <button type="submit" disabled={busy || !canOrder}>
-              Create referral
-            </button>
+            <div className="clinical-order-actions"><button type="submit" disabled={busy || !canOrder}>Create referral</button><button type="reset" disabled={busy} onClick={() => setReferralDirty(false)}>Clear</button></div>
           </form>
           <div className="clinical-order-history">
             <h5>Referrals</h5>
@@ -542,7 +521,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
               </article>
             ))}
           </div>
-        </div>
+        </div></details>
     </section>
   );
 }

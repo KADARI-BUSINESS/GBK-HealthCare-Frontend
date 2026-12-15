@@ -7,8 +7,8 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --color-primary: #6855DB;
-  --gbk-brand-gradient: linear-gradient(135deg, #493477 0%, #30234f 48%, #21183b 100%);
+  --color-primary: #6941C6;
+  --gbk-brand-gradient: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 55%, var(--sidebar-bg)), var(--sidebar-bg));
   --color-primary-hover: color-mix(in srgb, var(--color-primary) 84%, #000000);
   --color-primary-light: color-mix(in srgb, var(--color-primary) 9%, #ffffff);
   --color-primary-border: color-mix(in srgb, var(--color-primary) 26%, #ffffff);
@@ -35,21 +35,21 @@
 }
 
 :root[data-theme="royal-violet"] {
-  --color-primary: #6855DB; --color-primary-text: #ffffff;
+  --color-primary: #6941C6; --color-primary-text: #ffffff;
   --sidebar-bg: #171329; --sidebar-surface: #211b3c; --sidebar-border: #3b315e;
   --sidebar-text: #f8f6ff; --sidebar-muted: #c1b8df; --sidebar-hover-bg: #342b53;
   --sidebar-active-bg: #40356d; --sidebar-active-text: #ffffff; --sidebar-indicator: #aa9bff;
   --sidebar-logo-bg: #4b3aab; --sidebar-workspace-bg: #211a3a; --sidebar-workspace-border: #40365f;
 }
 :root[data-theme="ocean-blue"] {
-  --color-primary: #2878D7; --color-primary-text: #000000;
+  --color-primary: #2563EB; --color-primary-text: #ffffff;
   --sidebar-bg: #0d1b2a; --sidebar-surface: #14283c; --sidebar-border: #27435c;
   --sidebar-text: #f2f8ff; --sidebar-muted: #afc5d8; --sidebar-hover-bg: #203a53;
   --sidebar-active-bg: #264b6c; --sidebar-active-text: #ffffff; --sidebar-indicator: #82bdff;
   --sidebar-logo-bg: #15579d; --sidebar-workspace-bg: #14283c; --sidebar-workspace-border: #31516d;
 }
 :root[data-theme="emerald-green"] {
-  --color-primary: #15966B; --color-primary-text: #000000;
+  --color-primary: #047857; --color-primary-text: #ffffff;
   --sidebar-bg: #10241d; --sidebar-surface: #18352a; --sidebar-border: #2c5141;
   --sidebar-text: #f1fbf5; --sidebar-muted: #b0d0bf; --sidebar-hover-bg: #244738;
   --sidebar-active-bg: #285944; --sidebar-active-text: #ffffff; --sidebar-indicator: #80d8ae;
@@ -98,7 +98,7 @@
   --sidebar-logo-bg: #333f91; --sidebar-workspace-bg: #1d2750; --sidebar-workspace-border: #3b4a7e;
 }
 :root[data-theme="graphite-black"] {
-  --color-primary: #343B46; --color-primary-text: #ffffff;
+  --color-primary: #475569; --color-primary-text: #ffffff;
   --sidebar-bg: #17191e; --sidebar-surface: #22252c; --sidebar-border: #393d47;
   --sidebar-text: #f5f6f8; --sidebar-muted: #b8bbc3; --sidebar-hover-bg: #30343d;
   --sidebar-active-bg: #3b414c; --sidebar-active-text: #ffffff; --sidebar-indicator: #c3c9d3;

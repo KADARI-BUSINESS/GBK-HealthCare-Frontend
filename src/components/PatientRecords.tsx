@@ -66,7 +66,7 @@ const PatientRecordsSearch = memo(function PatientRecordsSearch({
       </span>
       <input
         type="search"
-        placeholder="Name, patient ID, mobile, email, doctor, or gender"
+        placeholder="Search name, patient ID, mobile or email"
         aria-label="Search patients by name, patient ID, mobile number, email, doctor, or gender"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -566,29 +566,16 @@ function PatientRecords({
   const hasFilters = Boolean(searchInput.trim() || searchTerm || selectedGender !== "All");
 
   return (
-    <section className="patient-records" aria-labelledby="patient-records-title">
+    <section className="patient-records premium-records" aria-labelledby="patient-records-title">
       <header className="records-page-heading">
         <div>
           <p className="records-eyebrow">DOCTOR WORKSPACE</p>
           <h1 id="patient-records-title">Patient records</h1>
-          <p>Search your authorized patient list and open a clinical history.</p>
+          <p>Find a patient and open their clinical history.</p>
         </div>
+        <div className="pr-hero-count"><strong>{isLoadingMetrics ? "…" : metrics ? metrics.accessiblePatients.toLocaleString("en-IN") : "—"}</strong><span>Accessible patients</span></div>
       </header>
 
-      <section className="records-summary" aria-label="Patient records summary" aria-busy={isLoadingMetrics}>
-        <article className="records-summary-card">
-          <span className="records-summary-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.7M18 14a5.2 5.2 0 0 1 3.5 5" /></svg>
-          </span>
-          <span><small>Accessible patients</small><strong>{isLoadingMetrics ? "Loading" : metrics ? metrics.accessiblePatients.toLocaleString("en-IN") : "Unavailable"}</strong></span>
-        </article>
-        <article className="records-summary-card">
-          <span className="records-summary-icon records-summary-icon-followup" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18M8 15h3M8 18h6" /></svg>
-          </span>
-          <span><small>Upcoming follow-ups</small><strong>{isLoadingMetrics ? "Loading" : metrics ? metrics.upcomingFollowUps.toLocaleString("en-IN") : "Unavailable"}</strong></span>
-        </article>
-      </section>
       {metricsError && <p className="records-inline-error" role="alert">{metricsError}</p>}
 
       <div className="records-toolbar" aria-label="Patient record search and actions">
@@ -630,7 +617,7 @@ function PatientRecords({
           />
           <button
             type="button"
-            className="records-primary-button"
+            className="records-quiet-button"
             onClick={() => void exportToCsv()}
             disabled={isLoading || isExportingCsv}
             title={isExportingCsv ? "Exporting patient records" : "Export all server-matching authorized patient records"}
@@ -649,7 +636,7 @@ function PatientRecords({
       )}
 
       <div className="records-list-heading">
-        <h2>Accessible patient list</h2>
+        <h2>Patient directory</h2>
         <p aria-live="polite" aria-busy={isLoading}>
           {isLoading ? "Loading patient records…" : errorMessage ? "Results unavailable" : `Showing ${startRecord}–${endRecord} of ${totalElements.toLocaleString("en-IN")} matching patients`}
           {isLoading && patients.length > 0 && <span className="records-loading-indicator" role="status">Updating…</span>}
@@ -674,7 +661,7 @@ function PatientRecords({
             ) : errorMessage ? (
               <tr><td colSpan={columns.visibleCount} className="empty-records">Use Try again to reload the patient list.</td></tr>
             ) : patients.length > 0 ? patients.map((patient) => (
-              <tr id={`patient-record-${patient.id}`} key={patient.id}>
+              <tr id={`patient-record-${patient.id}`} key={patient.id} className="pr-clickable-row" onClick={(event) => { if (!(event.target as HTMLElement).closest("button, a, input, select")) void viewPatientHistory(patient); }}>
                 {columns.isVisible("patient") && (
                   <td data-label="Patient">
                     <div className="records-patient-identity">
@@ -695,7 +682,7 @@ function PatientRecords({
                       aria-label={`View history for ${patient.fullName}, patient ID ${patient.id}`}
                       onClick={() => void viewPatientHistory(patient)}
                     >
-                      View History
+                      Open history
                       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
                     </button>
                   </td>

@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   claimNursingEncounter, getNursingIntakeContext, getNursingIntakes, getNursingQueue,
   handoffNursingEncounter, NursingRequestError, releaseNursingClaim, saveNursingIntake,
@@ -103,12 +103,30 @@ async function readHistory(item: NursingQueueItem) {
   return records;
 }
 
-function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplete }: {
+function isEarlierClinicCheckIn(value: unknown): boolean {
+  if (typeof value !== "string" || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return false;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return false;
+  const format = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  const dayKey = (d: Date) => {
+    const parts = format.formatToParts(d);
+    return ["year", "month", "day"].map(type => parts.find(p => p.type === type)?.value ?? "").join("");
+  };
+  return dayKey(date) < dayKey(new Date());
+}
+
+function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplete, onOpenPatientFlow, startIntakeOnOpen, onReturnToOverview }: {
   staffId: number;
   leaveGuard: ClinicalLeaveGuard;
   targetVisitId?: number;
-  onHandoffComplete: () => void;
+  onHandoffComplete: (visitId: number) => void;
+  startIntakeOnOpen?: boolean;
+  onReturnToOverview?: () => void;
+  onOpenPatientFlow?: () => void;
 }) {
+  const [dismissedVisit, setDismissedVisit] = useState<number | undefined>(undefined);
   const [queue, setQueue] = useState<NursingQueueItem[]>([]);
   const [queueState, setQueueState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [selected, setSelected] = useState<NursingQueueItem | null>(null);
@@ -130,6 +148,8 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const mounted = useRef(false);
   const operation = useRef<Operation | null>(null);
   const encounterNavigationPending = useRef(false);
+  const autoOpenedTarget = useRef<number | undefined>(undefined);
+  const [settledAutoOpenTarget, setSettledAutoOpenTarget] = useState<number | undefined>(undefined);
   const form = useRef<HTMLFormElement>(null);
   const intakeHeading = useRef<HTMLHeadingElement>(null);
 
@@ -146,7 +166,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const doctorOptions = [...new Map(queue.filter((item) => item.assignedDoctorId !== null)
     .map((item) => [String(item.assignedDoctorId), item.assignedDoctorName] as const))]
     .map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-  const visibleQueue = filterNursingQueue(queue, staffId, {
+  const visibleQueue = filterNursingQueue(onReturnToOverview ? queue.filter(row => row.patientVisitId === targetVisitId) : queue, staffId, {
     search: queueSearch, priority: priorityFilter, assignedDoctor: doctorFilter,
   });
   useClinicalDraftGuard(hasUnsaved || hasInvalidMeasurementInput || uncertain !== null, busy !== null || dialog !== null, leaveGuard);
@@ -504,7 +524,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     await refreshQueue().catch(() => {
       if (mounted.current) setError("Handoff confirmed. Refresh the queue to see its current state.");
     });
-    onHandoffComplete();
+    if (mounted.current) onHandoffComplete(item.patientVisitId);
   }
 
   async function completeRelease() {
@@ -565,6 +585,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
       clearSelected();
       setSuccess("");
       setError("");
+      if (onReturnToOverview && selected?.patientVisitId === targetVisitId) onReturnToOverview();
     } finally {
       encounterNavigationPending.current = false;
     }
@@ -576,9 +597,13 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     try {
       if (leaveGuard.current && !await leaveGuard.current()) return;
       if (busy !== null || uncertain !== null || dialog !== null) return;
+      if (item.patientVisitId === targetVisitId) autoOpenedTarget.current = targetVisitId;
       await choose(item);
     } finally {
       encounterNavigationPending.current = false;
+      if (mounted.current && item.patientVisitId === targetVisitId && autoOpenedTarget.current === targetVisitId) {
+        setSettledAutoOpenTarget(targetVisitId);
+      }
     }
   }
 
@@ -602,6 +627,16 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
       : targetContext?.status === "CLAIMED" && targetContext.ownedByCurrentNurse === true && ownsClaim(targetItem, staffId)
         ? "Continue intake" : null
     : null;
+  useEffect(() => {
+    if (targetVisitId === undefined || autoOpenedTarget.current === targetVisitId || selected || blocked
+      || (targetAction !== "Continue intake" && !(startIntakeOnOpen && targetAction === "Start intake")) || !targetItem) return;
+    autoOpenedTarget.current = targetVisitId;
+    void chooseAfterLeaveCheck(targetItem).finally(() => {
+      if (mounted.current) setSettledAutoOpenTarget(targetVisitId);
+    });
+    // Resume a verified existing claim, or start only after an explicit Overview intake action.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetVisitId, targetAction, targetItem, selected, blocked, startIntakeOnOpen]);
   const targetMessage = target === "unavailable" ? "This visit is unavailable in Nursing. Refresh or review the active queue."
     : !targetContext ? "Checking encounter status…"
       : targetContext.status === "HANDED_OFF" ? "This encounter has already been sent to the Doctor."
@@ -614,12 +649,12 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
 
   const hasAdditionalNotes = draft.heightCm !== null || intakeNotes.some(([key]) => draft[key].trim());
   const encounterDetails = selected && (
-    <aside className="nursing-complaint" aria-labelledby="nursing-complaint-title">
+    <aside className={`nursing-complaint${!context?.patientReportedComplaints?.trim() ? " is-empty" : ""}`} aria-labelledby="nursing-complaint-title">
       <h4 id="nursing-complaint-title">Patient-reported complaints</h4>
       <p className="nursing-complaint-text">{context?.patientReportedComplaints?.trim() ? context.patientReportedComplaints : "Not recorded"}</p>
       <dl className="nursing-encounter-status">
-        <div><dt>Status</dt><dd>{context?.status === "HANDED_OFF" ? "Handed off"
-          : context?.status === "CLAIMED" ? "Claimed" : context?.status === "WAITING" ? "Waiting" : "Unconfirmed"}</dd></div>
+        {!(ownsActiveClaim && context?.status === "CLAIMED") && <div><dt>Status</dt><dd>{context?.status === "HANDED_OFF" ? "Handed off"
+          : context?.status === "CLAIMED" ? "Claimed" : context?.status === "WAITING" ? "Waiting" : "Unconfirmed"}</dd></div>}
         <div><dt>Priority</dt><dd>{(current ?? selected).emergencyPriority ? "Emergency" : "Routine"}</dd></div>
       </dl>
       {(current ?? selected).emergencyNote?.trim() && <p className="nursing-emergency-alert"><strong>Emergency note</strong> {(current ?? selected).emergencyNote}</p>}
@@ -627,15 +662,18 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   );
 
   function vitalInput([key, label]: (typeof vitals)[number] | typeof height) {
+    const unit = label.match(/\(([^)]+)\)$/)?.[1];
+    const caption = label.replace(/\s*\([^)]+\)$/, "");
+    const isBloodPressure = key === "bpSystolic" || key === "bpDiastolic";
     const error = visibleMeasurementError(key);
     const inputId = `nursing-${key}`;
     const errorId = `${inputId}-error`;
     return <div key={key} className={`nursing-vital-field${error ? " has-error" : ""}`}>
-      <label htmlFor={inputId}>{label}</label>
-      <input id={inputId} name={key} type="text" inputMode="decimal" value={measurementRawValue(key)}
+      <label htmlFor={inputId}>{caption}{unit && <span className="nursing-sr-only"> ({unit})</span>}</label>
+      <div className="nursing-measurement-control"><input id={inputId} name={key} type="text" inputMode="decimal" value={measurementRawValue(key)}
         aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
         onChange={(event) => changeMeasurement(key, event.target.value)}
-        onBlur={() => touchMeasurement(key)} />
+        onBlur={() => touchMeasurement(key)} />{unit && !isBloodPressure && <span aria-hidden="true" className="nursing-measurement-unit">{unit}</span>}</div>
       {error && <span id={errorId} className="nursing-vital-error">{error}</span>}
     </div>;
   }
@@ -652,13 +690,65 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     }
     return <span className="nursing-handoff-label">{item.status === "HANDED_OFF" ? "Handed off" : "Claimed by another nurse"}</span>;
   }
+  // Direct Overview navigation is not a request to render the shared queue.
+  // Keep the same loading surface until the encounter and its history are verified.
+  const directIntake = targetVisitId !== undefined && Boolean(onReturnToOverview);
+  const openingDirect = directIntake && !uncertain && !error && (
+    queueState === "loading" || busy === "open" || busy === "claim" ||
+    (!selected && settledAutoOpenTarget !== targetVisitId &&
+      (targetAction === "Continue intake" || (startIntakeOnOpen && targetAction === "Start intake")))
+  );
+  if (directIntake && (!selected || openingDirect)) {
+    return (
+      <section className="nursing-workspace" aria-labelledby="nursing-direct-title">
+        <div className="nursing-intro">
+          <div><h2 id="nursing-direct-title">Patient intake</h2></div>
+          <div className="nursing-signature-actions">
+            <button type="button" disabled={blocked} onClick={() => void backToEncountersForTarget()}>Back to Overview</button>
+          </div>
+        </div>
+        <section className="nursing-target" aria-busy={openingDirect}>
+          <div className="nursing-target-context">
+            <strong>{selected?.patientName || targetItem?.patientName || `Visit #${targetVisitId}`}</strong>
+            <p role="status">{openingDirect ? "Opening patient intake… Retrieving saved clinical information." : targetMessage}</p>
+          </div>
+          {!openingDirect && <div className="nursing-signature-actions">
+            {targetAction && targetItem && !uncertain && <button type="button" disabled={blocked}
+              onClick={() => void chooseAfterLeaveCheck(targetItem)}>{targetAction}</button>}
+            <button type="button" disabled={busy !== null || dialog !== null} onClick={() => void refresh()}>{uncertain ? "Check server status" : "Refresh status"}</button>
+          </div>}
+        </section>
+        {error && <p className="staff-inline-error" role="alert">{error}</p>}
+        {success && <p className="nursing-success" role="status">{success}</p>}
+      </section>
+    );
+  }
+
+  async function backToEncountersForTarget() {
+    if (blocked || encounterNavigationPending.current) return;
+    encounterNavigationPending.current = true;
+    try {
+      if (leaveGuard.current && !await leaveGuard.current()) return;
+      onReturnToOverview?.();
+    } finally {
+      encounterNavigationPending.current = false;
+    }
+  }
   return (
     <section className="nursing-workspace" aria-labelledby={selected ? undefined : "nursing-title"}>
       {!selected && <div className="nursing-intro">
-        <div><h2 id="nursing-title">Intake queue</h2><p>Claim an encounter, complete intake, and send it to the assigned Doctor.</p></div>
-        <button type="button" onClick={() => void refresh()} disabled={busy !== null}>{uncertain ? "Check server status" : "Refresh queue"}</button>
+        <div><h2 id="nursing-title">Nursing queue</h2><p>Record vitals and prepare patients for consultation.</p></div>
+        <div className="nursing-signature-actions">
+          {onReturnToOverview ? <button type="button" disabled={blocked} onClick={async () => {
+            if (encounterNavigationPending.current) return;
+            encounterNavigationPending.current = true;
+            try { if (!leaveGuard.current || await leaveGuard.current()) onReturnToOverview(); }
+            finally { encounterNavigationPending.current = false; }
+          }}>Back to Overview</button> : onOpenPatientFlow && <button type="button" disabled={blocked} onClick={onOpenPatientFlow}>Clinic patient flow</button>}
+          <button type="button" onClick={() => void refresh()} disabled={busy !== null}>{uncertain ? "Check server status" : "Refresh queue"}</button>
+        </div>
       </div>}
-      {targetVisitId !== undefined && !selected && <section className="nursing-target" aria-label="Check-in visit">
+      {targetVisitId !== undefined && !selected && !(targetContext?.status === "HANDED_OFF" && dismissedVisit === targetVisitId) && <section className={`nursing-target${targetContext?.status === "HANDED_OFF" ? " is-complete" : ""}`} aria-label="Check-in visit">
         <div className="nursing-target-context"><strong>{targetItem?.patientName || `Check-in visit #${targetVisitId}`}</strong>
           {targetItem && <span>Patient #{targetItem.patientId} · Visit #{targetItem.patientVisitId} · {targetItem.assignedDoctorName || "Unassigned doctor"}</span>}
           {targetItem?.emergencyPriority && <span className="nursing-priority"><i aria-hidden="true" />Emergency priority</span>}
@@ -666,12 +756,14 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
         </div>
         {targetAction && targetItem && <button type="button" className="nursing-target-action" disabled={blocked}
           onClick={() => { void chooseAfterLeaveCheck(targetItem); }}>{targetAction}</button>}
+        {targetContext?.status === "HANDED_OFF" && <button type="button" className="nursing-notice-dismiss" aria-label="Dismiss completed handoff notice" onClick={() => setDismissedVisit(targetVisitId)}>×</button>}
       </section>}
+      {selected && (uncertain || !canEdit) && <div className="nursing-recovery-actions"><button type="button" onClick={() => void refresh()} disabled={busy !== null || dialog !== null}>{uncertain ? "Check server status" : "Refresh intake status"}</button>{!uncertain && <button type="button" disabled={blocked} onClick={backToEncounters}>{onReturnToOverview && selected?.patientVisitId === targetVisitId ? "Back to Overview" : "Back to queue"}</button>}</div>}
       {error && <p className="staff-inline-error" role="alert">{error}</p>}
-      {success && <p className="nursing-success" role="status">{success}</p>}
+      {success && <div className="nursing-success nursing-dismissible"><span role="status">{success}</span><button type="button" className="nursing-notice-dismiss" aria-label="Dismiss success notification" onClick={() => setSuccess("")}>×</button></div>}
       <div className="nursing-layout" data-intake-open={selected !== null}>
-        <section className="nursing-queue-panel" aria-label="Shared nursing queue">
-          <header><h3>Active encounters</h3><span>{queueState === "ready" ? `${queue.length} active` : queueState === "loading" ? "Loading" : "Unavailable"}</span></header>
+        {!directIntake && <section className="nursing-queue-panel" aria-label="Shared nursing queue">
+          <header><h3>Patient queue</h3><span>{queueState === "ready" ? `${queue.length} active` : queueState === "loading" ? "Loading" : "Unavailable"}</span></header>
           {queueState === "loading" ? <p className="nursing-state">Loading shared queue…</p>
             : queueState === "unavailable" ? <p className="nursing-state">The queue could not be loaded. Select Refresh queue to try again.</p>
               : queue.length === 0 ? <p className="nursing-state">No encounters are waiting for nursing.</p>
@@ -694,34 +786,29 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                       </select>
                     </label>
                   </div>
-                  <p className="nursing-queue-scope" role="status">
-                    Showing {visibleQueue.length} of {queue.length} active encounters returned by the nursing queue.
+                  <p className={`nursing-queue-scope${visibleQueue.length === queue.length ? " nursing-sr-only" : ""}`} role="status">
+                    {visibleQueue.length !== queue.length ? `${visibleQueue.length} of ${queue.length} active visits` : `${queue.length} active visits`}
                   </p>
                   {visibleQueue.length === 0 ? <p className="nursing-state">No active encounters match these search and filter settings.</p>
                     : <table className="nursing-queue-table">
-                      <thead><tr><th scope="col">Patient</th><th scope="col">Visit ID</th><th scope="col">Assigned doctor</th>
-                        <th scope="col">Check-in</th><th scope="col">Waiting</th><th scope="col">Priority</th>
-                        <th scope="col">Intake status</th><th scope="col">Action</th></tr></thead>
+                      <thead><tr><th scope="col">Patient / visit</th><th scope="col">Assigned doctor</th>
+                        <th scope="col">Check-in / elapsed</th><th scope="col">Intake status</th><th scope="col">Action</th></tr></thead>
                       <tbody>{visibleQueue.map((item) => <tr key={item.queueEntryId}
                         className={item.patientVisitId === targetVisitId ? "is-target" : undefined}>
                         <th scope="row" data-label="Patient"><span className="nursing-patient-cell">
                           <span className="nursing-patient-initials" aria-hidden="true">{patientInitials(item.patientName)}</span>
-                          <span><strong>{item.patientName}</strong><small>Patient #{item.patientId}</small></span>
+                          <span><strong>{item.patientName}</strong><small>Patient #{item.patientId} · Visit #{item.patientVisitId}</small>{item.emergencyPriority ? <span className="nursing-priority"><i aria-hidden="true" />Emergency</span> : <small className="nursing-routine">Routine</small>}</span>
                         </span></th>
-                        <td data-label="Visit ID">#{item.patientVisitId}</td>
                         <td data-label="Assigned doctor">{item.assignedDoctorName || "Unassigned"}</td>
-                        <td data-label="Check-in">{formatClinicCheckIn(item.checkedInAt)}</td>
-                        <td data-label="Waiting">{formatQueueElapsed(item.waitingSeconds)}</td>
-                        <td data-label="Priority">{item.emergencyPriority
-                          ? <span className="nursing-priority"><i aria-hidden="true" />Emergency</span> : <span className="nursing-routine">Routine</span>}</td>
+                        <td data-label="Check-in / elapsed"><span className="nursing-time-cell"><strong>{formatQueueElapsed(item.waitingSeconds)}</strong><small>Check-in: {formatClinicCheckIn(item.checkedInAt)}</small>{isEarlierClinicCheckIn(item.checkedInAt) && <small className="nursing-prior-day">Previous-day check-in</small>}</span></td>
                         <td data-label="Intake status"><span className={`nursing-intake-status is-${item.status.toLowerCase()}`}>
-                          {item.status === "WAITING" ? "Waiting for intake" : ownsClaim(item, staffId) ? "Claimed by you" : item.status === "HANDED_OFF" ? "Handed off" : "Claimed by another nurse"}
+                          {item.status === "WAITING" ? "Waiting for intake" : ownsClaim(item, staffId) ? "In progress · You" : item.status === "HANDED_OFF" ? "Handed off" : "Claimed by another nurse"}
                         </span></td>
                         <td data-label="Action">{queueAction(item)}</td>
                       </tr>)}</tbody>
                     </table>}
                 </>}
-        </section>
+        </section>}
 
         <section className="nursing-intake-panel" aria-label="Nursing intake form">
           {!selected ? <p className="nursing-state">Claim or open an encounter to record intake.</p> : <>
@@ -743,7 +830,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
             </header>
             {history === null || (!canEdit && !hasUnsaved && !uncertain) ? <div className="nursing-clinical-grid">
               <p className="nursing-state" role="status">{history === null
-                ? busy ? "Loading intake…" : "Open the intake from the queue to try again."
+                ? busy ? "Loading intake…" : directIntake ? "Return to Overview and reopen this intake to try again." : "Open the intake from the queue to try again."
                 : "An active claim is required to view or edit intake."}</p>
               {encounterDetails}
             </div> : (
@@ -757,9 +844,12 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                     <div className="nursing-clinical-grid">
                       <fieldset className="nursing-intake-fields" aria-label="Clinical measurements and notes" disabled={blocked || !canEdit}>
                         <div className="nursing-vitals">
-                          <h4>Vital signs</h4>
+                          <h4>Vital signs</h4><p className="nursing-vitals-caption">Record measured values. Leave unmeasured values blank.</p>
                           <div className="nursing-vitals-grid">
-                            {vitals.slice(0, 3).map(vitalInput)}
+                            <div className="nursing-bp-group" role="group" aria-label="Blood pressure">
+                              <h5>Blood pressure <span>mmHg</span></h5><div className="nursing-bp-pair">{vitals.slice(0, 2).map(vitalInput)}</div>
+                            </div>
+                            {vitalInput(vitals[2])}
                             <IntakeTemperature key={selected.queueEntryId} rawValue={measurementRawValue("temperatureC")}
                               unit={temperatureUnit} error={visibleMeasurementError("temperatureC")}
                               onChange={(raw) => changeMeasurement("temperatureC", raw)}
@@ -789,9 +879,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                     {hasUnsaved && canEdit && <p className="workspace-draft-state" role="status">Unsaved intake changes</p>}
                   </div>
                   <div className="nursing-form-actions" aria-label="Intake actions">
-                    <button type="button" className="nursing-back-button" disabled={blocked} onClick={backToEncounters}>Back to encounters</button>
-                    {canEdit && <button type="button" disabled={blocked || hasUnsaved} onClick={() => setDialog("release")}>Release claim</button>}
-                    <button type="submit" disabled={blocked || !canEdit || Boolean(latest && !hasUnsaved && !hasInvalidMeasurementInput)}>{busy === "save" ? "Saving…" : "Save intake"}</button>
+                    <button type="button" className="nursing-back-button" disabled={blocked} onClick={backToEncounters}>{onReturnToOverview && selected?.patientVisitId === targetVisitId ? "Back to Overview" : "Back to queue"}</button>
+                    {canEdit && <button type="button" disabled={blocked || hasUnsaved} onClick={() => setDialog("release")}>Release intake</button>}
+                    <button type="submit" disabled={blocked || !canEdit || Boolean(latest && !hasUnsaved && !hasInvalidMeasurementInput)}>{busy === "save" ? "Saving…" : "Save draft"}</button>
                     <button type="button" className="handoff" disabled={blocked || !canEdit || selected.assignedDoctorId === null}
                       onClick={() => { if (validateIntake()) { setError(""); setDialog("handoff"); } }}>Save &amp; Send to Doctor</button>
                   </div>

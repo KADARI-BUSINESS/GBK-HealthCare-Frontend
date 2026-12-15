@@ -23,6 +23,7 @@ export type DialogFormField = {
 };
 
 export type DialogOptions = {
+  className?: string;
   title: string;
   description: string;
   eyebrow?: string;

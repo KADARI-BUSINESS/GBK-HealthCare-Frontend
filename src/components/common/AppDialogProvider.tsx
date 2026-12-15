@@ -231,6 +231,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
     {active && <ConfirmDialog
       key={active.id}
       open
+      className={active.options.className}
       title={active.options.title}
       description={active.options.description}
       eyebrow={active.options.eyebrow}

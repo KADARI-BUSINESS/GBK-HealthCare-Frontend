@@ -68,7 +68,7 @@ export default function ReceptionCheckInDrawer({
 
   const [selected, setSelected] = useState(patient);
   const [draft, setDraft] = useState({
-    fullName: "", age: "", gender: "Male" as NewPatientDraft["gender"], visitDate, phone: "", email: "",
+    fullName: "", age: "", gender: "" as NewPatientDraft["gender"] | "", visitDate, phone: "", email: "",
   });
   const [visitType, setVisitType] = useState<VisitType>(sourceFollowUp ? "FOLLOW_UP" : "NEW");
   const [doctorId, setDoctorId] = useState<string | null>(null);
@@ -193,7 +193,7 @@ export default function ReceptionCheckInDrawer({
     }
     if (event.key !== "Tab") return;
     const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>(
-      "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)",
+      "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary",
     )].filter((element) => element.getClientRects().length > 0);
     const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
     if (document.activeElement === edge || focusable.length === 0) {
@@ -256,6 +256,8 @@ export default function ReceptionCheckInDrawer({
       setFields(validation);
       const firstInvalid = controls.find((field) => validation[field.name]);
       if (firstInvalid) {
+        const disclosure = firstInvalid.closest("details");
+        if (disclosure) disclosure.open = true;
         requestAnimationFrame(() => firstInvalid.focus());
         return;
       }
@@ -278,7 +280,7 @@ export default function ReceptionCheckInDrawer({
       }
       const result = await (retrying ? attempt.retry() : attempt.submit({
         encounterType: visitType, assignedDoctorId: Number(assignedDoctorId), requestKey: key,
-        ...(selected ? { patientId: selected.patientId } : { newPatient: { ...draft, age: Number(draft.age), email: draft.email.trim() || undefined } }),
+        ...(selected ? { patientId: selected.patientId } : { newPatient: { ...draft, gender: draft.gender as NewPatientDraft["gender"], age: Number(draft.age), email: draft.email.trim() || undefined } }),
         ...(visitType === "FOLLOW_UP" ? { followUpId: Number(followUpId) } : {}),
         patientReportedComplaints: patientReportedComplaints.trim() || undefined,
         emergencyPriority, emergencyNote: emergencyPriority ? emergencyNote.trim() || undefined : undefined,
@@ -287,7 +289,7 @@ export default function ReceptionCheckInDrawer({
       const details: CheckInDetails = {
         confirmedAt: new Date().toISOString(),
         age: selected ? selected.age : Number(draft.age),
-        gender: selected ? selected.gender : draft.gender,
+        gender: selected ? selected.gender : draft.gender as NewPatientDraft["gender"],
       };
       finish(() => onSuccess(result, details));
     } catch (cause) {
@@ -303,15 +305,18 @@ export default function ReceptionCheckInDrawer({
   }
 
   return (
-    <dialog ref={dialog} className="reception-drawer" data-closing={closing || undefined}
+    <dialog ref={dialog} className="reception-drawer reception-premium-drawer reception-signature-drawer" data-mode={isNew ? "new" : "returning"} data-closing={closing || undefined}
       aria-labelledby={titleId} aria-describedby={descriptionId} onKeyDown={handleDialogKeys}
       onCancel={(event) => { event.preventDefault(); handleEscape(); }}>
       <form className="reception-drawer-form" noValidate onSubmit={(event) => void submit(event)}>
         <p className="reception-visually-hidden" role="status">{submitting ? "Submitting check-in…" : ""}</p>
         <header className="reception-drawer-header">
-          <div>
-            <h2 id={titleId}>{confirmDiscard ? "Discard changes?" : isNew ? "New patient" : `Check in ${selected.fullName}`}</h2>
-            <p id={descriptionId}>{confirmDiscard ? "The information entered for this check-in will be cleared." : isNew ? "Register a patient and create their first visit." : [`Patient ID ${selected.patientId}`, selected.mobileNumber].filter(Boolean).join(" · ")}</p>
+          <div className="signature-drawer-heading">
+            <span className="signature-drawer-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M19 8v6m-3-3h6"/></svg></span>
+            <div>
+            <h2 id={titleId}>{confirmDiscard ? "Discard changes?" : isNew ? "New patient" : "Check in patient"}</h2>
+            <p id={descriptionId}>{confirmDiscard ? "The information entered for this check-in will be cleared." : isNew ? "Register and check in" : "Review patient and visit details"}</p>
+            </div>
           </div>
           {!confirmDiscard && <button type="button" className="reception-drawer-close" aria-label="Close check-in drawer" disabled={blocked || recovering} onClick={requestClose}>×</button>}
         </header>
@@ -319,62 +324,69 @@ export default function ReceptionCheckInDrawer({
         <div className="reception-drawer-body" hidden={confirmDiscard}>
           <fieldset className="reception-drawer-fields" disabled={blocked || recovering}>
             {isNew && <section className="reception-drawer-section" aria-label="Patient information">
-              <h3>Patient information</h3>
+              <h3>Patient details</h3>
               <div className="reception-fields">
-                <label className="reception-field-wide"><span id={`${titleId}-fullName-label`}>Full name <span aria-hidden="true">*</span></span>
-                  <input ref={initialFocus} name="fullName" value={draft.fullName} onChange={(event) => updateDraft("fullName", event.target.value)} maxLength={120} required {...inputFeedback("fullName")} />
+                <label><span id={`${titleId}-fullName-label`}>Full name <span aria-hidden="true">*</span></span>
+                  <input ref={initialFocus} name="fullName" value={draft.fullName} onChange={(event) => updateDraft("fullName", event.target.value)} placeholder="Enter full name" autoComplete="off" maxLength={120} required {...inputFeedback("fullName")} />
                   {message("fullName")}
+                </label>
+                <label><span id={`${titleId}-phone-label`}>Mobile number <span aria-hidden="true">*</span></span>
+                  <input name="phone" type="tel" value={draft.phone} onChange={(event) => updateDraft("phone", event.target.value)} inputMode="numeric" placeholder="10-digit mobile" pattern="[6-9][0-9]{9}" maxLength={10} required {...inputFeedback("phone")} />
+                  {message("phone")}
                 </label>
                 <label><span id={`${titleId}-age-label`}>Age <span aria-hidden="true">*</span></span>
                   <input name="age" type="number" value={draft.age} onChange={(event) => updateDraft("age", event.target.value)} min={0} max={130} step={1} required {...inputFeedback("age")} />
                   {message("age")}
                 </label>
-                <label><span>Gender <span aria-hidden="true">*</span></span>
-                  <select name="gender" value={draft.gender} onChange={(event) => updateDraft("gender", event.target.value as NewPatientDraft["gender"])} required>
-                    <option>Male</option><option>Female</option><option>Other</option>
+                <label><span id={`${titleId}-gender-label`}>Gender <span aria-hidden="true">*</span></span>
+                  <select name="gender" value={draft.gender} onChange={(event) => updateDraft("gender", event.target.value as NewPatientDraft["gender"] | "")} required {...inputFeedback("gender")}>
+                    <option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option>
                   </select>
+                  {message("gender")}
                 </label>
-                <label><span id={`${titleId}-phone-label`}>Mobile number <span aria-hidden="true">*</span></span>
-                  <input name="phone" type="tel" value={draft.phone} onChange={(event) => updateDraft("phone", event.target.value)} pattern="[6-9][0-9]{9}" maxLength={10} required {...inputFeedback("phone")} />
-                  {message("phone")}
-                </label>
+                <details className="reception-field-wide reception-premium-extra">
+                  <summary>Additional details (optional)</summary>
                 <label><span id={`${titleId}-email-label`}>Email (optional)</span>
                   <input name="email" type="email" value={draft.email} onChange={(event) => updateDraft("email", event.target.value)} maxLength={160} {...inputFeedback("email")} />
                   {message("email")}
                 </label>
+                </details>
               </div>
             </section>}
 
             {selected && <section className="reception-drawer-section" aria-label="Patient information">
-              <h3>Patient information</h3>
-              <dl className="reception-existing-patient">
-                <div><dt>Patient ID</dt><dd>{selected.patientId}</dd></div>
-                {selected.age != null && <div><dt>Age</dt><dd>{selected.age}</dd></div>}
-                {selected.gender && <div><dt>Gender</dt><dd>{selected.gender}</dd></div>}
-                {selected.mobileNumber && <div><dt>Mobile number</dt><dd>{selected.mobileNumber}</dd></div>}
-              </dl>
+              <div className="signature-patient-card">
+                <span className="signature-patient-avatar" aria-hidden="true">{selected.fullName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "?"}</span>
+                <div className="signature-patient-identity">
+                  <strong>{selected.fullName}</strong>
+                  <span>{[selected.age != null ? `${selected.age} years` : "", selected.gender].filter(Boolean).join(" · ") || "Demographics unavailable"}</span>
+                  <span>Patient ID #{selected.patientId}{selected.mobileNumber ? ` · ${selected.mobileNumber}` : ""}</span>
+                </div>
+              </div>
             </section>}
 
             <section className="reception-drawer-section" aria-label="Visit information">
-              <h3>Visit information</h3>
+              <h3>Visit details</h3>
               <div className="reception-fields">
                 {isNew && <label><span id={`${titleId}-visitDate-label`}>Visit date <span aria-hidden="true">*</span></span>
                   <input name="visitDate" type="date" value={draft.visitDate} onChange={(event) => updateDraft("visitDate", event.target.value)} required {...inputFeedback("visitDate")} />
                   {message("visitDate")}
                 </label>}
-                <label>Visit type
-                  <select name="visitType" value={visitType} disabled={isNew || Boolean(sourceFollowUp)} onChange={(event) => {
-                    change();
-                    followUpRequest.current = null;
-                    setVisitType(event.target.value as VisitType);
-                    setFollowUps(null);
-                    setFollowUpId("");
-                    setFollowUpError("");
-                  }}>
-                    <option value="NEW">New visit</option><option value="FOLLOW_UP">Follow-up visit</option>
-                  </select>
-                </label>
-                <label className={isNew ? "reception-field-wide" : undefined}><span id={`${titleId}-doctorId-label`}>Assign Doctor <span aria-hidden="true">*</span></span>
+                {isNew ? <div className="reception-premium-visit-type"><span>Visit type</span><strong>New visit</strong></div> : <div className="signature-visit-choice reception-field-wide" role="group" aria-label="Visit type">
+                  <span>Visit type</span>
+                  <div className="signature-segments">
+                    {(["NEW", "FOLLOW_UP"] as const).map(type => <button key={type} type="button" name="visitType" aria-pressed={visitType === type} disabled={Boolean(sourceFollowUp)} onClick={() => {
+                      if (visitType === type) return;
+                      change();
+                      followUpRequest.current = null;
+                      setVisitType(type);
+                      setFollowUps(null);
+                      setFollowUpId("");
+                      setFollowUpError("");
+                    }}>{type === "NEW" ? "New visit" : "Follow-up"}</button>)}
+                  </div>
+                </div>}
+                <label className="reception-field-wide"><span id={`${titleId}-doctorId-label`}>Assigned doctor <span aria-hidden="true">*</span></span>
                   <select name="doctorId" value={assignedDoctorId} onChange={(event) => { change(); setDoctorId(event.target.value); }} required {...inputFeedback("doctorId")}>
                     <option value="">{doctorsLoading ? "Loading Doctors…" : "Select an approved Doctor"}</option>
                     {doctors.map((doctor) => <option key={doctor.doctorId} value={doctor.doctorId}>{doctor.fullName}{doctor.specialization ? ` · ${doctor.specialization}` : ""}</option>)}
@@ -389,14 +401,14 @@ export default function ReceptionCheckInDrawer({
                   {message("followUpId")}
                 </label>}
                 <label className="reception-field-wide">
-                  <span id={`${titleId}-patientReportedComplaints-label`}>Patient-reported complaints</span>
-                  <textarea className="reception-complaint-input" name="patientReportedComplaints" rows={3} maxLength={complaintLimit}
+                  <span id={`${titleId}-patientReportedComplaints-label`}>Patient-reported complaints (optional)</span>
+                  <textarea className="reception-complaint-input" name="patientReportedComplaints" rows={2} maxLength={complaintLimit}
                     value={patientReportedComplaints} onChange={(event) => { change(); setPatientReportedComplaints(event.target.value); }}
-                    placeholder="Describe the symptoms or concerns reported by the patient..."
+                    placeholder="Reason for today’s visit"
                     {...inputFeedback("patientReportedComplaints", `${titleId}-complaint-help`, `${titleId}-complaint-count`)} />
                   <span className="reception-complaint-meta">
                     <small id={`${titleId}-complaint-help`}>Record what the patient reports, not a clinical diagnosis.</small>
-                    <small id={`${titleId}-complaint-count`} className="reception-complaint-count">
+                    <small id={`${titleId}-complaint-count`} className="reception-complaint-count" hidden={patientReportedComplaints.length === 0}>
                       {patientReportedComplaints.length.toLocaleString("en-IN")} / {complaintLimitLabel} characters
                     </small>
                   </span>
@@ -410,7 +422,7 @@ export default function ReceptionCheckInDrawer({
               {!doctorsLoading && doctors.length === 0 && <p className="reception-inline-warning" role="alert">No approved and enabled Doctors are available. Ask an administrator to review Doctor status.</p>}
               <label className="reception-emergency-toggle">
                 <input type="checkbox" checked={emergencyPriority} onChange={(event) => { change(); setEmergencyPriority(event.target.checked); }} />
-                <span><strong>Emergency priority</strong><small>Place this patient ahead in the nursing queue.</small></span>
+                <span><strong>Emergency priority</strong><small>Prioritize in the nursing queue.</small></span>
               </label>
               {emergencyPriority && <label className="reception-emergency-note">Emergency note (optional)
                 <textarea value={emergencyNote} onChange={(event) => { change(); setEmergencyNote(event.target.value); }} rows={3} maxLength={1500} placeholder="Briefly describe the urgent concern" />

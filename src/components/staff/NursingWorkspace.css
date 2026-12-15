@@ -1034,3 +1034,109 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+
+/* Signature Nursing: scoped presentation only. Shared portal CSS stays untouched. */
+.nursing-signature-route { position:relative; display:flex; flex-direction:column; gap:8px; min-width:0; }
+.nursing-signature-route .nursing-view-switch { display:flex; justify-content:flex-end; flex:none; }
+.nursing-signature-route .nursing-view-switch button,
+.nursing-workspace .nursing-recovery-actions button {
+  min-height:36px; padding:7px 12px; border:1px solid #d8d2e8; border-radius:8px;
+  background:#fff; color:#5b21b6; font:inherit; font-size:13px; font-weight:650; cursor:pointer;
+}
+.nursing-signature-route .nursing-view-switch button:hover,
+.nursing-workspace .nursing-recovery-actions button:hover:enabled { background:#f5f3ff; }
+.staff-shell--clinical .nursing-workspace .nursing-intro { padding:4px 0 8px; }
+.staff-shell--clinical .nursing-workspace .nursing-intro h2 { font-size:23px; letter-spacing:-.025em; }
+.nursing-workspace .nursing-intro p { margin:3px 0 0; }
+.nursing-workspace .nursing-layout[data-intake-open="false"] > .nursing-intake-panel { display:none; }
+.nursing-workspace .nursing-queue-panel { padding:16px; border-radius:14px; }
+.nursing-workspace .nursing-queue-table { font-size:14px; }
+.nursing-workspace .nursing-queue-table thead th { font-size:12px; height:40px; }
+.nursing-workspace .nursing-queue-table :is(th,td) { padding:10px 12px; }
+.nursing-workspace .nursing-patient-cell strong { font-size:14px; white-space:normal; overflow-wrap:anywhere; }
+.nursing-workspace .nursing-patient-cell small { font-size:12px; }
+.nursing-workspace .nursing-patient-cell .nursing-priority { width:fit-content; margin-top:3px; }
+.nursing-workspace .nursing-time-cell { display:grid; gap:3px; }
+.nursing-workspace .nursing-time-cell strong { font-variant-numeric:tabular-nums; font-size:14px; }
+.nursing-workspace .nursing-time-cell small { font-size:12px; color:#64748b; }
+.nursing-workspace .nursing-intake-status { display:inline-block; padding:5px 9px; border-radius:7px; background:#f1f5f9; }
+.nursing-workspace .nursing-intake-status.is-claimed { background:#f3e8ff; color:#5b21b6; }
+.nursing-workspace .nursing-intake-status.is-waiting { background:#ecfdf5; color:#0f766e; }
+.nursing-workspace .nursing-queue-table td button { background:#f5f3ff; color:#5b21b6; border-color:#ddd6fe; min-height:40px; font-size:13px; white-space:normal; }
+.nursing-workspace .nursing-queue-table td button:hover:enabled { background:#ede9fe; border-color:#a78bfa; }
+.nursing-workspace .nursing-patient-context { padding:14px 18px; gap:12px; }
+.nursing-workspace .nursing-patient-context h3 { font-size:22px; letter-spacing:-.025em; }
+.nursing-workspace .nursing-patient-identity .nursing-patient-initials { width:46px; height:46px; flex-basis:46px; border-radius:12px; font-size:16px; }
+.nursing-workspace .nursing-clinical-grid { grid-template-columns:minmax(0,1fr); gap:12px; padding:14px 18px; }
+.nursing-workspace .nursing-clinical-grid .nursing-complaint { grid-row:1; background:#f8f7fc; border-color:#e5e0f2; padding:12px 16px; }
+.nursing-workspace .nursing-complaint-text { font-size:15px; color:#172033; }
+.nursing-workspace .nursing-encounter-status { margin-top:8px; }
+.nursing-workspace .nursing-vitals { padding:14px; background:#fff; border-color:#e2e8f0; }
+.nursing-workspace .nursing-vitals h4 { font-size:18px; margin:0 0 3px; }
+.nursing-workspace .nursing-vitals-caption { color:#64748b; font-size:13px; margin:0 0 12px; }
+.nursing-workspace .nursing-vitals-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:stretch; }
+.nursing-workspace .nursing-vitals-grid > :is(.nursing-vital-field,.nursing-bp-group) { min-width:0; padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#faf9fd; align-content:start; }
+.nursing-workspace .nursing-bp-group h5 { font-size:14px; color:#172033; margin:0 0 8px; }
+.nursing-workspace .nursing-bp-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.nursing-workspace .nursing-vital-field > label { font-size:13px; font-weight:650; color:#334155; }
+.nursing-workspace .nursing-measurement-control { display:flex; align-items:center; gap:5px; min-width:0; }
+.nursing-workspace .nursing-measurement-unit { font-size:11px; color:#475569; flex:none; }
+.staff-shell--clinical .nursing-workspace .nursing-vital-field input,
+.nursing-workspace .nursing-vital-field input { min-height:46px; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; border:1px solid #cbd5e1; background:#fff; }
+.nursing-workspace .nursing-vital-field input[aria-invalid="true"] { border-color:#b91c1c; background:#fffafa; }
+.nursing-workspace .nursing-measurement-control input { flex:1; width:0; }
+.nursing-workspace .nursing-temperature-label { min-height:24px; }
+.nursing-workspace .nursing-temperature-label select { min-height:32px; }
+.nursing-workspace .nursing-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.nursing-workspace .nursing-recovery-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.nursing-workspace .nursing-form-actions { padding:12px 18px; }
+.nursing-workspace .nursing-form-actions .handoff { background:#6d28d9; border-color:#6d28d9; min-height:44px; }
+.nursing-workspace .nursing-form-actions button:disabled { opacity:.55; cursor:not-allowed; }
+@media(min-width:901px) {
+ .nursing-workspace .nursing-queue-table th:nth-child(1) { width:30%; }
+ .nursing-workspace .nursing-queue-table th:nth-child(2) { width:20%; }
+ .nursing-workspace .nursing-queue-table th:nth-child(3) { width:20%; }
+ .nursing-workspace .nursing-queue-table th:nth-child(4) { width:17%; }
+ .nursing-workspace .nursing-queue-table th:nth-child(5) { width:13%; }
+}
+@media(max-width:1000px) { .nursing-workspace .nursing-vitals-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .nursing-workspace .nursing-vitals-grid { grid-template-columns:minmax(0,1fr); } .nursing-workspace .nursing-clinical-grid { padding:10px; } }
+
+.nursing-workspace .nursing-bp-group h5 span { font-size:12px; font-weight:500; color:#64748b; margin-left:4px; }
+
+/* Signature Nursing V1.1 — compact queue and aligned clinical controls. */
+.staff-shell--clinical .nursing-workspace .nursing-intro {
+  padding: 0; margin: 0 0 8px; min-height: 0; gap: 10px;
+}
+.nursing-workspace .nursing-signature-actions {
+  display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px;
+}
+.staff-shell--clinical .nursing-workspace .nursing-signature-actions button { min-height:40px; }
+.nursing-signature-route { gap:0; }
+.nursing-workspace .nursing-target { padding:8px 12px; margin:0 0 8px; gap:8px; }
+.nursing-workspace .nursing-target.is-complete { background:#f0fdf4; border-color:#bbdfcd; color:#166534; }
+.nursing-workspace .nursing-dismissible { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.nursing-workspace .nursing-notice-dismiss { background:transparent; color:inherit; border:0; border-radius:6px; min-width:36px; min-height:36px; font-size:22px; cursor:pointer; }
+.nursing-workspace .nursing-notice-dismiss:hover { background:#00000009; }
+.nursing-workspace .nursing-queue-panel { padding:12px 16px; }
+.nursing-workspace .nursing-queue-panel > header { min-height:24px; margin-bottom:8px; }
+.nursing-workspace .nursing-queue-tools { margin-bottom:8px; }
+.nursing-workspace .nursing-queue-table :is(th,td) { padding:8px 12px; }
+.nursing-workspace .nursing-prior-day { color:#92400e; font-weight:600; }
+.nursing-workspace .nursing-clinical-grid .nursing-complaint { padding:10px 14px; margin-bottom:0; }
+.nursing-workspace .nursing-complaint.is-empty .nursing-complaint-text { margin:2px 0; }
+.nursing-workspace .nursing-encounter-status { padding-top:5px; margin-top:5px; }
+.nursing-workspace .nursing-vitals-grid > :is(.nursing-vital-field,.nursing-bp-group) { display:grid; align-content:end; gap:6px; }
+.nursing-workspace .nursing-vital-field > label,
+.nursing-workspace .nursing-temperature-label label { font-size:14px; font-weight:650; color:#334155; }
+.staff-shell--clinical .nursing-workspace .nursing-vitals-grid .nursing-vital-field input {
+  height:48px; min-height:48px; font-size:22px; line-height:1.2; font-weight:600;
+  font-variant-numeric:tabular-nums; box-sizing:border-box;
+}
+.nursing-workspace .nursing-measurement-unit { font-size:12px; }
+.nursing-workspace .nursing-temperature-label { min-height:32px; }
+@media(max-width:760px) {
+  .nursing-workspace .nursing-signature-actions { justify-content:flex-start; }
+  .nursing-workspace .nursing-intro { flex-wrap:wrap; }
+}

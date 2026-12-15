@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type CSSProperties } from "react";
 import type { StaffRole } from "../../auth/staffSession";
 import { getCheckoutQueue } from "../../api/billing";
 import { getNursingQueue } from "../../api/nursing";
@@ -22,16 +22,17 @@ const refreshedAtFormat = new Intl.DateTimeFormat("en-IN", {
 });
 
 const metrics = [
-  { label: "Today's visits", detail: "Unique clinic encounters", icon: "M8 3v4m8-4v4M4 10h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm3 10h6" },
-  { label: "Waiting", detail: "Authoritatively waiting for Doctor", icon: "M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" },
-  { label: "With doctor", detail: "Claimed, consultation or on hold", icon: "M4 4v5a4 4 0 0 0 8 0V4M3 4h3m4 0h3M8 13v2a5 5 0 0 0 10 0v-2m2-2a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" },
-  { label: "Completed", detail: "Checkout complete", icon: "m8 12 3 3 5-6m6 3a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" },
+  { label: "Today's visits", detail: "Registered today", icon: "M8 3v4m8-4v4M4 10h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm3 10h6" },
+  { label: "Waiting", detail: "Awaiting doctor today", icon: "M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" },
+  { label: "With doctor", detail: "With doctor today", icon: "M4 4v5a4 4 0 0 0 8 0V4M3 4h3m4 0h3M8 13v2a5 5 0 0 0 10 0v-2m2-2a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" },
+  { label: "Completed", detail: "Checkout complete today", icon: "m8 12 3 3 5-6m6 3a10 10 0 0 1-20 0 10 10 0 0 1 20 0Z" },
 ];
-const stages: { id: FlowStage; label: string }[] = [
-  { id: "intake", label: "Intake" },
-  { id: "waiting", label: "Waiting" },
-  { id: "consultation", label: "Consultation" },
-  { id: "checkout", label: "Checkout" },
+
+const stageConfig: { id: FlowStage; label: string; color: string }[] = [
+  { id: "intake", label: "Nursing", color: "#0f766b" },
+  { id: "waiting", label: "Waiting", color: "#d97706" },
+  { id: "consultation", label: "Consultation", color: "#6d28d9" },
+  { id: "checkout", label: "Checkout", color: "#2563eb" },
 ];
 
 type Source<T> =
@@ -78,7 +79,7 @@ function sourceMessage(source: Source<unknown>, empty: string) {
   switch (source.state) {
     case "loading": return "Loading data…";
     case "error": return "Could not load data. Refresh to retry.";
-    case "stale": return `Data out of date. Last available at ${refreshedAtFormat.format(source.at)} IST.`;
+    case "stale": return `Information may be outdated. Last available at ${refreshedAtFormat.format(source.at)} IST.`;
     case "ready": return empty;
     case "restricted": return "Access required.";
   }
@@ -86,8 +87,17 @@ function sourceMessage(source: Source<unknown>, empty: string) {
 
 export default function StaffOverview({ roles, onNavigate }: {
   roles: readonly StaffRole[];
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>, task: StaffTask) => void;
+  onNavigate: (event: MouseEvent<HTMLElement>, task: StaffTask, visitId?: number, startIntake?: boolean) => void;
 }) {
+  const [previousOnly, setPreviousOnly] = useState(false);
+  const [statusVisitId, setStatusVisitId] = useState<number | null>(null);
+  const statusDialog = useRef<HTMLDialogElement>(null);
+  const [tableSearch, setTableSearch] = useState("");
+  const [tableStage, setTableStage] = useState<FlowStage | "all">("all");
+  const [tableScope, setTableScope] = useState<"all" | "today" | "emergency">("all");
+  const [tableSort, setTableSort] = useState<"queue" | "name">("queue");
+  const [tablePage, setTablePage] = useState(1);
+  const [tableSize, setTableSize] = useState(10);
   const [view, setView] = useState<"board" | "table">("board");
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -117,7 +127,9 @@ export default function StaffOverview({ roles, onNavigate }: {
     unifiedRequest.current = controller;
     void getStaffOpdOverview(controller.signal).then((data) => {
       if (controller.signal.aborted) return;
-      setUnified({ state: "ready", data: readStaffOpdOverview(data), at: Date.now() });
+      const receivedAt = Date.now();
+      setUnified({ state: "ready", data: readStaffOpdOverview(data), at: receivedAt });
+      setNow(receivedAt);
     }).catch((cause) => {
       if (controller.signal.aborted) return;
       setUnified({
@@ -150,38 +162,69 @@ export default function StaffOverview({ roles, onNavigate }: {
   const sources = [intake, checkout, appointments].filter((source) => source.state !== "restricted");
   const partialLatest = Math.max(0, ...sources.map((source) => source.state === "ready" ? source.at : 0));
   const allReady = sources.every((source) => source.state === "ready");
-  const refreshing = unified.state === "loading" || sources.some((source) => source.state === "loading");
-  const unifiedItems = unified.state === "ready" ? [
+  const refreshing = (hasCombinedScope && unified.state === "loading") || sources.some((source) => source.state === "loading");
+  const unifiedItems = hasCombinedScope && unified.state === "ready" ? [
     ...unified.data.flow.intake,
     ...unified.data.flow.waiting,
     ...unified.data.flow.consultation,
     ...unified.data.flow.checkout,
   ] : [];
-  const unifiedValues = unified.state === "ready"
+  const unifiedValues = hasCombinedScope && unified.state === "ready" && unified.data.snapshot.clinicDate === clinicDay
     ? [unified.data.summary.todaysVisits, unified.data.summary.waitingForDoctor,
       unified.data.summary.withDoctor, unified.data.summary.completedCheckout]
     : null;
 
-  function action(task: StaffTask, label: string, primary = false) {
+  // Previous-day encounters: unified items with a visitDate different from the clinic date.
+  const previousDayCount = hasCombinedScope && unified.state === "ready"
+    ? unifiedItems.filter((item) => typeof item.visitDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(item.visitDate) && item.visitDate.slice(0, 10) < clinicDay).length
+    : 0;
+
+  const statusMatches = hasCombinedScope && unified.state === "ready" && statusVisitId !== null
+    ? unifiedItems.filter(item => item.visitId === statusVisitId) : [];
+  const statusVisit = statusMatches.length === 1 ? statusMatches[0] : null;
+
+  useEffect(() => {
+    const dialog = statusDialog.current;
+    if (statusVisitId !== null && dialog && !dialog.open) dialog.showModal();
+  }, [statusVisitId]);
+
+  function refreshStatus() {
+    setUnified({ state: "loading" });
+    setRevision(value => value + 1);
+  }
+
+  function openStatus(visitId: number) {
+    setStatusVisitId(visitId);
+    refreshStatus();
+  }
+
+  function action(task: StaffTask, label: string, primary = false, visitId?: number) {
+    if (visitId !== undefined) return <button type="button" className="staff-overview-action"
+      onClick={(event) => onNavigate(event, task, visitId, task === "opd-queue" && label === "Start intake")}>{label}</button>;
     return <a className={primary ? "staff-overview-action is-primary" : "staff-overview-action"}
-      href={staffTaskUrl(task).href} onClick={(event) => onNavigate(event, task)}>
+      href={staffTaskUrl(task).href} onClick={(event) => onNavigate(event, task, visitId)}>
       {primary && <Icon path="M12 5v14M5 12h14" />}{label}
     </a>;
   }
 
   function visitAction(visit: FlowVisit) {
-    return action(visit.stage === "intake" ? "opd-queue" : "billing", visit.stage === "intake" ? "Open OPD queue" : "Open billing");
+    return action(visit.stage === "intake" ? "opd-queue" : "billing", visit.stage === "intake" ? (visit.status === "Waiting for nursing" ? "Start intake" : "Continue intake") : "Open billing", false, visit.visitId);
   }
 
   function unifiedVisitAction(visit: StaffOpdItem) {
-    if (visit.action === "OPEN_OPD_QUEUE") return action("opd-queue", "Open OPD queue");
-    if (visit.action === "OPEN_BILLING") return action("billing", "Open billing");
+    if (visit.action === "OPEN_OPD_QUEUE" && roles.includes("NURSE"))
+      return action("opd-queue", visit.status === "Waiting for nursing" ? "Start intake" : "Continue intake", false, visit.visitId);
+    if (visit.action === "OPEN_BILLING" && roles.includes("CHECKOUT"))
+      return action("billing", "Open billing", false, visit.visitId);
+    if (hasCombinedScope && (visit.stage === "waiting" || visit.stage === "consultation"))
+      return <button type="button" className="staff-overview-action" onClick={() => openStatus(visit.visitId)}>
+        {visit.stage === "waiting" ? "View visit" : "View status"}
+      </button>;
     return null;
   }
 
-
   function statusMessage(stage: FlowStage) {
-    if (stage === "waiting" || stage === "consultation") return "Requires future OPD integration.";
+    if (stage === "waiting" || stage === "consultation") return "Not available with your current staff access.";
     const source = stage === "intake" ? intake : checkout;
     if (source.state === "restricted") return stage === "intake" ? "Requires Nursing access." : "Requires Checkout access.";
     if (stage === "intake" && intake.state === "ready" && intake.data.length > 0 && intakeVisits.length === 0) {
@@ -190,34 +233,143 @@ export default function StaffOverview({ roles, onNavigate }: {
     return sourceMessage(source, stage === "intake" ? "No active Nursing intake." : "No visits pending checkout.");
   }
 
-  return <section className="staff-overview" aria-labelledby="staff-overview-title">
-    <header className="staff-overview-heading">
-      <div>
-        <h2 id="staff-overview-title">Clinic overview</h2>
+  function isPreviousDay(visit: StaffOpdItem | FlowVisit): boolean {
+    return "visitDate" in visit && typeof visit.visitDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(visit.visitDate) && visit.visitDate.slice(0, 10) < clinicDay;
+  }
+
+  function stageLabel(stage: FlowStage): string {
+    const config = stageConfig.find((c) => c.id === stage);
+    return config ? config.label : stage;
+  }
+
+  function renderVisitCard(visit: StaffOpdItem | FlowVisit) {
+    const isPrevDay = isPreviousDay(visit);
+    const actionEl = "patientName" in visit ? unifiedVisitAction(visit) : visitAction(visit);
+    const doctor = "patientName" in visit ? visit.assignedDoctorName : visit.doctor;
+    const visitDate = "visitDate" in visit && visit.visitDate ? ` · ${visit.visitDate}` : "";
+    const emergency = "patientName" in visit ? visit.emergencyPriority : visit.stage === "intake" && visit.emergency;
+    const elapsed = !("patientName" in visit) && visit.stage === "intake" ? visit.elapsed : null;
+    const timestamp = "patientName" in visit
+      ? visit.stage === "waiting" ? visit.waitingSourceTimestamp : visit.checkInTimestamp
+      : null;
+    const parsed = timestamp ? Date.parse(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(timestamp) ? timestamp + "+05:30" : timestamp) : NaN;
+    const seconds = Number.isFinite(parsed) && parsed <= now ? Math.floor((now - parsed) / 1000) : null;
+    const timeLabel = visit.stage === "waiting" ? "Since waiting timestamp" : "Since check-in";
+
+    return (
+      <li key={visit.visitId} className={`staff-overview-patient-card${isPrevDay ? " staff-overview-patient-previous-day" : ""}`}>
+        <div className="staff-overview-patient-name">
+          <strong>{"patientName" in visit ? visit.patientName : visit.name}</strong>
+        </div>
+        <div className="staff-overview-patient-meta">
+          <span className="staff-overview-patient-visit">Visit #{visit.visitId}{visitDate}{isPrevDay && <span className="staff-overview-previous-day-badge"> · Previous day</span>}</span>
+          {doctor && <span className="staff-overview-patient-doctor">Doctor · {doctor}</span>}
+        </div>
+        <div className="staff-overview-patient-status">
+          <span className="staff-overview-visit-status">
+            {visit.status === "Nursing intake claimed" ? "Nursing in progress" : visit.status === "Pending checkout" ? "Awaiting checkout" : visit.status}
+          </span>
+          {seconds !== null && <small>{timeLabel} · {formatQueueElapsed(seconds)}</small>}
+          {elapsed !== null && <small>Queue elapsed · {formatQueueElapsed(elapsed)}</small>}
+          {emergency && <span className="staff-overview-emergency"><span aria-hidden="true">⚠ </span>Emergency priority</span>}
+        </div>
+        {actionEl}
+      </li>
+    );
+  }
+
+  function renderEmptyNote(stage: FlowStage) {
+    if (hasCombinedScope) {
+      switch (unified.state) {
+        case "loading": return "Loading patient flow…";
+        case "error": return "Could not load patient flow. Refresh to retry.";
+        case "restricted": return "Patient flow access is unavailable.";
+        case "stale": return "Information may be outdated. Refresh to retry.";
+        case "ready": return previousOnly ? "No previous-day encounters in this stage." : "No active encounters in this stage.";
+      }
+    }
+    return statusMessage(stage);
+  }
+
+  const current = hasCombinedScope
+    ? unified.state === "ready" && now - unified.at < OVERVIEW_FRESH_MS
+    : sources.length > 0 && allReady;
+
+
+  // Table-only presentation: use the same authorized snapshot as the Board.
+  const tableVisits: (StaffOpdItem | FlowVisit)[] = hasCombinedScope
+    ? unifiedItems : [...intakeVisits, ...checkoutVisits];
+  const tableRows = tableVisits.map(visit => {
+    const full = "patientName" in visit;
+    const name = full ? visit.patientName : visit.name;
+    const doctor = full ? visit.assignedDoctorName : visit.doctor;
+    const date = "visitDate" in visit && typeof visit.visitDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}/.test(visit.visitDate) ? visit.visitDate.slice(0, 10) : null;
+    const emergency = full ? Boolean(visit.emergencyPriority) : visit.stage === "intake" && Boolean(visit.emergency);
+    const timestamp = full ? (visit.stage === "waiting" ? visit.waitingSourceTimestamp : visit.checkInTimestamp) : null;
+    // Do not infer claim or signing times from a check-in timestamp.
+    const parsed = timestamp ? Date.parse(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(timestamp) ? timestamp + "+05:30" : timestamp) : NaN;
+    const elapsed = full ? (Number.isFinite(parsed) && parsed <= now ? Math.floor((now - parsed) / 1000) : null)
+      : visit.stage === "intake" ? visit.elapsed : null;
+    return { visit, name, doctor, date, emergency, elapsed,
+      elapsedLabel: full ? visit.stage === "waiting" ? "Since waiting timestamp" : "Since check-in" : "Queue elapsed" };
+  });
+  const tableAvailable = hasCombinedScope ? unified.state === "ready" :
+    intake.state === "ready" || checkout.state === "ready";
+  const dateAvailable = hasCombinedScope || tableRows.some(row => row.date !== null);
+  const tableCounts = {
+    all: tableRows.length,
+    today: tableRows.filter(row => row.date === clinicDay).length,
+    previous: tableRows.filter(row => row.date !== null && row.date < clinicDay).length,
+    emergency: tableRows.filter(row => row.emergency).length,
+  };
+  const query = tableSearch.trim().toLocaleLowerCase();
+  const activeScope = previousOnly ? "previous" : tableScope;
+  const filteredRows = tableRows.filter(row =>
+    (activeScope === "all" || (activeScope === "today" && row.date === clinicDay) ||
+      (activeScope === "previous" && row.date !== null && row.date < clinicDay) ||
+      (activeScope === "emergency" && row.emergency)) &&
+    (tableStage === "all" || row.visit.stage === tableStage) &&
+    (!query || `${row.name} ${row.visit.visitId} #${row.visit.visitId} ${row.doctor ?? ""}`.toLocaleLowerCase().includes(query)));
+  if (tableSort === "name") filteredRows.sort((a, b) => a.name.localeCompare(b.name));
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / tableSize));
+  const visiblePage = Math.min(tablePage, pageCount);
+  const visibleRows = filteredRows.slice((visiblePage - 1) * tableSize, visiblePage * tableSize);
+  function chooseTableScope(scope: "all" | "today" | "previous" | "emergency") {
+    setPreviousOnly(scope === "previous");
+    setTableScope(scope === "previous" ? "all" : scope);
+    setTablePage(1);
+  }
+
+  return <section className={`staff-overview${view === "table" ? " staff-overview-table-mode" : ""}`} aria-labelledby="staff-overview-title">
+    <header className="staff-overview-header">
+      <div className="staff-overview-header-info">
+        <h2 id="staff-overview-title">Today’s clinic activity</h2>
         <time dateTime={clinicDay}>{clinicDateFormat.format(now)} · IST</time>
       </div>
-      <div className="staff-overview-controls">
+      <div className="staff-overview-header-actions">
         {sources.length > 0 && <button className="staff-overview-action" type="button"
           onClick={() => { setNow(Date.now()); if (hasCombinedScope) setUnified({ state: "loading" }); setRevision((current) => current + 1); }}>
           <Icon path="M20 11a8 8 0 1 0-2 6m2-12v6h-6" /> Refresh
         </button>}
         {canCheckIn && action("check-in", "Check-in", true)}
       </div>
-      <p className="staff-overview-freshness" role="status">
+      <p className={`staff-overview-freshness ${current ? "is-current" : "is-unavailable"}`} role="status">
         {hasCombinedScope
-          ? unified.state === "loading" ? "Refreshing authorized Staff OPD overview…"
+          ? unified.state === "loading" ? "Refreshing clinic activity…"
             : unified.state === "ready"
               ? now - unified.at >= OVERVIEW_FRESH_MS
-                ? `Stale snapshot · Last updated ${refreshedAtFormat.format(unified.at)} IST`
-                : `Updated ${refreshedAtFormat.format(unified.at)} IST`
+                ? `Information may be outdated · Last updated ${refreshedAtFormat.format(unified.at)} IST`
+                : `Current · Updated ${refreshedAtFormat.format(unified.at)} IST`
               : unified.state === "restricted" ? "Unified overview access was revoked."
-                : unified.state === "error" ? unified.message
+                : unified.state === "error" ? "Could not load clinic activity. Refresh to retry."
                   : "Current data unavailable. Refresh to retry."
           : sources.length === 0 ? "Ask your clinic administrator for Staff task access."
-          : refreshing ? "Refreshing authorized sources…"
-            : partialLatest ? `${allReady ? "Updated" : "Some sources unavailable · Latest update"} ${refreshedAtFormat.format(partialLatest)} IST`
-              : "Current data unavailable. Refresh to retry."}
+          : refreshing ? "Refreshing clinic activity…"
+            : partialLatest ? `${allReady ? "Current" : "Some sources unavailable · Latest update"} ${refreshedAtFormat.format(partialLatest)} IST`
+            : "Current data unavailable. Refresh to retry."}
       </p>
+
     </header>
 
     <div className="staff-overview-metrics" aria-label="Clinic metrics">
@@ -231,11 +383,18 @@ export default function StaffOverview({ roles, onNavigate }: {
       </article>)}
     </div>
 
+    {hasCombinedScope && unified.state === "ready" && (previousDayCount > 0 || previousOnly) && (
+      <div className="staff-overview-previous-day-banner">
+        <span>{previousDayCount} pending {previousDayCount === 1 ? "encounter" : "encounters"} from previous days{unified.data.snapshot.pagination?.truncated ? " (shown in this snapshot)" : ""}</span>
+        <button type="button" aria-pressed={previousOnly} onClick={() => { setPreviousOnly(value => !value); setTableScope("all"); setTablePage(1); }}>{previousOnly ? "Show all" : "Review →"}</button>
+      </div>
+    )}
+
     <section className="staff-overview-flow" aria-labelledby="staff-flow-title">
       <header className="staff-overview-flow-header">
         <div>
           <h3 id="staff-flow-title">Live patient flow</h3>
-          <p>{hasCombinedScope ? "Authorized clinic-wide operational projection." : "Authorized Nursing and Checkout queues."}</p>
+          <p>{hasCombinedScope ? (previousOnly ? "Showing previous-day pending encounters." : "Track patients across the clinic.") : "Authorized Nursing and Checkout queues."}</p>
         </div>
         <div className="staff-overview-switch" role="group" aria-label="Patient flow view">
           <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
@@ -243,69 +402,89 @@ export default function StaffOverview({ roles, onNavigate }: {
         </div>
       </header>
       {view === "board" ? <div className="staff-overview-board">
-        {stages.map(({ id, label }) => {
-          const items: StaffOpdItem[] | FlowVisit[] = hasCombinedScope && unified.state === "ready"
+        {stageConfig.map(({ id, label, color }) => {
+          const allItems: StaffOpdItem[] | FlowVisit[] = hasCombinedScope && unified.state === "ready"
             ? unified.data.flow[id]
-            : id === "intake" ? intakeVisits : id === "checkout" ? checkoutVisits : [];
-          return <section key={id} className="staff-overview-stage" data-stage={id} aria-labelledby={`staff-stage-${id}`}>
-            <h4 id={`staff-stage-${id}`}>{label}</h4>
+            : hasCombinedScope ? [] : id === "intake" ? intakeVisits : id === "checkout" ? checkoutVisits : [];
+          const items = previousOnly && hasCombinedScope ? allItems.filter(isPreviousDay) : allItems;
+          const countAvailable = hasCombinedScope ? unified.state === "ready" : id === "intake" ? intake.state === "ready" : id === "checkout" ? checkout.state === "ready" : false;
+          return <section key={id} className="staff-overview-stage" data-stage={id} style={{ "--stage-color": color } as CSSProperties} aria-labelledby={`staff-stage-${id}`}>
+            <div className="staff-overview-stage-header">
+              <h4 id={`staff-stage-${id}`}>{label}</h4>
+              <span className="staff-overview-stage-count">{countAvailable ? items.length : "—"}</span>
+            </div>
             {items.length ? <ul>
-              {items.map((visit) => "patientName" in visit
-                ? <li key={visit.visitId}>
-                    <strong>{visit.patientName}</strong>
-                    <small>Visit #{visit.visitId}{visit.visitDate && ` · ${visit.visitDate}`}</small>
-                    {visit.assignedDoctorName && <p>{visit.assignedDoctorName}</p>}
-                    <div className="staff-overview-visit-status">{visit.status}</div>
-                    {visit.emergencyPriority && <span className="staff-overview-emergency">Emergency priority</span>}
-                    {unifiedVisitAction(visit)}
-                  </li>
-                : <li key={visit.visitId}>
-                    <strong>{visit.name}</strong>
-                    <small>Visit #{visit.visitId}</small>
-                    {visit.doctor && <p>{visit.doctor}</p>}
-                    <div className="staff-overview-visit-status">{visit.status}</div>
-                    {visit.stage === "intake" && visit.emergency && <span className="staff-overview-emergency">Emergency priority</span>}
-                    {visit.stage === "intake" && visit.elapsed !== null && <small>Since check-in · {formatQueueElapsed(visit.elapsed)}</small>}
-                    {visitAction(visit)}
-                  </li>)}
-            </ul> : <p className="staff-overview-stage-note">{
-              hasCombinedScope
-                ? unified.state === "loading" ? "Loading data…"
-                  : unified.state === "error" ? unified.message
-                    : unified.state === "restricted" ? "Unified overview access is unavailable."
-                      : unified.state === "stale" ? "Data out of date. Refresh to retry."
-                        : "No active encounters in this stage."
-                : statusMessage(id)
-            }</p>}
+              {items.map(renderVisitCard)}
+            </ul> : <p className="staff-overview-stage-note">{renderEmptyNote(id)}</p>}
           </section>;
         })}
-      </div> : <>
-        <div className="staff-overview-table" tabIndex={0} role="region" aria-label="Patient flow table">
-          <table>
-            <thead><tr><th scope="col">Patient / visit</th><th scope="col">Assigned doctor</th><th scope="col">Stage and status</th><th scope="col">Next action</th></tr></thead>
-            <tbody>{hasCombinedScope && unified.state === "ready"
-              ? unifiedItems.map((visit) => <tr key={visit.visitId}>
-                  <th scope="row">{visit.patientName}<small>Visit #{visit.visitId}{visit.visitDate ? ` · ${visit.visitDate}` : ""}</small></th>
-                  <td>{visit.assignedDoctorName || "—"}</td>
-                  <td><strong>{visit.stage === "intake" ? "Intake" : visit.stage === "waiting" ? "Waiting" : visit.stage === "consultation" ? "Consultation" : "Checkout"}</strong><small>{visit.status}</small>
-                    {visit.emergencyPriority && <span className="staff-overview-emergency">Emergency priority</span>}
-                  </td>
-                  <td>{unifiedVisitAction(visit)}</td>
-                </tr>)
-              : [...intakeVisits, ...checkoutVisits].map((visit) => <tr key={visit.visitId}>
-                  <th scope="row">{visit.name}<small>Visit #{visit.visitId}</small></th>
-                  <td>{visit.doctor || "—"}</td>
-                  <td><strong>{visit.stage === "intake" ? "Intake" : "Checkout"}</strong><small>{visit.status}</small>
-                    {visit.stage === "intake" && visit.emergency && <span className="staff-overview-emergency">Emergency priority</span>}
-                    {visit.stage === "intake" && visit.elapsed !== null && <small>Since check-in · {formatQueueElapsed(visit.elapsed)}</small>}
-                  </td>
-                  <td>{visitAction(visit)}</td>
-                </tr>)}</tbody>
-          </table>
+      </div> : <div className="signature-table">
+        <div className="signature-toolbar">
+          <label className="signature-search">
+            <Icon path="m21 21-4.35-4.35M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
+            <input aria-label="Search patient, visit ID or doctor" placeholder="Find a patient, visit ID or doctor…"
+              value={tableSearch} onChange={event => { setTableSearch(event.target.value); setTablePage(1); }} />
+            {tableSearch && <button type="button" aria-label="Clear search" onClick={() => { setTableSearch(""); setTablePage(1); }}>×</button>}
+          </label>
+          <label className="signature-select"><span>Stage</span><select value={tableStage}
+            onChange={event => { setTableStage(event.target.value as FlowStage | "all"); setTablePage(1); }}>
+            <option value="all">All stages</option>{stageConfig.map(stage => <option key={stage.id} value={stage.id}>{stage.label}</option>)}
+          </select></label>
+          <label className="signature-select"><span>Sort</span><select value={tableSort}
+            onChange={event => { setTableSort(event.target.value as "queue" | "name"); setTablePage(1); }}>
+            <option value="queue">Queue order</option><option value="name">Patient A–Z</option>
+          </select></label>
         </div>
-        {intakeVisits.length === 0 && <p className="staff-overview-table-note">Intake · {statusMessage("intake")}</p>}
-        {checkoutVisits.length === 0 && <p className="staff-overview-table-note">Checkout · {statusMessage("checkout")}</p>}
-      </>}
+        <div className="signature-tabs" role="group" aria-label="Encounter filters">
+          {([{ key: "all", label: "All patients" }, { key: "today", label: "Today" },
+            { key: "previous", label: "Previous days" }, { key: "emergency", label: "Emergency" }] as const).map(tab =>
+            <button type="button" key={tab.key} aria-pressed={activeScope === tab.key}
+              disabled={(tab.key === "today" || tab.key === "previous") && !dateAvailable}
+              onClick={() => chooseTableScope(tab.key)}>{tab.label}<span className="signature-tab-count" data-tone={tab.key}>{tableAvailable && (dateAvailable || !["today", "previous"].includes(tab.key)) ? tableCounts[tab.key] : "—"}</span></button>)}
+          <span className="signature-result-count" role="status">{tableAvailable ? `${filteredRows.length} matching encounters` : "Data unavailable"}</span>
+        </div>
+        <div className="signature-frame">
+          <div className="signature-scroll" tabIndex={0} role="region" aria-label="Patient flow table">
+            <table className="signature-grid">
+              <thead><tr><th scope="col">Patient details</th><th scope="col">Assigned doctor</th><th scope="col">Care stage</th><th scope="col">Elapsed time</th><th scope="col">Next action</th></tr></thead>
+              <tbody>{visibleRows.map(row => <tr key={row.visit.visitId} data-emergency={row.emergency}>
+                <th scope="row"><div className="signature-person">
+                  <span className="signature-avatar" data-stage={row.visit.stage} aria-hidden="true">{row.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "?"}</span>
+                  <div className="signature-identity"><strong>{row.name}</strong>
+                    <span className="signature-secondary">Visit #{row.visit.visitId}{row.date ? ` · ${row.date === clinicDay ? "Today" : row.date}` : ""}</span>
+                    {row.date && row.date < clinicDay && <span className="signature-previous">Previous-day visit</span>}
+                    {row.emergency && <span className="signature-emergency"><span aria-hidden="true">⚠ </span>Emergency priority</span>}
+                  </div></div></th>
+                <td><span className="signature-doctor">{row.doctor || "—"}</span></td>
+                <td><span className="signature-stage" data-stage={row.visit.stage}>{stageLabel(row.visit.stage)}</span>
+                  <span className="signature-secondary">{row.visit.status === "Nursing intake claimed" ? "Nursing in progress" : row.visit.status === "Pending checkout" ? "Awaiting checkout" : row.visit.status}</span></td>
+                <td><strong className="signature-elapsed">{row.elapsed !== null ? formatQueueElapsed(row.elapsed) : "—"}</strong>
+                  {row.elapsed !== null && <span className="signature-secondary">{row.elapsedLabel}</span>}</td>
+                <td>{"patientName" in row.visit ? unifiedVisitAction(row.visit) ?? <span className="signature-secondary">—</span> : visitAction(row.visit)}</td>
+              </tr>)}
+              {visibleRows.length === 0 && <tr><td colSpan={5} className="signature-empty">
+                {tableAvailable ? "No encounters match the selected filters." : refreshing ? "Loading patient flow…" : "Patient flow unavailable. Refresh to retry."}
+              </td></tr>}</tbody>
+            </table>
+          </div>
+          <div className="signature-footer">
+            <span>{filteredRows.length ? `Showing ${(visiblePage - 1) * tableSize + 1}–${Math.min(visiblePage * tableSize, filteredRows.length)} of ${filteredRows.length} encounters` : "No matching encounters"}</span>
+            <div className="signature-pagination">
+              <label>Rows <select value={tableSize} onChange={event => { setTableSize(Number(event.target.value)); setTablePage(1); }}>
+                {[5, 10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+              <button type="button" aria-label="Previous page" disabled={visiblePage === 1} onClick={() => setTablePage(visiblePage - 1)}>‹</button>
+              <span>Page {visiblePage} of {pageCount}</span>
+              <button type="button" aria-label="Next page" disabled={visiblePage === pageCount} onClick={() => setTablePage(visiblePage + 1)}>›</button>
+            </div>
+          </div>
+        </div>
+        <p className="signature-scope">Showing authorized records in the available snapshot. Search and filters apply to these records only.
+          {hasCombinedScope && unified.state === "ready" && unified.data.snapshot.pagination?.truncated ? " Snapshot is truncated; additional encounters may exist." : ""}
+          {!hasCombinedScope ? " Some stages may be unavailable with your staff access." : ""}
+        </p>
+        {!hasCombinedScope && intakeVisits.length === 0 && <p className="staff-overview-table-note">Intake · {statusMessage("intake")}</p>}
+        {!hasCombinedScope && checkoutVisits.length === 0 && <p className="staff-overview-table-note">Checkout · {statusMessage("checkout")}</p>}
+      </div>}
     </section>
 
     {(canCheckIn || checkout.state !== "restricted") && <div className="staff-overview-summaries">
@@ -316,7 +495,7 @@ export default function StaffOverview({ roles, onNavigate }: {
         {action("follow-ups", "Manage appointments")}
       </section>}
       {checkout.state !== "restricted" && <section className="staff-overview-summary" aria-labelledby="staff-checkout-title">
-        <h3 id="staff-checkout-title">Pending checkout</h3>
+        <h3 id="staff-checkout-title">Awaiting checkout</h3>
         <strong>{hasCombinedScope
           ? unified.state === "ready" ? unified.data.flow.checkout.length.toLocaleString("en-IN") : "—"
           : checkout.state === "ready" ? checkoutVisits.length.toLocaleString("en-IN") : "—"}</strong>
@@ -327,5 +506,39 @@ export default function StaffOverview({ roles, onNavigate }: {
         {action("billing", "Open billing")}
       </section>}
     </div>}
+    {statusVisitId !== null && <dialog ref={statusDialog} className="staff-overview-status-dialog"
+      aria-labelledby="staff-overview-status-title" onClose={() => setStatusVisitId(null)}>
+      <header>
+        <div>
+          <h3 id="staff-overview-status-title">Visit status</h3>
+          <p>Visit #{statusVisitId} · Read-only clinical operations</p>
+        </div>
+        <button type="button" className="staff-overview-action" aria-label="Close visit status"
+          onClick={() => statusDialog.current?.close()}>×</button>
+      </header>
+      {!hasCombinedScope ? <p role="alert">Access is unavailable.</p>
+        : unified.state === "loading" ? <p role="status">Checking current visit status…</p>
+        : unified.state !== "ready" ? <p role="alert">Could not verify this visit. Refresh to retry.</p>
+        : !statusVisit ? <p role="status">This visit is no longer uniquely available in the current active snapshot. Return to the board to review.</p>
+        : <>
+          <div className="staff-overview-status-person">
+            <strong>{statusVisit.patientName}</strong>
+            <span>Doctor · {statusVisit.assignedDoctorName || "Not assigned"}</span>
+          </div>
+          <dl className="staff-overview-status-details">
+            <div><dt>Care stage</dt><dd>{stageLabel(statusVisit.stage)}</dd></div>
+            <div><dt>Current status</dt><dd>{statusVisit.status}</dd></div>
+            <div><dt>Visit date</dt><dd>{statusVisit.visitDate || "Not available"}</dd></div>
+            <div><dt>Priority</dt><dd>{statusVisit.emergencyPriority ? "Emergency priority" : "Routine"}</dd></div>
+            <div><dt>Snapshot updated</dt><dd>{refreshedAtFormat.format(unified.at)} IST</dd></div>
+          </dl>
+          {now - unified.at >= OVERVIEW_FRESH_MS && <p role="status">Information may be outdated. Refresh status.</p>}
+        </>}
+      <footer>
+        {hasCombinedScope && <button type="button" className="staff-overview-action" disabled={unified.state === "loading"}
+          onClick={refreshStatus}>Refresh status</button>}
+        <button type="button" className="staff-overview-action is-primary" onClick={() => statusDialog.current?.close()}>Done</button>
+      </footer>
+    </dialog>}
   </section>;
 }

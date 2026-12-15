@@ -244,7 +244,7 @@
   --workspace-support-size: 13px;
   --workspace-wide-sidebar: 232px;
   --workspace-canvas: #f6f7fb;
-  --workspace-sidebar-surface: #1e1938;
+  --workspace-sidebar-surface: var(--sidebar-bg);
 }
 :is(.app-shell, .staff-shell, .admin-shell) { font-size: var(--workspace-body-size); }
 :is(.top-header, .staff-topbar, .admin-topbar) h1 { font-size: var(--workspace-heading-size); line-height: 1.2; }
@@ -256,7 +256,7 @@
   font-size: var(--workspace-body-size);
 }
 :is(.app-sidebar .sidebar-link.active, .admin-shell .admin-navigation button.active, .staff-shell .staff-sidebar nav button.is-active) {
-  box-shadow: inset 3px 0 #beaaff;
+  box-shadow: inset 3px 0 var(--sidebar-indicator);
 }
 .app-shell .app-main, .admin-shell .admin-content, .staff-shell .staff-content { max-width: none; }
 :is(.patient-records, .directory-page, .admin-main, .reception-workspace) :is(td, th) {
@@ -324,7 +324,7 @@
 }
 
 :root, :root[data-theme="royal-violet"] {
-  --color-primary: #694bd1;
+  --color-primary: #6941c6;
   --color-text: #172033;
   --color-muted: #667085;
   --sidebar-bg: #1e1938;

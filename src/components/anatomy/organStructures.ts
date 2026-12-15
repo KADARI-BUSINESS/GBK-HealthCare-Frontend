@@ -139,5 +139,129 @@ export const organStructures = {
       "position": "-0.0862942m 0.8966340m 0.1371980m",
       "normal": "-0.1548370 0.0856745 0.9842180"
     }
-  ]
+  ],
+  "teeth": [
+  {
+    "id": "upper-right-central-incisor",
+    "title": "Upper right central incisor",
+    "description": "Incisors cut food.",
+    "view": "exterior",
+    "position": "-0.0823100m -0.3800000m 1.1314162m",
+    "normal": "-0.1061878 0.2689238 0.9572900"
+  },
+  {
+    "id": "upper-left-canine",
+    "title": "Upper left canine",
+    "description": "Canines help tear food.",
+    "view": "exterior",
+    "position": "0.4620650m -0.3152500m 0.9532412m",
+    "normal": "0.0210539 0.1567702 0.9874107"
+  },
+  {
+    "id": "upper-right-first-premolar",
+    "title": "Upper right first premolar",
+    "description": "Premolars help crush food.",
+    "view": "exterior",
+    "position": "-0.5123600m -0.2290000m 0.7562413m",
+    "normal": "-0.0747255 0.0176701 0.9970476"
+  },
+  {
+    "id": "lower-left-first-molar",
+    "title": "Lower left first molar",
+    "description": "Molars grind food.",
+    "view": "exterior",
+    "position": "0.5723300m -0.5690000m 0.4257413m",
+    "normal": "-0.0008632 -0.2062021 0.9785091"
+  },
+  {
+    "id": "upper-gum",
+    "title": "Upper gum",
+    "description": "Gingiva surrounds and supports the teeth.",
+    "view": "exterior",
+    "position": "-0.0231113m -0.1515000m 1.0709412m",
+    "normal": "-0.1947903 0.1137105 0.9742313"
+  },
+  {
+    "id": "mandible",
+    "title": "Mandible",
+    "description": "The lower jaw supports the lower teeth.",
+    "view": "exterior",
+    "position": "0.0025762m -0.8195000m 0.9153162m",
+    "normal": "-0.0864320 0.0414313 0.9953959"
+  }
+],
+  "ear": [
+  {
+    "id": "helix",
+    "title": "Helix",
+    "description": "The curved outer rim of the auricle.",
+    "view": "exterior",
+    "position": "-1.1290921m 0.5808144m 0.3642274m",
+    "normal": "-0.2607950 0.0960568 0.9606035"
+  },
+  {
+    "id": "concha",
+    "title": "Concha",
+    "description": "The bowl of the auricle directs sound toward the ear canal.",
+    "view": "exterior",
+    "position": "-0.7159675m -0.2210732m 0.1127316m",
+    "normal": "-0.9924063 0.0259319 0.1202385"
+  },
+  {
+    "id": "tympanic-membrane",
+    "title": "Eardrum",
+    "description": "The membrane vibrates in response to sound.",
+    "view": "exterior",
+    "position": "0.0793189m -0.0123024m 0.1321476m",
+    "normal": "0.5809674 0.5489766 0.6009172"
+  },
+  {
+    "id": "malleus",
+    "title": "Malleus",
+    "description": "The first middle-ear ossicle transmits vibration.",
+    "view": "exterior",
+    "position": "0.0836300m 0.2078362m -0.0469861m",
+    "normal": "-0.0609839 0.1080243 0.9922760"
+  },
+  {
+    "id": "incus",
+    "title": "Incus",
+    "description": "The middle ossicle links the malleus and stapes.",
+    "view": "exterior",
+    "position": "0.1802493m 0.2649040m -0.1252265m",
+    "normal": "0.3092560 0.0096593 0.9509298"
+  },
+  {
+    "id": "stapes",
+    "title": "Stapes",
+    "description": "The stapes transmits vibration toward the inner ear.",
+    "view": "exterior",
+    "position": "0.4222885m 0.1142464m -0.0329701m",
+    "normal": "-0.1029785 0.0700273 0.9922155"
+  },
+  {
+    "id": "cochlea",
+    "title": "Cochlea",
+    "description": "The cochlea contains the sensory apparatus for hearing.",
+    "view": "exterior",
+    "position": "0.6378889m 0.0824394m 0.2261597m",
+    "normal": "0.0350165 -0.0066182 0.9993649"
+  },
+  {
+    "id": "vestibule",
+    "title": "Vestibule and semicircular canals",
+    "description": "These inner-ear structures support balance.",
+    "view": "exterior",
+    "position": "0.4578513m 0.2955437m -0.1919528m",
+    "normal": "-0.1269402 -0.1775239 0.9758952"
+  },
+  {
+    "id": "vestibulocochlear-nerve",
+    "title": "Vestibulocochlear nerve",
+    "description": "Carries hearing and balance signals toward the brain.",
+    "view": "exterior",
+    "position": "1.2174450m 0.0861778m 0.0892339m",
+    "normal": "0.1605033 -0.0088052 0.9869961"
+  }
+]
 } satisfies Record<string, readonly AnatomyStructure[]>;

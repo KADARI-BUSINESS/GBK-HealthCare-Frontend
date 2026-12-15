@@ -1,0 +1,48 @@
+
+.gbk-med-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.gbk-med-form .gbk-med-section { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid #e6e1f1; border-radius: 14px; background: #fff; color: #25213b; }
+.gbk-med-form .gbk-med-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.gbk-med-form .gbk-med-heading strong { font-size: 15px; font-weight: 700; }
+.gbk-med-form small { display: block; color: #625b76; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.gbk-med-form .gbk-med-tag { color: #854d0e; background: #fef3c7; border-radius: 6px; padding: 4px 7px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.gbk-med-form .gbk-med-warning { margin: 0; color: #854d0e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.4; }
+.gbk-med-form label { display: grid; gap: 5px; color: #302944; font-size: 12px; font-weight: 650; min-width: 0; }
+.gbk-med-form input, .gbk-med-form textarea { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid #dcd5ea; border-radius: 9px; background: #fff; color: #25213b; padding: 9px 11px; font: inherit; font-weight: 400; min-height: 40px; }
+.gbk-med-form input[readonly] { background: #f6f3fc; }
+.gbk-med-form input:focus, .gbk-med-form textarea:focus, .gbk-med-form button:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+.gbk-med-form .gbk-med-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.gbk-med-form .gbk-med-results { display: grid; gap: 6px; max-height: 248px; overflow-y: auto; padding: 2px; }
+.gbk-med-form .gbk-med-result, .gbk-med-form .gbk-med-selected { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #e6e1f1; background: #fff; border-radius: 9px; color: #302944; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.gbk-med-form .gbk-med-result { cursor: pointer; width: 100%; font: inherit; }
+.gbk-med-form .gbk-med-result:hover:not(:disabled) { border-color: #8b5cf6; background: #f5f1ff; }
+.gbk-med-form .gbk-med-result > span:last-child { font-size: 22px; color: #6d28d9; }
+.gbk-med-form .gbk-med-selected { background: #f5f1ff; border-color: #c4b5fd; }
+.gbk-med-form .gbk-med-status { font-size: 12px; color: #625b76; }
+.gbk-med-form .gbk-med-link { width: fit-content; color: #6d28d9; background: transparent; border: 0; padding: 5px 0; text-align: left; cursor: pointer; font-size: 12px; font-weight: 650; }
+.gbk-med-form .gbk-med-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gbk-med-form .gbk-med-chips button { border: 1px solid #ded7ee; border-radius: 8px; background: #fff; color: #54436d; padding: 7px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.gbk-med-form .gbk-med-chips button[aria-pressed="true"] { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; font-weight: 650; }
+.gbk-med-form button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 480px) { .gbk-med-form .gbk-med-grid { grid-template-columns: minmax(0,1fr); } }
+/* M4.1: scoped centered quick prescription, other consultation dialogs unchanged. */
+.consultation-dialog:has(.gbk-med-form) { width: min(820px, calc(100vw - 24px)); }
+.gbk-med-form { gap: 9px; }
+.gbk-med-form .gbk-med-section { padding: 12px; gap: 8px; }
+.gbk-med-form .gbk-med-quick-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 18px; }
+.gbk-med-form .gbk-med-choice { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.gbk-med-form .gbk-med-chips button { min-height: 34px; padding: 6px 10px; }
+.gbk-med-form select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 38px; border: 1px solid #dcd5ea; border-radius: 8px; background: white; color: #25213b; padding: 7px; font: inherit; }
+.gbk-med-form .gbk-med-required { border-top: 1px solid #eeeaf5; padding-top: 8px; }
+.gbk-med-form .gbk-med-advanced { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; background: #f8f6fc; color: #6d28d9; border: 0; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; font-weight: 650; min-height: 34px; cursor: pointer; }
+.gbk-med-form .gbk-med-summary { background: #f5f1ff; border-radius: 8px; padding: 8px 10px; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.gbk-med-form .gbk-med-summary strong { font-size: 12px; color: #5b21b6; }
+@media (max-width: 600px) { .gbk-med-form .gbk-med-quick-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* M4.2: compact timing tiles and deliberate overrides. */
+.gbk-med-form .gbk-med-frequency { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.gbk-med-form .gbk-med-frequency button { display: grid; align-content: center; justify-items: center; min-height: 42px; padding: 4px; gap: 1px; }
+.gbk-med-form .gbk-med-frequency button strong { font-size: 13px; line-height: 1.2; }
+.gbk-med-form .gbk-med-frequency button small { font-size: 10px; line-height: 1.2; text-align: center; }
+.gbk-med-form .gbk-med-required { align-items: start; }
+.gbk-med-form .gbk-med-value { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; box-sizing: border-box; padding: 5px 10px; border: 1px solid #e6e1f1; border-radius: 8px; background: #f8f6fc; }
+.gbk-med-form .gbk-med-value strong { font-size: 13px; color: #4c1d95; overflow-wrap: anywhere; }

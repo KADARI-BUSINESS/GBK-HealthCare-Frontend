@@ -19,3 +19,69 @@
 .app-shell .app-sidebar .sidebar-link-label { font-size: 14px; }
 .doctor-portal-content .clinical-orders :is(label, .clinical-orders-tabs button, .clinical-order-actions button) { font-size: 13px; }
 .doctor-portal-content .clinical-orders :is(.clinical-orders-tabs, .clinical-order-actions) button { min-height: 40px; }
+
+/* Phase 2.3: Doctor Command Center. Scoped to Overview only. */
+.dcc { --dcc-accent: var(--color-primary, #6941c6); --dcc-ink: #252038; --dcc-muted: #6b667c; display: grid; gap: 16px; min-width: 0; color: var(--dcc-ink); }
+.dcc * { box-sizing: border-box; }
+.dcc button { font: inherit; cursor: pointer; text-align: left; }
+.dcc button:focus-visible, .dcc summary:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+.dcc button:disabled { cursor: not-allowed; opacity: .6; }
+.dcc h2,.dcc h3,.dcc p { margin: 0; }
+.dcc svg { width: 22px; height: 22px; flex-shrink: 0; }
+.dcc-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 26px; border-radius: 18px; color: #fff; background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--dcc-accent) 65%, var(--sidebar-bg)) 0%, transparent 56%), linear-gradient(115deg,var(--sidebar-bg),color-mix(in srgb,var(--dcc-accent) 42%,var(--sidebar-bg))); box-shadow: 0 10px 24px #36245320; }
+.dcc-hero::after { content: ''; position: absolute; z-index: -1; right: -45px; bottom: -175px; width: 330px; height: 330px; border: 1px solid #ffffff25; border-radius: 50%; box-shadow: 0 0 0 35px #ffffff09, 0 0 0 70px #ffffff08; pointer-events: none; }
+.dcc-hero .dcc-date { color: #d9c9f6; font-size: 11px; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; }
+.dcc-hero h2 { margin: 6px 0; font-size: clamp(22px, 2.2vw, 32px); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
+.dcc-hero p { font-size: 13px; color: #ede6fb; }
+.dcc-hero-actions { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.dcc .dcc-primary,.dcc .dcc-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 43px; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.dcc .dcc-primary { background: #fff; color: var(--color-primary-hover); border: 1px solid #fff; }
+.dcc .dcc-refresh { background: #ffffff12; color: #fff; border: 1px solid #ffffff40; }
+.dcc .dcc-refresh svg { width: 16px; height: 16px; }
+.dcc-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.dcc .dcc-metric,.dcc .dcc-shortcut { display: flex; align-items: center; gap: 12px; padding: 15px; min-width: 0; border: 1px solid #e7e3ee; border-radius: 14px; background: #fff; color: var(--dcc-ink); box-shadow: 0 3px 12px #30204406; transition: border-color .15s, box-shadow .15s; }
+.dcc .dcc-metric:hover,.dcc .dcc-shortcut:hover,.dcc .dcc-patient:hover { border-color: var(--color-primary-border); box-shadow: 0 5px 16px #37205a12; }
+.dcc-icon { display: inline-flex; flex: 0 0 42px; width: 42px; height: 42px; align-items: center; justify-content: center; border-radius: 11px; color: var(--dcc-accent); background: var(--color-primary-light); }
+.dcc-blue .dcc-icon { color: #176b94; background: #e8f4fa; }
+.dcc-red .dcc-icon { color: #b42342; background: #fdebef; }
+.dcc-amber .dcc-icon { color: #9a5a12; background: #fff2df; }
+.dcc-icon.dcc-green { color: #087b61; background: #e4f5ee; }
+.dcc-metric strong,.dcc-shortcut strong { display: block; line-height: 1.15; font-size: 29px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+.dcc-metric small,.dcc-shortcut small { display: block; font-size: 12px; color: var(--dcc-muted); line-height: 1.4; margin-top: 4px; }
+.dcc-chevron { margin-left: auto; font-size: 22px; color: #8c7ba6; }
+.dcc-alert { display: flex; align-items: center; gap: 10px; border: 1px solid #efc4cc; border-radius: 11px; background: #fff5f6; color: #99243b; padding: 11px 15px; font-size: 13px; }
+.dcc .dcc-alert-emergency { width: 100%; }
+.dcc-alert-emergency span { margin-left: auto; font-weight: 700; }
+.dcc-work { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 14px; align-items: stretch; }
+.dcc-panel { background: #fff; border: 1px solid #e7e3ee; border-radius: 15px; padding: 16px; min-width: 0; box-shadow: 0 3px 12px #30204406; }
+.dcc-panel header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.dcc-panel header > div { min-width: 0; flex: 1; }
+.dcc-panel h3 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.dcc-panel header p,.dcc-empty p { font-size: 12px; color: var(--dcc-muted); margin-top: 3px; }
+.dcc .dcc-link { color: var(--dcc-accent); font-size: 12px; font-weight: 700; background: transparent; border: 0; padding: 5px 0; flex-shrink: 0; }
+.dcc .dcc-patient { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px; margin-top: 8px; border: 1px solid var(--color-primary-border); border-radius: 11px; background: var(--color-primary-light); color: var(--dcc-ink); }
+.dcc .dcc-patient.dcc-emergency { border-color: #f0c9d1; background: #fff6f7; }
+.dcc-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; color: var(--dcc-accent); background: var(--color-primary-border); font-weight: 700; font-size: 13px; }
+.dcc-emergency .dcc-avatar { color: #b42342; background: #fce2e7; }
+.dcc-patient-copy { flex: 1; min-width: 0; }
+.dcc-patient-copy strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
+.dcc-patient-copy small { display: block; color: var(--dcc-muted); font-size: 11px; margin-top: 3px; overflow-wrap: anywhere; }
+.dcc-emergency .dcc-patient-copy small:last-child { color: #a5233d; font-weight: 700; }
+.dcc-row-action { border-radius: 8px; padding: 8px 10px; color: var(--color-primary-text); background: var(--dcc-accent); font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.dcc-emergency .dcc-row-action { background: #a5233d; color: #fff; }
+.dcc-empty { padding: 22px 12px; border-radius: 11px; background: #f8f7fb; text-align: center; }
+.dcc-empty strong { font-size: 14px; }
+.dcc-empty button,.dcc-state button,.dcc-alert button { border: 0; background: transparent; color: inherit; font-weight: 700; text-decoration: underline; padding: 5px; }
+.dcc-empty button { color: var(--dcc-accent); margin-top: 8px; font-size: 12px; }
+.dcc-state { color: var(--dcc-muted); font-size: 13px; padding: 8px; }
+.dcc-shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.dcc-shortcut > span:nth-child(2) { flex: 1; min-width: 0; }
+.dcc-shortcut strong.dcc-shortcut-title { font-size: 16px; letter-spacing: -.02em; }
+.dcc-activity { border: 1px solid #e7e3ee; border-radius: 12px; background: #fff; padding: 12px 16px; }
+.dcc-activity summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.dcc-activity summary span { float: right; font-size: 12px; color: var(--dcc-muted); font-weight: 400; }
+.dcc-activity .activity-panel { border: 0; box-shadow: none; margin-top: 12px; padding: 0; }
+@media (max-width: 1150px) { .dcc-metric,.dcc-shortcut { gap: 8px; } .dcc .dcc-metric,.dcc .dcc-shortcut { padding: 11px; } .dcc-metric .dcc-icon,.dcc-shortcut .dcc-icon { flex-basis: 35px; width: 35px; height: 35px; } .dcc-shortcut .dcc-link { display: none; } }
+@media (max-width: 900px) { .dcc-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .dcc-work { grid-template-columns: 1fr; } .dcc-hero { align-items: flex-start; flex-direction: column; } .dcc-hero-actions { justify-content: flex-start; } }
+@media (max-width: 560px) { .dcc { gap: 12px; } .dcc-hero { padding: 18px; } .dcc-shortcuts { grid-template-columns: 1fr; } .dcc-panel { padding: 12px; } .dcc-panel header { flex-wrap: wrap; } .dcc-patient { flex-wrap: wrap; } .dcc-row-action { margin-left: auto; } .dcc-chevron { display: none; } .dcc-alert-emergency { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .dcc * { transition: none !important; } }

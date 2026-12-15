@@ -21,3 +21,19 @@ export const setInvestigationStatus = (id:number, orderId:number,status:Investig
 export const listReferrals = (id: number, signal?: AbortSignal) => request<Referral[]>(`${q(id)}/referrals`, { signal });
 export const createReferral = (id:number,data:{specialty:string;providerOrFacility:string;clinicalReason:string;priority:Referral["priority"];instructions:string}) => request<Referral>(`${q(id)}/referrals`,{method:"POST",body:JSON.stringify(data)});
 export const setReferralStatus = (id:number,referralId:number,status:Referral["status"]) => request<Referral>(`${q(id)}/referrals/${referralId}/status`,{method:"PUT",body:JSON.stringify({status})});
+
+export type MedicineCatalogueItem = {
+  sourceCode: string;
+  brandName: string;
+  productName: string;
+  genericName: string;
+  ingredientNames: string;
+  supplierName: string;
+  formNames: string;
+  routeNames: string;
+  sourceLicenseStatus: string;
+  sourceUpdated: string;
+};
+export type MedicineCataloguePage = { items: MedicineCatalogueItem[]; page: number; size: number; hasMore: boolean };
+export const searchMedicineCatalogue = (term: string, page = 0, signal?: AbortSignal) =>
+  request<MedicineCataloguePage>(`/medicine-catalogue/search?${new URLSearchParams({ q: term, page: String(page), size: "20" })}`, { signal });

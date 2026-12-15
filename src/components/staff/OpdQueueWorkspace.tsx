@@ -28,7 +28,7 @@ const lanes: { id: OpdLane; label: string }[] = [
   { id: "checkout", label: "Checkout" },
 ];
 
-export default function OpdQueueWorkspace({
+function PatientFlowWorkspace({
   roles,
   staffId,
   targetVisitId,
@@ -39,7 +39,7 @@ export default function OpdQueueWorkspace({
   staffId: number;
   targetVisitId?: number;
   leaveGuard: ClinicalLeaveGuard;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>, task: StaffTask) => void;
+  onNavigate: (event: MouseEvent<HTMLAnchorElement>, task: StaffTask, visitId?: number) => void;
 }) {
   const [view, setView] = useState<"board" | "table">("board");
   const [activeVisitId, setActiveVisitId] = useState<number | undefined>(targetVisitId);
@@ -164,6 +164,7 @@ export default function OpdQueueWorkspace({
   }
 
   function openItem(event: MouseEvent<HTMLAnchorElement>, item: OpdItem) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (item.stage === "intake" && item.action === "OPEN_OPD_QUEUE" && roles.includes("NURSE")) {
       setNotice("");
@@ -171,7 +172,7 @@ export default function OpdQueueWorkspace({
       return;
     }
     if (item.stage === "checkout" && item.action === "OPEN_BILLING" && roles.includes("CHECKOUT")) {
-      onNavigate(event, "billing");
+      onNavigate(event, "billing", item.visitId);
     }
   }
 
@@ -260,4 +261,40 @@ export default function OpdQueueWorkspace({
       </div>}
     </section>
   );
+}
+
+/** Nursing is the default task workspace; the original role-scoped flow remains available. */
+export default function OpdQueueWorkspace(props: Parameters<typeof PatientFlowWorkspace>[0] & {
+  startIntakeOnOpen?: boolean;
+  onReturnToOverview?: () => void;
+}) {
+  const [showFlow, setShowFlow] = useState(false);
+  const switching = useRef(false);
+  const canNurse = props.roles.includes("NURSE");
+  async function changeView(next: boolean) {
+    if (switching.current) return;
+    switching.current = true;
+    try {
+      if (props.leaveGuard.current && !await props.leaveGuard.current()) return;
+      setShowFlow(next);
+    } finally {
+      switching.current = false;
+    }
+  }
+  if (!canNurse) return <PatientFlowWorkspace {...props} />;
+  return <div className="opd-queue-intake nursing-signature-route">
+    {showFlow ? <>
+      <div className="nursing-view-switch"><button type="button" onClick={() => void changeView(false)}>Back to nursing queue</button></div>
+      <PatientFlowWorkspace {...props} targetVisitId={undefined} />
+    </> : <>
+      <NursingWorkspace key={props.targetVisitId ?? "queue"} staffId={props.staffId}
+        leaveGuard={props.leaveGuard} targetVisitId={props.targetVisitId}
+        startIntakeOnOpen={props.startIntakeOnOpen}
+        onReturnToOverview={props.onReturnToOverview}
+        onOpenPatientFlow={() => void changeView(true)}
+        onHandoffComplete={(visitId) => {
+          if (visitId === props.targetVisitId) props.onReturnToOverview?.();
+        }} />
+    </>}
+  </div>;
 }

@@ -49,6 +49,8 @@ type FollowUpManagementProps = {
   accessToken: string;
   doctorId: number;
   initialFollowUpId?: number;
+  initialToday?: boolean;
+  onOpenPatientHistory?: (patientId: number) => void;
 };
 
 const followUpColumns: TableColumn[] = [
@@ -91,11 +93,12 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   return (await response.json()) as T;
 }
 
-function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: FollowUpManagementProps) {
+function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialToday, onOpenPatientHistory }: FollowUpManagementProps) {
   const dialogs = useAppDialogs();
   const columns = useColumnVisibility("doctor", doctorId, "follow-ups", followUpColumns);
   const [rows, setRows] = useState<FollowUpRow[]>([]);
-  const [filter, setFilter] = useState<FollowUpFilter>("upcoming");
+  const [patientSearch, setPatientSearch] = useState("");
+  const [filter, setFilter] = useState<FollowUpFilter>(initialToday ? "today" : "upcoming");
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [retry, setRetry] = useState(0);
@@ -244,6 +247,24 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
     [filter, rows, today],
   );
 
+  const statusCounts = useMemo(() => {
+    const counts = { today: 0, upcoming: 0, overdue: 0, completed: 0 };
+    for (const { followUp } of rows) {
+      const status = followUp.status.toUpperCase();
+      if (status === "COMPLETED") counts.completed++;
+      if (status !== "SCHEDULED") continue;
+      if (followUp.followUpDate === today) counts.today++;
+      else if (followUp.followUpDate < today) counts.overdue++;
+      else counts.upcoming++;
+    }
+    return counts;
+  }, [rows, today]);
+  const displayedRows = useMemo(() => {
+    const query = patientSearch.trim().toLowerCase();
+    return visibleRows.filter(row => !query || row.patientName.toLowerCase().includes(query) || String(row.followUp.patientId).includes(query))
+      .sort((a, b) => filter === "upcoming" ? a.followUp.followUpDate.localeCompare(b.followUp.followUpDate) : b.followUp.followUpDate.localeCompare(a.followUp.followUpDate));
+  }, [visibleRows, patientSearch, filter]);
+
   function beginReschedule(row: FollowUpRow) {
     if (!canEdit(row.followUp)) return;
     setEditingRow(row);
@@ -305,11 +326,18 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
   }
 
   return (
-    <section className="patient-records follow-up-management">
-      <h2>Follow-up Management</h2>
-      <p>Review scheduled appointments and update follow-up status.</p>
+    <section className="patient-records follow-up-management premium-followups">
+      <header className="pf-hero"><div><p>CONTINUITY OF CARE</p><h2>Patient follow-ups</h2><span>Review returning patients and manage scheduled visits.</span></div><div className="pf-hero-date">Clinic date · {formatClinicDate(today)}</div></header>
+      <div className="pf-status-grid" aria-label="Follow-up status filters">
+        {([{ value: "today", label: "Due today" }, { value: "upcoming", label: "Upcoming" }, { value: "overdue", label: "Overdue" }, { value: "completed", label: "Completed" }] as const).map(item => (
+          <button type="button" key={item.value} className={`pf-status-card pf-${item.value}`} aria-pressed={filter === item.value} disabled={isLoading || Boolean(errorMessage)} onClick={() => { setFilter(item.value); setPatientSearch(""); }}>
+            <span>{item.label}</span><strong>{isLoading || errorMessage ? "—" : statusCounts[item.value]}</strong><small>{item.value === "completed" ? "All completed records" : "View schedule →"}</small>
+          </button>
+        ))}
+      </div>
 
       <div className="records-toolbar follow-up-toolbar">
+        <input className="pf-search" type="search" aria-label="Search follow-ups by patient name or ID" placeholder="Search patient name or ID" value={patientSearch} onChange={event => setPatientSearch(event.target.value)} />
         <label className="follow-up-filter-label" htmlFor="follow-up-filter">
           <svg aria-hidden="true" viewBox="0 0 20 20">
             <path d="M3 4h14l-5.5 6.2v4.3l-3 1.5v-5.8L3 4Z" />
@@ -320,7 +348,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
           id="follow-up-filter"
           aria-label="Filter follow-ups"
           value={filter}
-          onChange={(event) => setFilter(event.target.value as FollowUpFilter)}
+          onChange={(event) => { setFilter(event.target.value as FollowUpFilter); setPatientSearch(""); }}
           disabled={isLoading}
         >
           {FOLLOW_UP_FILTERS.map((option) => (
@@ -355,6 +383,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
       {partialError && <div className="records-message records-error" role="status">{partialError}</div>}
       {targetMessage && <div className="records-message records-error" role="status">{targetMessage}</div>}
 
+      {!isLoading && !errorMessage && <div className="pf-list-heading"><h3>Follow-up schedule</h3><span>{displayedRows.length} matching records</span></div>}
       {!isLoading && !errorMessage && (
         <div className="table-wrapper">
           <table className={`records-table${columns.visibleCount < followUpColumns.length ? " column-visibility-customized" : ""}`}>
@@ -364,15 +393,15 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
               </tr>
             </thead>
             <tbody>
-              {visibleRows.length === 0 ? (
+              {displayedRows.length === 0 ? (
                 <tr><td colSpan={columns.visibleCount} className="empty-records">No follow-ups found for this filter.</td></tr>
-              ) : visibleRows.map((row) => {
+              ) : displayedRows.map((row) => {
                 const { followUp } = row;
                 const isScheduled = followUp.status.toUpperCase() === "SCHEDULED";
                 const isSaving = savingFollowUpIds.has(followUp.id);
                 return (
                   <tr key={followUp.id} id={`follow-up-${followUp.id}`} className={followUp.id === initialFollowUpId ? "activity-target-row" : undefined}>
-                    {columns.isVisible("patient") && <td className="follow-up-col--patient" data-label="Patient">{row.patientName}</td>}
+                    {columns.isVisible("patient") && <td className="follow-up-col--patient" data-label="Patient">{onOpenPatientHistory ? <button type="button" className="pf-patient-link" onClick={() => onOpenPatientHistory(followUp.patientId)} aria-label={`Open history for ${row.patientName}, patient ID ${followUp.patientId}`}>{row.patientName}<span aria-hidden="true"> ↗</span></button> : row.patientName}</td>}
                     {columns.isVisible("patientId") && <td className="follow-up-col--patient-id" data-label="Patient ID">{followUp.patientId}</td>}
                     {columns.isVisible("previousVisit") && <td className="follow-up-col--previous-visit" data-label="Previous Visit"><span className="follow-up-date-text">{formatClinicDate(row.previousVisitDate)}</span></td>}
                     {columns.isVisible("followUpDate") && <td className="follow-up-col--follow-up-date" data-label="Follow-up Date"><time className="follow-up-date-text" dateTime={followUp.followUpDate}>{formatClinicDate(followUp.followUpDate)}</time></td>}
@@ -399,7 +428,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId }: Follow
                         {canEdit(followUp) && <button type="button" id={`edit-follow-up-${followUp.id}`} className="follow-up-edit-button"
                           aria-label={`Edit follow-up for ${row.patientName}`} onClick={() => beginReschedule(row)} disabled={isSaving}>
                           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 12 8-8 3 3-8 8-4 1zM11 5l3 3" /></svg>
-                          Edit
+                          Reschedule
                         </button>}
                         <button
                           type="button"

@@ -30,10 +30,14 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
 }) {
   const [requested, setRequested] = useState(taskFromLocation);
   const [targetVisitId, setTargetVisitId] = useState<number>();
+  const [fromOverview, setFromOverview] = useState(false);
+  const [startIntakeOnOpen, setStartIntakeOnOpen] = useState(false);
   const task = resolveStaffTask(requested, profile.roles);
   if (requested && requested !== task) {
     setRequested(null);
     setTargetVisitId(undefined);
+    setFromOverview(false);
+    setStartIntakeOnOpen(false);
   }
   const available = staffTasks.filter(({ role }) => role === null || profile.roles.includes(role));
   const active = available.find(({ id }) => id === task) ?? staffTasks[0];
@@ -47,7 +51,7 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
   const navigationPending = useRef(false);
   const signOutPending = useRef(false);
   // Keep the visit identifier in memory. The URL and browser history state contain only task navigation.
-  const nursingTargets = useRef(new Map<number, number>());
+  const encounterTargets = useRef(new Map<number, { visitId: number; fromOverview: boolean }>());
   const receptionGuard = useRef<ClinicalLeaveGuard["current"]>(null);
   const billingGuard = useRef<ClinicalLeaveGuard["current"]>(null);
   const nursingGuard = useRef<ClinicalLeaveGuard["current"]>(null);
@@ -94,9 +98,10 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
       }
       const nextRequest = taskFromLocation();
       const next = resolveStaffTask(nextRequest, profile.roles);
-      const nextVisitId = next === "opd-queue" && index !== undefined
-        ? nursingTargets.current.get(index)
+      const target = (next === "opd-queue" || next === "billing") && index !== undefined
+        ? encounterTargets.current.get(index)
         : undefined;
+      const nextVisitId = target?.visitId;
       const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
       if (changesWorkspace && !(await requestLeave())) {
         if (index !== undefined && index !== historyIndex.current) {
@@ -112,6 +117,8 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
       setMenuOpen(false);
       setRequested(nextRequest);
       setTargetVisitId(nextVisitId);
+      setFromOverview(target?.fromOverview ?? false);
+      setStartIntakeOnOpen(false);
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -135,10 +142,10 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [overlay]);
 
-  async function openTask(event: MouseEvent<HTMLAnchorElement>, next: StaffTask, visitId?: number) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  async function openTask(event: MouseEvent<HTMLElement>, next: StaffTask, visitId?: number, startIntake = false) {
+    if (event.currentTarget.tagName === "A" && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     event.preventDefault();
-    const nextVisitId = next === "opd-queue" ? visitId : undefined;
+    const nextVisitId = (next === "opd-queue" || next === "billing") && typeof visitId === "number" && Number.isSafeInteger(visitId) && visitId > 0 ? visitId : undefined;
     const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
     if (resolveStaffTask(next, profile.roles) !== next || restoringIndex.current !== null
       || (changesWorkspace && !(await requestLeave()))) return;
@@ -147,14 +154,34 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
       if (overlay) toggle.current?.focus();
       return;
     }
+    const originatedHere = task === "overview" && nextVisitId !== undefined;
     historyIndex.current += 1;
-    if (nextVisitId === undefined) nursingTargets.current.delete(historyIndex.current);
-    else nursingTargets.current.set(historyIndex.current, nextVisitId);
+    for (const index of encounterTargets.current.keys()) {
+      if (index >= historyIndex.current) encounterTargets.current.delete(index);
+    }
+    if (nextVisitId !== undefined) encounterTargets.current.set(historyIndex.current, { visitId: nextVisitId, fromOverview: originatedHere });
     window.history.pushState({ ...window.history.state, staffTaskIndex: historyIndex.current }, "", staffTaskUrl(next));
     focusTitle.current = true;
     setRequested(next);
     setTargetVisitId(nextVisitId);
+    setFromOverview(originatedHere);
+    // Only a fresh explicit Overview intake action authorizes starting a verified waiting claim.
+    setStartIntakeOnOpen(originatedHere && next === "opd-queue" && startIntake);
   }
+
+  // Called only after the child has completed its own close/leave checks or a verified handoff.
+  // Use replaceState so a Back action does not reopen a just-completed encounter.
+  const returnToOverview = useCallback(() => {
+    if (!fromOverview || targetVisitId === undefined || (task !== "billing" && task !== "opd-queue")) return;
+    encounterTargets.current.delete(historyIndex.current);
+    window.history.replaceState({ ...window.history.state, staffTaskIndex: historyIndex.current }, "", staffTaskUrl("overview"));
+    focusTitle.current = true;
+    setMenuOpen(false);
+    setRequested("overview");
+    setTargetVisitId(undefined);
+    setFromOverview(false);
+    setStartIntakeOnOpen(false);
+  }, [fromOverview, targetVisitId, task, setMenuOpen]);
 
   async function openPortalSelection() {
     if (await requestLeave(true)) window.location.assign("/");
@@ -220,7 +247,7 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
             <StaffIcon path={overlay ? "M6 6l12 12M18 6 6 18" : "M3 5h18v14H3zm6 0v14m4-9h5m-5 4h5"} />
           </button>
           <div className="staff-task-heading" inert={overlay}>
-            <h1 ref={title} id="staff-task-title" tabIndex={-1}>{active.label}</h1>
+            <h1 ref={title} id="staff-task-title" tabIndex={-1}>{task === "overview" ? "Clinic Command Center" : active.label}</h1>
             {task === "opd-queue" && <p>Patient flow and clinical intake</p>}
           </div>
           <div className="staff-task-header-account" inert={overlay}>
@@ -233,8 +260,10 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
             leaveGuardRef={receptionGuard} fallbackFocus={title}
             onContinueToVitals={profile.roles.includes("NURSE") ? (event, visitId) => openTask(event, "opd-queue", visitId) : undefined} />}
           {task === "opd-queue" && <OpdQueueWorkspace key={targetVisitId ?? "queue"} roles={profile.roles} staffId={profile.staffId}
-            leaveGuard={nursingGuard} targetVisitId={targetVisitId} onNavigate={openTask} />}
-          {task === "billing" && <BillingWorkspace staffId={profile.staffId} leaveGuardRef={billingGuard} />}
+            leaveGuard={nursingGuard} targetVisitId={targetVisitId} onNavigate={openTask}
+            startIntakeOnOpen={startIntakeOnOpen} onReturnToOverview={fromOverview ? returnToOverview : undefined} />}
+          {task === "billing" && <BillingWorkspace key={targetVisitId ?? "queue"} staffId={profile.staffId} leaveGuardRef={billingGuard} targetVisitId={targetVisitId}
+            onReturnToOverview={fromOverview ? returnToOverview : undefined} />}
           {task === "overview" && <StaffOverview key={profile.roles.slice().sort().join(",")} roles={profile.roles} onNavigate={openTask} />}
         </div>
       </main>

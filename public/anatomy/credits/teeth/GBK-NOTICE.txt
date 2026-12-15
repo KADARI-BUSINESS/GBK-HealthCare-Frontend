@@ -1,0 +1,1 @@
+GLB unchanged from uploaded OrganUI repository. Preview cropped and resized by GBK from docs/screenshots/desktop.png; same model license applies. See ATTRIBUTION.md and MODEL_PROVENANCE.md. Educational use; clinical review pending.

@@ -11,13 +11,12 @@ import PatientRecords from "./components/PatientRecords";
 import FollowUpManagement from "./components/FollowUpManagement";
 import TodaysVisits from "./components/TodaysVisits";
 import AppearanceSettings from "./components/AppearanceSettings";
-import DoctorOpdWorkspace from "./components/DoctorOpdWorkspace";
+import DoctorOpdWorkspace, { type OverviewQueueTarget } from "./components/DoctorOpdWorkspace";
 import { ACCENT_THEME_STORAGE_KEY, DEFAULT_ACCENT_THEME, isAccentThemeId, type AccentThemeId } from "./theme";
 import { authenticatedFetch, endSession, hasAccessToken, restoreSession, wasLogoutConfirmed } from "./auth/session";
 import {
   cacheDashboardStats,
   clearDashboardStatsCache,
-  getCachedDashboardStats,
   type DashboardStats,
 } from "./dashboardStatsCache";
 
@@ -97,40 +96,6 @@ function requestRecentActivity(doctorEmail: string, accessToken: string) {
   return request;
 }
 
-const summaryCards: {
-  label: string;
-  stat: keyof DashboardStats;
-  icon: string;
-  tone: string;
-  action: string;
-  destination: Section | null;
-}[] = [
-  {
-    label: "Patients",
-    stat: "totalPatients",
-    icon: "users",
-    tone: "violet",
-    action: "Manage",
-    destination: "records",
-  },
-  {
-    label: "Today's Visits",
-    stat: "todaysVisits",
-    icon: "calendar",
-    tone: "orange",
-    action: "View",
-    destination: "todays-visits",
-  },
-  {
-    label: "Pending Follow-ups",
-    stat: "pendingFollowUps",
-    icon: "clipboard",
-    tone: "lavender",
-    action: "Review",
-    destination: "follow-ups",
-  },
-];
-
 function App() {
   const [accentTheme, setAccentTheme] = useState<AccentThemeId>(() => {
     try {
@@ -145,6 +110,8 @@ function App() {
   const initialParams = new URLSearchParams(window.location.search);
   const initialSection = initialParams.get("section");
   const [activeSection, setActiveSection] = useState<Section>(initialSection === "records" || initialSection === "follow-ups" || initialSection === "todays-visits" || initialSection === "consultation-queue" ? initialSection : "dashboard");
+  const [overviewQueueTarget, setOverviewQueueTarget] = useState<OverviewQueueTarget | null>(null);
+  const [followUpsToday, setFollowUpsToday] = useState(false);
   const consultationLeaveGuard = useRef<((leavingPage?: boolean) => Promise<boolean>) | null>(null);
   const signOutPending = useRef(false);
   const [activityTarget, setActivityTarget] = useState<{ type: "patient" | "visit" | "follow-up"; id: number } | null>(() => {
@@ -156,6 +123,8 @@ function App() {
   });
   useEffect(() => {
     const restoreLocation = () => {
+      setOverviewQueueTarget(null);
+      setFollowUpsToday(false);
       const params = new URLSearchParams(window.location.search);
       const section = params.get("section");
       setActiveSection(section === "records" || section === "follow-ups" || section === "todays-visits" || section === "consultation-queue" ? section : "dashboard");
@@ -429,7 +398,7 @@ function App() {
     <div className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-theme={accentTheme}>
       {signingOut && <div className="portal-logout-pending" role="status" aria-live="polite"><span className="portal-logout-spinner" aria-hidden="true" />Signing out securely…</div>}
       {mobileMenuOpen && <button type="button" className="mobile-drawer-backdrop" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} />}
-      <Navbar activeSection={activeSection} onNavigate={setActiveSection} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)} isMobile={isMobileViewport} />
+      <Navbar activeSection={activeSection} onNavigate={(section) => { setOverviewQueueTarget(null); setFollowUpsToday(false); setActivityTarget(null); setActiveSection(section); }} isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)} isMobile={isMobileViewport} />
 
       <div className="app-main">
         <header className="top-header">
@@ -524,6 +493,7 @@ function App() {
           )}
           <div hidden={activeSection !== "consultation-queue"}>
             <DoctorOpdWorkspace active={activeSection === "consultation-queue"} leaveGuard={consultationLeaveGuard}
+              overviewTarget={overviewQueueTarget} onOverviewTargetHandled={() => setOverviewQueueTarget(null)}
               onOpenTodaysVisits={() => setActiveSection("todays-visits")}
               onOpenVisit={(id) => {
                 setActivityTarget({ type: "visit", id });
@@ -531,7 +501,9 @@ function App() {
               }} />
           </div>
           {activeSection === "dashboard" ? (
-            <Dashboard onNavigate={setActiveSection} accessToken={accessToken} doctorEmail={doctorProfile.email} onActivityNavigate={(activity) => {
+            <Dashboard onNavigate={(section) => { setActivityTarget(null); setFollowUpsToday(section === "follow-ups"); setActiveSection(section); }}
+              onQueueNavigate={(target) => { setOverviewQueueTarget(target); setActiveSection("consultation-queue"); }}
+              doctorName={doctorProfile.fullName} accessToken={accessToken} doctorEmail={doctorProfile.email} onActivityNavigate={(activity) => {
               const validId = Number.isSafeInteger(activity.entityId) && activity.entityId > 0;
               const patient = activity.actionType === "PATIENT_REGISTERED" && activity.entityType === "PATIENT";
               const visit = activity.actionType === "VISIT_RECORDED" && activity.entityType === "VISIT";
@@ -544,13 +516,23 @@ function App() {
               url.searchParams.set("section", section);
               url.searchParams.set(followUp ? "followUpId" : patient ? "patientId" : "visitId", String(activity.entityId));
               window.history.pushState({}, "", url);
+              setFollowUpsToday(false);
               setActivityTarget({ type, id: activity.entityId });
               setActiveSection(section);
             }} />
           ) : activeSection === "records" ? (
             <PatientRecords accessToken={accessToken} doctorId={doctorProfile.doctorId} initialPatientId={activityTarget?.type === "patient" ? activityTarget.id : undefined} initialVisitId={activityTarget?.type === "visit" ? activityTarget.id : undefined} />
           ) : activeSection === "follow-ups" ? (
-            <FollowUpManagement accessToken={accessToken} doctorId={doctorProfile.doctorId} initialFollowUpId={activityTarget?.type === "follow-up" ? activityTarget.id : undefined} />
+            <FollowUpManagement onOpenPatientHistory={(id) => {
+              if (!Number.isSafeInteger(id) || id <= 0) return;
+              const url = new URL(window.location.href);
+              url.search = "";
+              url.searchParams.set("section", "records");
+              url.searchParams.set("patientId", String(id));
+              window.history.pushState({}, "", url);
+              setActivityTarget({ type: "patient", id });
+              setActiveSection("records");
+            }} initialToday={followUpsToday} accessToken={accessToken} doctorId={doctorProfile.doctorId} initialFollowUpId={activityTarget?.type === "follow-up" ? activityTarget.id : undefined} />
           ) : activeSection === "todays-visits" ? (
             <TodaysVisits accessToken={accessToken} doctorId={doctorProfile.doctorId} />
           ) : activeSection === "consultation-queue" ? (
@@ -570,6 +552,8 @@ function App() {
 }
 
 type DashboardProps = {
+  doctorName: string;
+  onQueueNavigate: (target: OverviewQueueTarget) => void;
   onNavigate: (section: Section) => void;
   accessToken: string;
   doctorEmail: string;
@@ -587,6 +571,10 @@ function StatIcon({ name }: { name: string }) {
 
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>
+      {name === "clock" && <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>}
+      {name === "pulse" && <path d="M2 12h5l3-7 4 14 3-7h5"/>}
+      {name === "pause" && <><circle cx="12" cy="12" r="9"/><path d="M10 8v8M14 8v8"/></>}
+      {name === "refresh" && <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></>}
       {name === "users" && (
         <>
           <circle cx="9" cy="8" r="3.5" />
@@ -629,14 +617,17 @@ function StatIcon({ name }: { name: string }) {
   );
 }
 
-function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }: DashboardProps) {
+function Dashboard({ onNavigate, onQueueNavigate, doctorName, accessToken, doctorEmail, onActivityNavigate }: DashboardProps) {
   const [request, setRequest] = useState<
     | { status: "loading" }
     | { status: "error"; message: string }
     | { status: "ready"; stats: DashboardStats }
   >({ status: "loading" });
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const [showActivity, setShowActivity] = useState(false);
   const [dueToday, setDueToday] = useState<number | "unavailable" | null>(null);
   useEffect(() => scheduleEffect(signal => {
+    setDueToday(null);
     void authenticatedFetch(`${API_BASE_URL}/api/follow-ups/upcoming`, { signal })
       .then(async response => {
         if (!response.ok) throw new Error("Follow-ups unavailable");
@@ -648,7 +639,7 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
         if (!signal.aborted) setDueToday(rows.filter(row => row.followUpDate === today).length);
       })
       .catch(() => { if (!signal.aborted) setDueToday("unavailable"); });
-  }), [doctorEmail]);
+  }), [doctorEmail, refreshRevision]);
 
   const [queue, setQueue] = useState<DoctorOpdQueueItem[] | null>(null);
   const [queueError, setQueueError] = useState(false);
@@ -661,7 +652,7 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
       if (!Array.isArray(items)) throw new Error("Unexpected queue response");
       if (!signal.aborted) setQueue(items);
     }).catch(() => { if (!signal.aborted) setQueueError(true); });
-  }), [doctorEmail, queueRetry]);
+  }), [doctorEmail, queueRetry, refreshRevision]);
 
   const [retry, setRetry] = useState(0);
 
@@ -672,11 +663,6 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
   }, []);
 
   useEffect(() => scheduleEffect((signal) => {
-    const cachedStats = getCachedDashboardStats(doctorEmail);
-    if (cachedStats) {
-      setRequest({ status: "ready", stats: cachedStats });
-      return;
-    }
     setRequest({ status: "loading" });
 
     authenticatedFetch(`${API_BASE_URL}/api/dashboard/stats`, {
@@ -708,96 +694,62 @@ function Dashboard({ onNavigate, accessToken, doctorEmail, onActivityNavigate }:
         });
       });
 
-  }), [accessToken, doctorEmail, retry]);
+  }), [accessToken, doctorEmail, retry, refreshRevision]);
 
+  const waiting = queue?.filter(item => item.status === "WAITING") ?? [];
+  const ongoing = queue?.filter(item => item.status === "IN_CONSULTATION" || item.status === "CLAIMED") ?? [];
+  const held = queue?.filter(item => item.status === "ON_HOLD") ?? [];
+  const emergencies = waiting.filter(item => item.emergencyPriority);
+  const next = [...waiting].sort((x, y) => Number(y.emergencyPriority) - Number(x.emergencyPriority) || y.waitingSeconds - x.waitingSeconds);
+  const ready = queue !== null && !queueError;
+  const now = new Date();
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(now));
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const date = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+  const openPatient = (item: DoctorOpdQueueItem) => onQueueNavigate({ queueEntryId: item.queueEntryId, patientVisitId: item.patientVisitId, expectedStatus: item.status });
+  const refreshAll = () => { clearDashboardStatsCache(); setRefreshRevision(value => value + 1); };
+  const cards = [
+    { label: "Waiting", value: waiting.length, filter: "WAITING", tone: "violet", icon: "clock" },
+    { label: "In progress", value: ongoing.length, filter: "progress", tone: "blue", icon: "doctor" },
+    { label: "Emergency waiting", value: emergencies.length, filter: "emergency", tone: "red", icon: "pulse" },
+    { label: "On hold", value: held.length, filter: "ON_HOLD", tone: "amber", icon: "pause" },
+  ];
+  const patientRow = (item: DoctorOpdQueueItem, label: string) => (
+    <button key={item.queueEntryId} type="button" className={`dcc-patient ${item.emergencyPriority ? "dcc-emergency" : ""}`} onClick={() => openPatient(item)}>
+      <span className="dcc-avatar" aria-hidden="true">{doctorInitials(item.patientName)}</span>
+      <span className="dcc-patient-copy"><strong>{item.patientName}</strong><small>Patient #{item.patientId} · Visit #{item.patientVisitId}</small><small>{item.emergencyPriority ? "Emergency · " : ""}{item.status === "CLAIMED" ? "Claimed" : item.status === "ON_HOLD" ? "On hold" : item.status === "WAITING" ? "Waiting" : "In consultation"}</small></span>
+      <span className="dcc-row-action">{label} <span aria-hidden="true">›</span></span>
+    </button>
+  );
   return (
-    <div className="dashboard">
-      <section className="welcome-panel">
-        <div className="welcome-copy">
-          <h2>Clinical overview</h2>
-          <p>Review today’s activity and continue your assigned consultations.</p>
-        </div>
-
-        <div className="welcome-actions">
-          <button
-            type="button"
-            className="button-primary"
-            onClick={() => onNavigate("consultation-queue")}
-          >
-            Open consultation queue
-          </button>
-
-        </div>
+    <div className="dcc" aria-label="Doctor daily workspace">
+      <section className="dcc-hero">
+        <div><p className="dcc-date">{date} · IST</p><h2>{greeting}, {doctorName}</h2><p>Your clinical workspace. Everything you need to get started.</p></div>
+        <div className="dcc-hero-actions"><button type="button" className="dcc-refresh" onClick={refreshAll}><StatIcon name="refresh" /> Refresh</button><button type="button" className="dcc-primary" onClick={() => onQueueNavigate({ filter: "active" })}>Consultation queue <span aria-hidden="true">→</span></button></div>
       </section>
-
-      <section className="dashboard-panel consultation-preview" aria-labelledby="consultation-preview-heading">
-        <header><div><h2 id="consultation-preview-heading">Assigned consultations</h2><p>Active encounters returned by your consultation queue</p></div></header>
-        {queueError ? <p role="alert">Consultation queue unavailable. <button type="button" onClick={() => setQueueRetry(value => value + 1)}>Retry</button></p>
-          : queue === null ? <p role="status">Loading assigned consultations…</p>
-          : <>
-            <dl className="consultation-preview-counts">
-              <div><dt>Waiting</dt><dd>{queue.filter(item => item.status === "WAITING").length}</dd></div>
-              <div><dt>In progress</dt><dd>{queue.filter(item => item.status === "IN_CONSULTATION").length}</dd></div>
-              <div><dt>On hold</dt><dd>{queue.filter(item => item.status === "ON_HOLD").length}</dd></div>
-            </dl>
-            {queue.some(item => item.status !== "CONSULTATION_SIGNED") ? <ul>{queue.filter(item => item.status !== "CONSULTATION_SIGNED").slice(0, 3).map(item => <li key={item.queueEntryId}>
-              <strong>{item.patientName}</strong>
-              <span>#{item.patientId} · {item.emergencyPriority ? "Emergency · " : ""}{item.status.replaceAll("_", " ").toLowerCase()}</span>
-            </li>)}</ul> : <p>No active consultations are assigned to you.</p>}
-          </>}
+      {queueError && <div className="dcc-alert" role="alert">Unable to load your assigned queue. <button type="button" onClick={() => setQueueRetry(value => value + 1)}>Retry</button></div>}
+      {!queueError && queue === null && <p className="dcc-state" role="status">Loading your clinical workload…</p>}
+      <section className="dcc-metrics" aria-label="Consultation status">
+        {cards.map(card => <button type="button" key={card.filter} className={`dcc-metric dcc-${card.tone}`} onClick={() => onQueueNavigate({ filter: card.filter })}>
+          <span className="dcc-icon"><StatIcon name={card.icon} /></span><span><strong>{ready ? card.value : "—"}</strong><small>{card.label}</small></span><span className="dcc-chevron" aria-hidden="true">›</span>
+        </button>)}
       </section>
-
-      <section className="dashboard-panel doctor-due-today" aria-label="Follow-ups due today">
-        <div><h2>Follow-ups due today</h2><p>Scheduled for the clinic's current date (IST)</p></div>
-        <strong role="status">{dueToday === null ? "Loading" : dueToday === "unavailable" ? "Unavailable" : dueToday}</strong>
+      {ready && emergencies.length > 0 && <button type="button" className="dcc-alert dcc-alert-emergency" onClick={() => onQueueNavigate({ filter: "emergency" })}><StatIcon name="pulse" /><strong>{emergencies.length} emergency {emergencies.length === 1 ? "patient" : "patients"} waiting</strong><span>Review now →</span></button>}
+      <div className="dcc-work">
+        <section className="dcc-panel"><header><span className="dcc-icon"><StatIcon name="doctor" /></span><div><h3>Continue consultation</h3><p>Pick up your unfinished clinical work</p></div></header>
+          {!ready ? <p className="dcc-state">{queueError ? "Queue unavailable." : "Loading…"}</p> : ongoing.length + held.length === 0 ? <div className="dcc-empty"><strong>No unfinished consultations</strong><p>Choose a waiting patient to begin.</p><button type="button" onClick={() => onQueueNavigate({ filter: "WAITING" })}>View waiting patients →</button></div> : <>{[...ongoing, ...held].slice(0, 2).map(item => patientRow(item, item.status === "ON_HOLD" ? "Open on hold" : item.status === "CLAIMED" ? "Continue" : "Resume"))}{ongoing.length + held.length > 2 && <button className="dcc-link" type="button" onClick={() => onQueueNavigate({ filter: "unfinished" })}>View all unfinished ({ongoing.length + held.length}) →</button>}</>}
+        </section>
+        <section className="dcc-panel"><header><span className="dcc-icon"><StatIcon name="users" /></span><div><h3>Up next</h3><p>Emergency first, then longest waiting</p></div><button className="dcc-link" type="button" onClick={() => onQueueNavigate({ filter: "WAITING" })}>View queue →</button></header>
+          {!ready ? <p className="dcc-state">{queueError ? "Queue unavailable." : "Loading…"}</p> : next.length === 0 ? <div className="dcc-empty"><strong>No patients waiting</strong><p>You are all caught up with the waiting queue.</p></div> : next.slice(0, 3).map(item => patientRow(item, "Start"))}
+        </section>
+      </div>
+      <section className="dcc-shortcuts" aria-label="Clinical shortcuts">
+        <button type="button" className="dcc-shortcut" onClick={() => onNavigate("follow-ups")}><span className="dcc-icon"><StatIcon name="calendar" /></span><span><strong>{typeof dueToday === "number" ? dueToday : "—"}</strong><small>Follow-ups today</small>{dueToday === "unavailable" && <small>Unavailable</small>}</span><span className="dcc-link">Review →</span></button>
+        <button type="button" className="dcc-shortcut" onClick={() => onNavigate("todays-visits")}><span className="dcc-icon dcc-green"><StatIcon name="clipboard" /></span><span><strong>{request.status === "ready" ? request.stats.todaysVisits : "—"}</strong><small>Today's visits</small>{request.status === "error" && <small>Unavailable</small>}</span><span className="dcc-link">View →</span></button>
+        <button type="button" className="dcc-shortcut" onClick={() => onNavigate("records")}><span className="dcc-icon"><StatIcon name="folder" /></span><span><strong className="dcc-shortcut-title">Patient records</strong><small>History and prescriptions</small></span><span className="dcc-link">Open →</span></button>
       </section>
-      <section className="dashboard-main-grid">
-        <div className="dashboard-metrics-column">
-      <section className="stats-grid" aria-label="Workspace overview">
-        {summaryCards.map((card) => (
-          <article className="stat-card" key={card.label}>
-            <div className={`stat-icon ${card.tone}`}>
-              <StatIcon name={card.icon} />
-            </div>
-
-            <div className="stat-content">
-              <span className="stat-label">{card.label}</span>
-              <strong className="stat-value">
-                {request.status === "ready" ? request.stats[card.stat as keyof DashboardStats] : "—"}
-              </strong>
-
-              <button
-                type="button"
-                className="stat-action"
-                disabled={!card.destination}
-                aria-label={card.destination ? `${card.action} ${card.label}` : `${card.label} feature is unavailable`}
-                onClick={() => { if (card.destination) onNavigate(card.destination); }}
-              >
-                {card.destination ? card.action : "Unavailable"} {card.destination && <span aria-hidden="true">→</span>}
-              </button>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      {request.status === "error" && (
-        <div role="alert" className="dashboard-stats-error">
-          <span>{request.message}</span>
-          <button type="button" onClick={() => {
-            setRequest({ status: "loading" });
-            clearDashboardStatsCache();
-            setRetry((attempt) => attempt + 1);
-          }}>Retry</button>
-        </div>
-      )}
-      {request.status === "loading" && <p role="status" className="dashboard-stats-status">Loading live dashboard statistics…</p>}
-
-          <RecentDoctorActivity accessToken={accessToken} doctorEmail={doctorEmail} onActivityNavigate={onActivityNavigate} />
-        </div>
-
-      </section>
-
-
+      {(request.status === "error" || dueToday === "unavailable") && <p className="dcc-state" role="alert">Some statistics are unavailable. <button type="button" onClick={refreshAll}>Refresh</button></p>}
+      <details className="dcc-activity" onToggle={event => setShowActivity(event.currentTarget.open)}><summary>Recent doctor activity <span>Optional history</span></summary>{showActivity && <RecentDoctorActivity accessToken={accessToken} doctorEmail={doctorEmail} onActivityNavigate={onActivityNavigate} />}</details>
     </div>
   );
 }
