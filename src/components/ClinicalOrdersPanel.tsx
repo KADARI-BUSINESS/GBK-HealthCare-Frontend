@@ -38,13 +38,14 @@ function editableItem(item: PrescriptionItem): PrescriptionItem {
   delete copy.id;
   return copy;
 }
+export type OrderDraftBlocker = "saving" | "medicine-editor" | "prescription" | "investigation" | "referral";
 type Props = {
   queueEntryId: number;
   encounterStatus: string;
   checkoutStatus: string | null | undefined;
   patientName: string;
   patientId: number;
-  onDraftActivity: (active: boolean) => void;
+  onDraftActivity: (blocker: OrderDraftBlocker | null) => void;
 };
 function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, patientName, patientId, onDraftActivity }: Props) {
   const dialogs = useAppDialogs();
@@ -66,10 +67,11 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
   const [prescriptionDirty, setPrescriptionDirty] = useState(false);
   const [investigationDirty, setInvestigationDirty] = useState(false);
   const [referralDirty, setReferralDirty] = useState(false);
+  const blocker: OrderDraftBlocker | null = busy ? "saving" : medicineEditor ? "medicine-editor" : prescriptionDirty ? "prescription" : investigationDirty ? "investigation" : referralDirty ? "referral" : null;
   useEffect(() => {
-    onDraftActivity(busy || Boolean(medicineEditor) || prescriptionDirty || investigationDirty || referralDirty);
-    return () => onDraftActivity(false);
-  }, [busy, investigationDirty, medicineEditor, onDraftActivity, prescriptionDirty, referralDirty]);
+    onDraftActivity(blocker);
+    return () => onDraftActivity(null);
+  }, [blocker, onDraftActivity]);
   useEffect(() => {
     const clearPrint = () => setPrinting(null);
     window.addEventListener("afterprint", clearPrint);
@@ -205,7 +207,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
       setExpandedItem(null);
       setNotes("");
       setPrescriptionDirty(false);
-    }, "Prescription draft saved.");
+    }, "Medicines saved. Review & complete will let you confirm the prescription and consultation together.");
   }
   async function saveInvestigation(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -279,7 +281,7 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
         </p>
       )}
       <div id="doctor-treatment-prescriptions" className="clinical-orders-content prescription-workspace treatment-medicines">
-        <form className="clinical-order-form prescription-draft" onSubmit={(event) => void savePrescription(event)}>
+        <form id="doctor-prescription-draft" className="clinical-order-form prescription-draft" onSubmit={(event) => void savePrescription(event)}>
           <header className="prescription-draft-heading">
             <div>
               <h5 tabIndex={-1}>{supersedes ? `Replacement for prescription #${supersedes}` : editing ? "Edit prescription draft" : "Medicines"}</h5>
@@ -317,7 +319,8 @@ function ClinicalOrdersPanel({ queueEntryId, encounterStatus, checkoutStatus, pa
               onChange={(event) => { setNotes(event.target.value); setPrescriptionDirty(true); }} />
           </label></details>
           <div className="clinical-order-actions">
-            {(items.length > 0 || prescriptionDirty) && <button type="submit" disabled={busy || !canOrder || !items.length}>Save medicines as draft</button>}
+            {(items.length > 0 || prescriptionDirty) && <button type="submit" className="button-primary" disabled={busy || !canOrder || !items.length || Boolean(medicineEditor)}>{busy ? "Saving…" : "Save medicines as draft"}</button>}
+            {prescriptionDirty && <small role="status">{items.length ? "Save these medicines before selecting Review & complete." : "No medicines to save. Clear the editor to discard the unsaved changes."}</small>}
             {(editing || supersedes || prescriptionDirty) && <button type="button" onClick={() => startEdit()} disabled={busy}>Clear editor</button>}
           </div>
         </form>

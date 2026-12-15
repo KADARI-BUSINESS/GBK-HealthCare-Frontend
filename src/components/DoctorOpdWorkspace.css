@@ -1212,3 +1212,15 @@
 .consultation-review-content .doctor-simple-details { margin-top: 10px; }
 .consultation-review-content .doctor-simple-details .consultation-review-fields { margin-top: 10px; }
 @media (max-width: 480px) { .consultation-dialog:has(.doctor-completion) footer { grid-template-columns: 1fr; } }
+
+/* Explain signing blockers at the action bar, not above the scroll viewport. */
+.doctor-opd .doctor-sign-blocker { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; font-weight:600; color:#92400e; }
+.doctor-opd .doctor-sign-blocker .button-secondary { min-height:32px; padding:4px 9px; font-size:12px; }
+
+/* Compact, theme-aware review vitals: keep units readable without mid-word breaks. */
+.consultation-review-content .doctor-opd-vitals { grid-template-columns: repeat(3,minmax(0,1fr)); gap:8px; }
+.consultation-review-content .doctor-opd-vitals > div { background:white; }
+.consultation-review-content .doctor-opd-vitals .doctor-premium-icon { color:var(--color-primary); background:var(--color-primary-light); }
+.consultation-review-content .doctor-vital-text { overflow-wrap:normal; min-width:0; }
+.consultation-review-content .doctor-opd-vitals dd { font-size:14px; overflow-wrap:normal; word-break:normal; }
+@media(max-width:560px) { .consultation-review-content .doctor-opd-vitals { grid-template-columns:repeat(2,minmax(0,1fr)); } }
