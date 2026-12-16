@@ -1,0 +1,167 @@
+/* GBK v14.4 responsive refinement. Screen-only: receipts and reports keep their print CSS.
+   Preserve the existing portal navigation state and clinical action semantics. */
+@media screen {
+  /* Grid/flex children may shrink without clipping their controls. */
+  :is(.app-main, .doctor-portal-content, .page-content, .staff-task-main, .staff-task-content, .admin-main, .admin-content) {
+    min-width: 0;
+  }
+  :is(.records-toolbar, .records-toolbar-actions, .reception-directory-toolbar,
+      .reception-follow-up-filters, .doctor-queue-toolbar, .nursing-queue-tools,
+      .billing-filters, .admin-table-toolbar) > * { min-width: 0; }
+  :is(.records-toolbar, .follow-up-toolbar) .records-search { min-width: min(100%, 220px); }
+  :is(.doctor-opd, .nursing-workspace, .patient-history-refined, .billing-workspace,
+      .reception-workspace, .admin-main) :is(p, dd, td, label, h3, h4) { overflow-wrap: anywhere; }
+  :is(.table-wrapper, .directory-table-wrap, .billing-table-wrap, .admin-staff-table-wrap,
+      .patient-vital-table-wrap, .opd-queue-table) {
+    min-width: 0; max-width: 100%; overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  /* Use the available content width, not the screen width, for card and clinical grids. */
+  .doctor-opd.doctor-opd-focused { container: gbk-clinical / inline-size; }
+  .patient-history-refined { container: gbk-history / inline-size; }
+  .reception-follow-up-lifecycle { container: gbk-staff-followups / inline-size; }
+  .premium-followups .pf-status-grid,
+  .reception-follow-up-lifecycle .staff-schedule-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .reception-follow-up-lifecycle .reception-follow-up-filters label:has(input) { flex: 1 1 320px; }
+  .reception-follow-up-lifecycle .reception-follow-up-filters label:has(select) { flex: 0 1 195px; }
+  .reception-follow-up-lifecycle .reception-follow-up-filters button { flex: 0 1 auto; }
+  .reception-follow-up-lifecycle .reception-follow-up-row-actions button { white-space: normal; }
+  .nursing-workspace .nursing-body-measurements { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--workspace-border, #e5e7eb); }
+  .nursing-workspace .nursing-body-measurements > h4 { margin: 0 0 8px; }
+  .nursing-workspace .nursing-body-measurements .nursing-bmi {
+    display: grid; align-content: center; gap: 6px; margin: 0; min-width: 0;
+    padding: 12px; border: 1px solid var(--workspace-border, #e5e7eb); border-radius: 9px;
+  }
+  .nursing-workspace .nursing-body-measurements .nursing-bmi strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+
+  /* Dialog surface scrolls only when necessary; primary actions remain reachable. */
+  .confirm-dialog-overlay .confirm-dialog {
+    box-sizing: border-box;
+    max-height: min(840px, calc(100dvh - 32px));
+    overscroll-behavior: contain;
+    scroll-padding-block-end: 90px;
+  }
+  .confirm-dialog-overlay .confirm-dialog__actions { flex-wrap: wrap; }
+  .confirm-dialog-overlay .confirm-dialog__actions button { white-space: normal; min-width: 0; }
+  .confirm-dialog-overlay .confirm-dialog__detail { min-width: 0; overflow-wrap: anywhere; }
+  .consultation-dialog .consultation-dialog-body { overscroll-behavior: contain; }
+  .consultation-dialog .consultation-dialog-layout > :is(header, footer) { min-width: 0; }
+  .consultation-dialog .consultation-dialog-layout > footer button { white-space: normal; min-width: 0; }
+  .follow-up-calendar-popover:not(.is-inline) { max-width: calc(100vw - 24px); }
+  .follow-up-calendar-popover .follow-up-calendar-header { min-width: 0; }
+
+  @container gbk-clinical (max-width: 860px) {
+    .doctor-opd-focused .doctor-opd-columns { grid-template-columns: minmax(0, 1fr); }
+    .doctor-opd.doctor-opd-focused .doctor-opd-columns .doctor-patient-context { margin-top: 0; }
+    .doctor-opd.doctor-opd-focused .doctor-simple-fields > label { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .doctor-opd.doctor-opd-focused .doctor-copy-complaints { margin-left: 0; }
+    .doctor-opd.doctor-opd-focused .doctor-opd-vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container gbk-clinical (max-width: 460px) {
+    .doctor-opd.doctor-opd-focused .doctor-opd-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .doctor-opd.doctor-opd-focused .doctor-simple-extra { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container gbk-history (max-width: 840px) {
+    .patient-history-refined .patient-history-profile { grid-template-columns: auto minmax(0, 1fr); }
+    .patient-history-refined .patient-profile-facts { grid-column: 1 / -1; }
+    .patient-history-refined .history-record-layout { grid-template-columns: minmax(0, 1fr); }
+    .patient-history-refined .history-visit-options { max-height: min(280px, 38dvh); }
+  }
+  @container gbk-history (max-width: 560px) {
+    .patient-history-refined .patient-profile-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .patient-history-refined .history-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 840px) {
+    .premium-followups .pf-status-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container (max-width: 460px) {
+    .premium-followups .pf-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container gbk-staff-followups (max-width: 840px) {
+    .reception-follow-up-lifecycle .staff-schedule-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container gbk-staff-followups (max-width: 460px) {
+    .reception-follow-up-lifecycle .staff-schedule-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .reception-follow-up-lifecycle .reception-follow-up-filters label:is(:has(select), :has(input)) { flex: 1 1 100%; }
+    .reception-follow-up-lifecycle .reception-follow-up-filters button { flex: 1 1 100%; }
+  }
+
+  /* Tablet and small viewport fallback. Keep the existing sidebar state breakpoints. */
+  @media (max-width: 1100px), (max-height: 800px) {
+    .doctor-opd.doctor-opd-focused .doctor-opd-workspace .doctor-opd-form-actions,
+    .nursing-workspace .nursing-form-actions { flex-wrap: wrap; gap: 8px; }
+    .confirm-dialog-overlay .confirm-dialog { padding: clamp(16px, 2.4vw, 28px); }
+    .confirm-dialog-overlay .confirm-dialog__actions {
+      position: sticky; bottom: 0; z-index: 2; background: #fff; padding: 10px 0 4px; margin-top: 16px;
+    }
+  }
+  @media (max-width: 1100px) {
+    .staff-shell .signature-billing-v3 .billing-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px), (max-height: 520px) {
+    /* Short screens and on-screen keyboards: use document scrolling rather than
+       a tiny inner scroll trap. Actions remain in normal reading order. */
+    .app-main:has(.doctor-opd-focused:not([hidden] *)) { height: auto; min-height: 100dvh; }
+    .doctor-opd.doctor-opd-focused .doctor-opd-scroll { flex: none; overflow: visible; }
+    .staff-task-shell .staff-task-main:has(.nursing-intake-panel form) { height: auto; min-height: 100dvh; }
+    .staff-task-shell .nursing-workspace .nursing-clinical-scroll { flex: none; overflow: visible; }
+    .staff-task-shell .nursing-workspace .nursing-form-actions { position: static; }
+    .doctor-opd.doctor-opd-focused .doctor-opd-workspace .doctor-opd-form-actions { position: static; }
+  }
+  @media (max-width: 600px) {
+    :is(.page-content, .staff-task-content, .admin-main) { padding-inline: 12px; }
+    :is(.records-toolbar, .follow-up-toolbar) { align-items: stretch; }
+    :is(.records-toolbar, .follow-up-toolbar) .records-search { flex: 1 1 100%; }
+    :is(.records-toolbar, .follow-up-toolbar) .records-toolbar-actions { flex-wrap: wrap; margin-inline-start: 0; }
+    .follow-up-management .follow-up-row-actions { flex-wrap: wrap; }
+    .staff-shell .signature-billing-v3 .billing-filters { grid-template-columns: minmax(0, 1fr); }
+    .patient-billing-drawer.patient-billing-drawer .signature-form-fields { grid-template-columns: minmax(0, 1fr); }
+    .patient-billing-drawer.patient-billing-drawer .signature-addons { grid-template-columns: minmax(0, 1fr); }
+    .patient-billing-drawer.patient-billing-drawer .signature-payment-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .patient-billing-drawer .billing-drawer-body .billing-panel { padding: 12px; }
+    .patient-billing-drawer .signature-settled-receipt { padding: 12px; }
+    .patient-billing-drawer .bill-items > div { flex-wrap: wrap; gap: 4px 8px; }
+    .patient-billing-drawer .billing-form label.signature-consult-switch { gap: 6px; padding: 10px; }
+    .consultation-dialog:not(.consultation-dialog--drawer) { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+    .consultation-dialog:not(.consultation-dialog--drawer) .consultation-dialog-layout { max-height: calc(100dvh - 16px); }
+    .consultation-dialog.consultation-dialog--drawer { width: 100%; border-radius: 0; }
+    .consultation-dialog .consultation-dialog-layout > :is(header, footer), .consultation-dialog .consultation-dialog-body { padding-inline: 12px; }
+    .confirm-dialog-overlay .confirm-dialog { max-height: calc(100dvh - 20px); padding: 16px; }
+    .confirm-dialog-overlay .confirm-dialog__hero { gap: 8px; }
+    .confirm-dialog-overlay .confirm-dialog__icon { margin-bottom: 8px; }
+    .confirm-dialog-overlay .confirm-dialog__illustration { max-height: 96px; }
+    .confirm-dialog-overlay .confirm-dialog__illustration img { max-height: 96px; object-fit: contain; }
+    .confirm-dialog-overlay .confirm-dialog__details { margin-top: 12px; }
+    .confirm-dialog-overlay .confirm-dialog__actions > button { flex: 1 1 120px; }
+    .edit-follow-up-dialog .confirm-dialog__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .followup-date-presets button { min-height: 44px; }
+    :is(.doctor-opd, .nursing-workspace, .reception-workspace, .patient-history-refined,
+        .patient-billing-drawer, .consultation-dialog, .reception-drawer, .confirm-dialog, .admin-main)
+      :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) { font-size: max(16px, 1em); }
+    :is(.doctor-opd-form-actions, .nursing-form-actions, .reception-drawer-footer) button { min-height: 44px; white-space: normal; }
+    .doctor-opd.doctor-opd-focused .doctor-opd-workspace .doctor-opd-form-actions,
+    .nursing-workspace .nursing-form-actions { padding: 8px 10px; }
+    .doctor-opd.doctor-opd-focused .doctor-opd-form-actions > button { flex: 1 1 136px; }
+    .nursing-workspace .nursing-form-actions > button { min-width: 0; }
+    .nursing-workspace .nursing-form-actions .handoff { grid-column: 1 / -1; }
+    .reception-drawer .reception-drawer-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .patient-history-refined .history-detail-nav button { min-height: 44px; }
+    .gbk-med-form .gbk-med-chips button { min-height: 44px; }
+    .admin-main .admin-staff-table-wrap { overflow-x: auto; }
+  }
+  @media (max-height: 520px) {
+    .confirm-dialog-overlay .confirm-dialog__actions { position: static; }
+    .confirm-dialog-overlay { padding: 8px; }
+    .confirm-dialog-overlay .confirm-dialog { max-height: calc(100dvh - 16px); padding: 12px; }
+    .confirm-dialog-overlay .confirm-dialog__illustration { max-height: 80px; }
+    .confirm-dialog-overlay .confirm-dialog__illustration img { max-height: 80px; width: auto; }
+  }
+  @media (max-width: 360px) {
+    .confirm-dialog-overlay .confirm-dialog__details { grid-template-columns: minmax(0, 1fr); }
+    .patient-billing-drawer .signature-consult-switch > span:first-child { overflow-wrap: anywhere; }
+    .follow-up-calendar-popover .follow-up-calendar-month-selects { gap: 4px; }
+  }
+}

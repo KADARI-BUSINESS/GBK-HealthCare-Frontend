@@ -647,7 +647,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                 : targetAction === "Continue intake" ? "Your claim is active. Continue intake when ready."
                   : "The encounter status could not be confirmed. Refresh the queue before proceeding.";
 
-  const hasAdditionalNotes = draft.heightCm !== null || intakeNotes.some(([key]) => draft[key].trim());
+  const hasAdditionalNotes = intakeNotes.some(([key]) => draft[key].trim());
   const encounterDetails = selected && (
     <aside className={`nursing-complaint${!context?.patientReportedComplaints?.trim() ? " is-empty" : ""}`} aria-labelledby="nursing-complaint-title">
       <h4 id="nursing-complaint-title">Patient-reported complaints</h4>
@@ -854,7 +854,15 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                               unit={temperatureUnit} error={visibleMeasurementError("temperatureC")}
                               onChange={(raw) => changeMeasurement("temperatureC", raw)}
                               onBlur={() => touchMeasurement("temperatureC")} onUnitChange={changeTemperatureUnit} />
-                            {vitals.slice(3).map(vitalInput)}
+                            {vitals.slice(3, 5).map(vitalInput)}
+                          </div>
+                          <div className="nursing-body-measurements" role="group" aria-label="Height, weight and calculated BMI">
+                            <h4>Height, weight &amp; BMI</h4>
+                            <div className="nursing-vitals-grid">
+                              {vitalInput(height)}
+                              {vitalInput(vitals[5])}
+                              <p className="nursing-bmi">Calculated BMI <strong>{bmi}</strong></p>
+                            </div>
                           </div>
                         </div>
                         <details className="nursing-additional-notes" key={selected.queueEntryId}>
@@ -864,10 +872,6 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                               <textarea name={key} value={draft[key]} maxLength={10000} rows={rows}
                                 onChange={(event) => { const value = event.target.value; setDraft((currentDraft) => ({ ...currentDraft, [key]: value })); }} />
                             </label>)}
-                            <h4>Additional measurements</h4>
-                            <div className="nursing-vitals-grid">{vitalInput(height)}
-                              <p className="nursing-bmi">Calculated BMI <strong>{bmi}</strong></p>
-                            </div>
                           </div>
                         </details>
                         {canEdit && history.length > 0 && <div className="nursing-history">
