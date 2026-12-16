@@ -1,4 +1,9 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
+import { clinicCalendarDate } from "./common/clinicCalendarDate";
+import { compareVisitsNewestFirst, selectedHistoryVisit, matchesHistoryVisit, prioritizeFollowUps, blocksNewFollowUp, readableHistoryStatus } from "./patientHistoryNavigation";
+import "./PatientHistoryRefinement.css";
+import FollowUpDatePresets from "./FollowUpDatePresets";
+import { effectiveFollowUpStatus, validateRescheduleDate } from "./followUpSchedule";
 import DatePicker from "./common/DatePicker";
 import PatientClinicalReportEmail from "./PatientClinicalReportEmail";
 import VisitClinicalHistory from "./VisitClinicalHistory";
@@ -50,8 +55,10 @@ export type PatientFollowUp = {
   status: "SCHEDULED" | "COMPLETED" | "CANCELLED" | string;
   createdAt?: string | null;
   completedAt?: string | null;
+  checkedInVisitId?: number | null;
 };
 
+type VisitSection = "summary" | "nursing" | "orders" | "followups";
 type HistoryTab = "visits" | "vitals" | "reports";
 type VitalMetricId = "blood-pressure" | "pulse" | "temperature" | "oxygen";
 
@@ -128,20 +135,8 @@ function patientInitials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase();
 }
 
-function localDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function visitSortDescending(left: PatientVisit, right: PatientVisit) {
-  const dateOrder = (right.visitDate ?? "").localeCompare(left.visitDate ?? "");
-  return dateOrder || right.visitNumber - left.visitNumber || right.id - left.id;
-}
-
 function visitSortAscending(left: PatientVisit, right: PatientVisit) {
-  return -visitSortDescending(left, right);
+  return -compareVisitsNewestFirst(left, right);
 }
 
 function PatientVitalTrend({
@@ -288,9 +283,11 @@ function PatientHistoryWorkspace({
   onScheduleFollowUp,
 }: Props) {
   const [activeTab, setActiveTab] = useState<HistoryTab>("visits");
-  const [expandedVisitId, setExpandedVisitId] = useState<number | null>(initialVisitId ?? null);
+  const [requestedVisitId, setRequestedVisitId] = useState<number | null>(initialVisitId ?? null);
+  const [visitSection, setVisitSection] = useState<VisitSection>("summary");
+  const [visitSearch, setVisitSearch] = useState("");
   const [selectedVital, setSelectedVital] = useState<VitalMetricId>("blood-pressure");
-  const orderedVisits = useMemo(() => [...visits].sort(visitSortDescending), [visits]);
+  const orderedVisits = useMemo(() => [...visits].sort(compareVisitsNewestFirst), [visits]);
   const latestVisitId = orderedVisits[0]?.id;
   const lastVisitDate = orderedVisits[0]?.visitDate;
   const availableMetrics = useMemo(() => vitalMetrics.filter((metric) =>
@@ -298,19 +295,24 @@ function PatientHistoryWorkspace({
   ), [visits]);
   const selectedMetric = availableMetrics.find((metric) => metric.id === selectedVital) ?? availableMetrics[0];
 
-  function followUpDetails(visitId: number) {
-    return [...(followUpsByVisit[visitId] ?? [])]
-      .sort((left, right) => left.followUpDate.localeCompare(right.followUpDate));
+  const selectedVisit = selectedHistoryVisit(orderedVisits, requestedVisitId);
+  const filteredVisits = orderedVisits.filter(visit => matchesHistoryVisit(visit, visitSearch, formatDate(visit.visitDate)));
+  const records = prioritizeFollowUps(selectedVisit ? followUpsByVisit[selectedVisit.id] ?? [] : []);
+  const consultationStatus = selectedVisit?.clinicalHistory?.consultationStatus;
+  const canSchedule = selectedVisit?.id === latestVisitId && (!consultationStatus || consultationStatus === "SIGNED") && !followUpLoadError && !blocksNewFollowUp(records);
+
+  function chooseVisit(id: number) {
+    setRequestedVisitId(id);
+    setVisitSection("summary");
   }
 
   function followUpLabel(visitId: number) {
-    if (followUpLoadError) return "Follow-up status unavailable";
-    const records = followUpDetails(visitId);
-    const scheduled = records.find((item) => item.status === "SCHEDULED");
-    if (scheduled) return `Follow-up ${formatDate(scheduled.followUpDate)}`;
-    if (records.some((item) => item.status === "COMPLETED")) return "Follow-up completed";
-    if (records.some((item) => item.status === "CANCELLED")) return "Follow-up cancelled";
-    return "No follow-up scheduled";
+    if (followUpLoadError) return "Follow-up unavailable";
+    const record = prioritizeFollowUps(followUpsByVisit[visitId] ?? [])[0];
+    if (!record) return "No follow-up scheduled";
+    const status = effectiveFollowUpStatus(record);
+    return status === "SCHEDULED" ? `Follow-up ${formatDate(record.followUpDate)}`
+      : `Follow-up ${readableHistoryStatus(status).toLowerCase()}`;
   }
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
@@ -329,12 +331,11 @@ function PatientHistoryWorkspace({
   }
 
   return (
-    <section className="patient-history-panel" aria-labelledby="patient-history-title">
+    <section className="patient-history-panel patient-history-refined" aria-labelledby="patient-history-title">
       <div className="patient-history-topline">
-        <button type="button" className="records-back-button" onClick={onBack}>
+        <button type="button" className="records-back-button" onClick={onBack} disabled={savingFollowUpVisitId !== null}>
           <span aria-hidden="true">←</span> Back to patient records
         </button>
-        <p>CLINICAL HISTORY</p>
       </div>
 
       <header className="patient-history-profile">
@@ -349,10 +350,6 @@ function PatientHistoryWorkspace({
           <div><dt>Last visit</dt><dd>{isLoadingVisits ? "Loading" : visitError ? "Unavailable" : lastVisitDate ? formatDate(lastVisitDate) : "No visits recorded"}</dd></div>
           <div><dt>Accessible visits</dt><dd>{isLoadingVisits ? "Loading" : visitError ? "Unavailable" : visits.length}</dd></div>
         </dl>
-        <div className="patient-allergy-status">
-          <span className="patient-allergy-icon" aria-hidden="true">!</span>
-          <span><strong>Allergy information</strong><small>Unavailable in the current history response</small></span>
-        </div>
       </header>
 
       <div className="patient-history-tablist" role="tablist" aria-label="Patient history sections" onKeyDown={moveTab}>
@@ -395,115 +392,84 @@ function PatientHistoryWorkspace({
             ) : (
               <>
                 {followUpLoadError && <div className="patient-history-state patient-history-state-warning" role="status">Visit history is available, but follow-up details could not be loaded: {followUpLoadError}</div>}
-                <div className="patient-visit-list">
-                  {orderedVisits.map((visit) => {
-                    const expanded = expandedVisitId === visit.id;
-                    const records = followUpDetails(visit.id);
-                    const scheduledFollowUp = records.find((item) => item.status === "SCHEDULED");
-                    const isLatest = visit.id === latestVisitId;
-                    return (
-                      <article
-                        id={`visit-record-${visit.id}`}
-                        className={`patient-visit-card${visit.id === initialVisitId ? " activity-target-card" : ""}`}
-                        key={visit.id}
-                      >
-                        <span className="patient-timeline-marker" aria-hidden="true" />
-                        <div className="patient-visit-summary">
-                          <div className="patient-visit-main">
-                            <p className="patient-visit-date">{formatDate(visit.visitDate)}</p>
-                            <h3>Visit #{visit.visitNumber}</h3>
-                            <p className="patient-visit-meta">Visit ID #{visit.id} <span>·</span> {visit.doctor || "Doctor not recorded"}</p>
-                          </div>
-                          <div className="patient-visit-statuses">
-                            <span className={`follow-up-badge${followUpLoadError ? " is-unavailable" : ""}`}>{followUpLabel(visit.id)}</span>
-                          </div>
-                        </div>
-                        <div className="patient-visit-highlights">
-                          <div><span>Presenting complaints</span><strong>{visit.chiefComplaints?.trim() || "Not recorded"}</strong></div>
-                          <div><span>Diagnosis</span><strong>{visit.diagnosis?.trim() || "Not recorded"}</strong></div>
-                          <div><span>Follow-up</span><strong>{scheduledFollowUp ? formatDate(scheduledFollowUp.followUpDate) : followUpLoadError ? "Unavailable" : "—"}</strong></div>
-                        </div>
-                        <button
-                          type="button"
-                          className="patient-visit-details-toggle"
-                          aria-expanded={expanded}
-                          aria-controls={`patient-visit-details-${visit.id}`}
-                          onClick={() => setExpandedVisitId(expanded ? null : visit.id)}
-                        >
-                          {expanded ? "Hide details" : "View details"}
-                          <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+                <div className="history-record-layout">
+                  <aside className="history-visit-selector" aria-label="Visit timeline">
+                    <label className="history-visit-search">Find a visit<input type="search" value={visitSearch} onChange={event => setVisitSearch(event.target.value)} placeholder="Visit ID, date or diagnosis" /></label>
+                    <p className="history-list-count">{filteredVisits.length} of {orderedVisits.length} visits</p>
+                    <div className="history-visit-options">
+                      {filteredVisits.length === 0 && <p className="history-list-empty">No visits match your search.</p>}
+                      {filteredVisits.map(visit => (
+                        <button type="button" key={visit.id} className="history-visit-option" aria-current={selectedVisit?.id === visit.id ? "true" : undefined} onClick={() => chooseVisit(visit.id)}>
+                          <span className="history-visit-option-top"><strong>Visit #{visit.visitNumber}</strong><span>{formatDate(visit.visitDate)}</span></span>
+                          <small>ID #{visit.id} · {visit.clinicalHistory?.consultationStatus ? readableHistoryStatus(visit.clinicalHistory.consultationStatus) : "Status not recorded"}</small>
+                          <span className="history-option-diagnosis">{visit.diagnosis?.trim() || "Diagnosis not recorded"}</span>
+                          <span className="history-option-followup">{followUpLabel(visit.id)}</span>
                         </button>
-                        {expanded && (
-                          <div id={`patient-visit-details-${visit.id}`} className="patient-visit-details">
-                            <dl className="clinical-detail-grid">
-                              <div><dt>Presenting complaints</dt><dd>{visit.chiefComplaints?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>History of present illness</dt><dd>{visit.presentIllness?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>General examination</dt><dd>{visit.generalExamination?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>Heart examination</dt><dd>{visit.heartExamination?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>Lungs examination</dt><dd>{visit.lungsExamination?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>Abdomen examination</dt><dd>{visit.abdomenExamination?.trim() || "Not recorded"}</dd></div>
-                              {visit.rectalExamination?.trim() && <div><dt>Rectal examination</dt><dd>{visit.rectalExamination}</dd></div>}
-                              <div><dt>Diagnosis</dt><dd>{visit.diagnosis?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>Treatment plan</dt><dd>{visit.treatmentPlan?.trim() || "Not recorded"}</dd></div>
-                              <div><dt>Follow-up assessment</dt><dd>{scheduledFollowUp?.followUpNotes || visit.followUpNotes || "No follow-up assessment notes saved."}</dd></div>
-                            </dl>
-                            <VisitClinicalHistory visit={visit} />
-                            {scheduledFollowUp && (
-                              <div className="follow-up-readonly-details">
-                                <strong>Scheduled follow-up</strong>
-                                <p>Date: {formatDate(scheduledFollowUp.followUpDate)}</p>
-                                <p>Status: {scheduledFollowUp.status.toLowerCase()}</p>
-                                {scheduledFollowUp.followUpNotes && <p>Notes: {scheduledFollowUp.followUpNotes}</p>}
-                                <p>To reschedule, complete, or cancel this follow-up, open Follow-up Management.</p>
-                              </div>
-                            )}
-                            {records.filter(record => record !== scheduledFollowUp).map(record => (
-                              <div className="follow-up-readonly-details" key={record.id}>
-                                <strong>Follow-up · {formatDate(record.followUpDate)}</strong>
-                                <p>Status: {record.status.toLowerCase().replace(/_/g, " ")}</p>
-                                {record.followUpNotes && <p>{record.followUpNotes}</p>}
-                              </div>
-                            ))}
-                            {isLatest && !scheduledFollowUp && !followUpLoadError && (
-                              <div className="follow-up-form">
-                                <h4>Schedule next follow-up</h4>
-                                <p className="follow-up-form-description">Earlier visits remain read-only.</p>
-                                <label htmlFor={`follow-up-date-${visit.id}`}>Follow-up date</label>
-                                <DatePicker
-                                  id={`follow-up-date-${visit.id}`}
-                                  label="Follow-up date"
-                                  value={followUpDateInputs[visit.id] ?? ""}
-                                  required
-                                  minDate={localDateKey(new Date())}
-                                  disabled={savingFollowUpVisitId === visit.id}
-                                  onChange={(date) => onFollowUpDateChange(visit.id, date)}
-                                />
-                                <label htmlFor={`follow-up-notes-${visit.id}`}>Follow-up notes (optional)</label>
-                                <textarea
-                                  id={`follow-up-notes-${visit.id}`}
-                                  rows={3}
-                                  maxLength={2000}
-                                  value={followUpNoteInputs[visit.id] ?? ""}
-                                  onChange={(event) => onFollowUpNotesChange(visit.id, event.target.value)}
-                                  placeholder="Enter advice or follow-up instructions"
-                                  disabled={savingFollowUpVisitId === visit.id}
-                                />
-                                <button
-                                  type="button"
-                                  className="records-primary-button"
-                                  onClick={() => onScheduleFollowUp(visit)}
-                                  disabled={savingFollowUpVisitId === visit.id}
-                                >
-                                  {savingFollowUpVisitId === visit.id ? "Saving…" : "Schedule follow-up"}
-                                </button>
-                                {followUpSaveMessages[visit.id] && <p role="status" aria-live="polite">{followUpSaveMessages[visit.id]}</p>}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                      ))}
+                    </div>
+                  </aside>
+                  {selectedVisit ? (
+                    <article className="history-selected-record" aria-label={`Visit ${selectedVisit.visitNumber} details`}>
+                      <header className="history-selected-header">
+                        <div><h3>Visit #{selectedVisit.visitNumber} <span>· {formatDate(selectedVisit.visitDate)}</span></h3><p>Visit ID #{selectedVisit.id} · {selectedVisit.doctor || "Doctor not recorded"}</p></div>
+                        <div className="history-selected-badges">
+                          <span className="history-status" data-tone={selectedVisit.clinicalHistory?.consultationStatus === "SIGNED" ? "success" : "neutral"}>{selectedVisit.clinicalHistory?.consultationStatus ? `Consultation: ${readableHistoryStatus(selectedVisit.clinicalHistory.consultationStatus)}` : "Consultation status not recorded"}</span>
+                          <span className="history-status" data-tone={selectedVisit.clinicalHistory?.checkoutStatus === "COMPLETE" ? "success" : "neutral"}>{selectedVisit.clinicalHistory?.checkoutStatus ? `Checkout: ${readableHistoryStatus(selectedVisit.clinicalHistory.checkoutStatus)}` : "Checkout status not recorded"}</span>
+                        </div>
+                      </header>
+                      <nav className="history-detail-nav" aria-label="Selected visit sections">
+                        {([["summary", "Summary"], ["nursing", "Vitals & nursing"], ["orders", "Medicines & tests"], ["followups", "Follow-ups"]] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={visitSection === id} onClick={() => setVisitSection(id)}>{label}</button>)}
+                      </nav>
+                      <div className="history-selected-body" key={selectedVisit.id}>
+                        {!filteredVisits.some(visit => visit.id === selectedVisit.id) && <p className="schedule-selection-notice" role="status">Currently viewing Visit #{selectedVisit.visitNumber}, outside the search results. Select a matching visit to change records.</p>}
+                        {visitSection === "summary" && <>
+                          <div className="history-allergy-note" role="note"><strong>Allergies · this visit</strong><p>{selectedVisit.clinicalHistory?.nursingIntake?.allergies?.trim() || (selectedVisit.clinicalHistory?.nursingIntake ? "Not recorded" : "No signed nursing allergy information available")}</p></div>
+                          <dl className="clinical-detail-grid history-summary-grid">
+                            <div><dt>Presenting complaints</dt><dd>{selectedVisit.chiefComplaints?.trim() || "Not recorded"}</dd></div>
+                            <div><dt>General examination</dt><dd>{selectedVisit.generalExamination?.trim() || "Not recorded"}</dd></div>
+                            <div><dt>Diagnosis</dt><dd>{selectedVisit.diagnosis?.trim() || "Not recorded"}</dd></div>
+                            <div><dt>Treatment plan</dt><dd>{selectedVisit.treatmentPlan?.trim() || "Not recorded"}</dd></div>
+                          </dl>
+                          <details className="history-additional-details"><summary>Additional clinical details</summary><dl className="clinical-detail-grid">
+                            <div><dt>History of present illness</dt><dd>{selectedVisit.presentIllness?.trim() || "Not recorded"}</dd></div>
+                            <div><dt>Heart examination</dt><dd>{selectedVisit.heartExamination?.trim() || "Not recorded"}</dd></div>
+                            <div><dt>Lungs examination</dt><dd>{selectedVisit.lungsExamination?.trim() || "Not recorded"}</dd></div>
+                            <div><dt>Abdomen examination</dt><dd>{selectedVisit.abdomenExamination?.trim() || "Not recorded"}</dd></div>
+                            {selectedVisit.rectalExamination?.trim() && <div><dt>Rectal examination</dt><dd>{selectedVisit.rectalExamination}</dd></div>}
+                            <div><dt>Recorded visit follow-up notes</dt><dd>{selectedVisit.followUpNotes || "Not recorded"}</dd></div>
+                            {selectedVisit.followUpDate && <div><dt>Recorded visit follow-up date</dt><dd>{formatDate(selectedVisit.followUpDate)}</dd></div>}
+                          </dl></details>
+                          <button className="history-followup-link" type="button" onClick={() => setVisitSection("followups")}><span>{followUpLabel(selectedVisit.id)}</span><span>View follow-ups →</span></button>
+                        </>}
+                        {visitSection === "nursing" && <VisitClinicalHistory visit={selectedVisit} section="nursing" />}
+                        {visitSection === "orders" && <VisitClinicalHistory visit={selectedVisit} section="orders" />}
+                        {visitSection === "followups" && <div className="history-followup-content">
+                          {followUpLoadError ? <p role="alert">Follow-up details unavailable. <button className="records-quiet-button" onClick={onRetryVisits} type="button">Try again</button></p> : <>
+                            {records.length === 0 && <p className="history-list-empty">No follow-up scheduled for this visit.</p>}
+                            {records.map(record => <div className="history-followup-record" key={record.id}>
+                              <div><strong>{formatDate(record.followUpDate)}</strong><small>Follow-up #{record.id}</small></div>
+                              <span className="history-status" data-tone={record.status === "COMPLETED" ? "success" : "neutral"}>{readableHistoryStatus(effectiveFollowUpStatus(record))}</span>
+                              {record.checkedInVisitId != null && <small className="schedule-id">Linked visit #{record.checkedInVisitId}</small>}
+                              {record.followUpNotes && <p>{record.followUpNotes}</p>}
+                            </div>)}
+                            {records.length > 0 && <p className="history-list-empty">Manage existing appointments in Follow-ups.</p>}
+                            {canSchedule && <div className="follow-up-form">
+                              <h4>Schedule next follow-up</h4>
+                              <label htmlFor={`follow-up-date-${selectedVisit.id}`}>Follow-up date</label>
+                              <FollowUpDatePresets today={clinicCalendarDate()} value={followUpDateInputs[selectedVisit.id] ?? ""} onChange={date => onFollowUpDateChange(selectedVisit.id, date)} disabled={savingFollowUpVisitId !== null} />
+                              <DatePicker id={`follow-up-date-${selectedVisit.id}`} label="Follow-up date" value={followUpDateInputs[selectedVisit.id] ?? ""} required minDate={clinicCalendarDate()} disabled={savingFollowUpVisitId !== null} onChange={date => onFollowUpDateChange(selectedVisit.id, date)} />
+                              <label htmlFor={`follow-up-notes-${selectedVisit.id}`}>Follow-up notes (optional)</label>
+                              <textarea id={`follow-up-notes-${selectedVisit.id}`} rows={3} maxLength={2000} value={followUpNoteInputs[selectedVisit.id] ?? ""} onChange={event => onFollowUpNotesChange(selectedVisit.id, event.target.value)} placeholder="Instructions for the next visit" disabled={savingFollowUpVisitId !== null} />
+                              <button type="button" className="records-primary-button" onClick={() => onScheduleFollowUp(selectedVisit)} disabled={savingFollowUpVisitId !== null || !validateRescheduleDate(followUpDateInputs[selectedVisit.id] ?? "", clinicCalendarDate())}>{savingFollowUpVisitId === selectedVisit.id ? "Saving…" : "Schedule follow-up"}</button>
+                            </div>}
+                            {selectedVisit.id !== latestVisitId && <p className="history-list-empty">Earlier visits remain read-only.</p>}
+                            {selectedVisit.id === latestVisitId && consultationStatus && consultationStatus !== "SIGNED" && <p className="history-list-empty">Complete and sign the consultation before scheduling the next follow-up.</p>}
+                            {followUpSaveMessages[selectedVisit.id] && <p className="history-followup-feedback" role="status" aria-live="polite">{followUpSaveMessages[selectedVisit.id]}</p>}
+                          </>}
+                        </div>}
+                      </div>
+                    </article>
+                  ) : <div className="patient-history-state" role="status">The requested visit is not available in this history. Select another authorized visit from the timeline.</div>}
                 </div>
               </>
             )}

@@ -27,6 +27,10 @@ import ClinicalOrdersPanel, { type OrderDraftBlocker } from "./ClinicalOrdersPan
 import ConsultationReview, { type ReviewedOrders } from "./ConsultationReview";
 import { listPrescriptions, listInvestigations, listReferrals, signPrescription } from "../api/clinicalOrders";
 import ConsultationDialog from "./ConsultationDialog";
+import NextFollowUpPlan from "./NextFollowUpPlan";
+import { emptyFollowUpPlan, followUpPlanError, scheduleNextFollowUp, type FollowUpPlan, type ScheduledFollowUp } from "../api/nextFollowUp";
+import { clinicCalendarDate, formatClinicDate } from "./common/clinicCalendarDate";
+import { notifyDashboardStatsChanged } from "../dashboardStatsCache";
 import { useClinicalDraftGuard, type ClinicalLeaveGuard } from "./common/useClinicalDraftGuard";
 import "./DoctorOpdWorkspace.css";
 
@@ -146,6 +150,11 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   const [orderRefreshRevision, setOrderRefreshRevision] = useState(0);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [completionNotice, setCompletionNotice] = useState<{ encounter: DoctorOpdQueueItem; signed: DoctorConsultation; hasPrescription: boolean } | null>(null);
+  const [followUpPlan, setFollowUpPlan] = useState<FollowUpPlan>(emptyFollowUpPlan);
+  const [scheduledFollowUp, setScheduledFollowUp] = useState<ScheduledFollowUp | null>(null);
+  const [followUpError, setFollowUpError] = useState("");
+  const [showCompletedPlanner, setShowCompletedPlanner] = useState(false);
+  const followUpInFlight = useRef(false);
   const workspaceScroll = useRef<HTMLDivElement>(null);
   const signInFlight = useRef(false);
   const [pendingQueueActions, setPendingQueueActions] = useState<Set<number>>(
@@ -164,7 +173,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   useEffect(() => { overviewActive.current = active; return () => { overviewActive.current = false; }; }, [active]);
   const overviewHandler = useRef<(items: DoctorOpdQueueItem[]) => Promise<void>>(async () => {});
   const overviewFailure = useRef<() => void>(() => {});
-  const dirty = Boolean(addendumText.trim()) || orderDraftActive || Boolean(
+  const dirty = Boolean(addendumText.trim()) || orderDraftActive || (followUpPlan.enabled && !scheduledFollowUp) || Boolean(
     consultation && (Object.keys(draft) as (keyof ConsultationDraft)[]).some((key) => draft[key] !== (consultation[key] ?? "")),
   );
   useClinicalDraftGuard(dirty, busy || pendingQueueActions.size > 0, leaveGuard);
@@ -230,7 +239,15 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     };
   }, [active]);
 
+  function resetNextFollowUp() {
+    setFollowUpPlan(emptyFollowUpPlan);
+    setScheduledFollowUp(null);
+    setFollowUpError("");
+    setShowCompletedPlanner(false);
+  }
+
   async function open(item: DoctorOpdQueueItem) {
+    resetNextFollowUp();
     setCompletionNotice(null);
     setSelected(item);
     setWorkspaceSection("record");
@@ -325,6 +342,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     try {
       if (leaveGuard.current && !await leaveGuard.current()) return false;
       if (queueActionsInFlight.current.size) return false;
+      resetNextFollowUp();
       setCompletionNotice(null);
       setSelected(null);
       setConsultation(null);
@@ -393,7 +411,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       const saved = await saveConsultationDraft(selected.queueEntryId, draft);
       setConsultation(saved);
       setDraft(consultationDraft(saved));
-      setSuccess("Consultation draft saved.");
+      setSuccess(followUpPlan.enabled ? "Consultation draft saved. Optional follow-up is not scheduled until signing; keep this encounter open." : "Consultation draft saved.");
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not save draft.",
@@ -405,6 +423,8 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   async function sign(reviewed: ReviewedOrders) {
     if (!reviewing || !selected || !consultation || selected.status !== "IN_CONSULTATION" || !draft.diagnosis.trim()
       || busy || signInFlight.current || queueActionsInFlight.current.size || orderDraftActive) return;
+    const planError = followUpPlanError(followUpPlan, clinicCalendarDate());
+    if (planError) { setError(planError); return; }
     signInFlight.current = true;
     setBusy(true);
     setError("");
@@ -471,6 +491,10 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
         : "Consultation signed.";
       setSuccess(signed.checkoutStatus === "PENDING" ? `${completion} Checkout can now review the encounter.` : completion);
       setCountRevision(current => current + 1);
+      if (followUpPlan.enabled) {
+        setShowCompletedPlanner(true);
+        await persistNextFollowUp(signed.patientVisitId, selected.patientId, followUpPlan);
+      }
       await refresh().catch(() => setError("Consultation signed. The queue could not refresh."));
     } catch (cause) {
       setOrderRefreshRevision(value => value + 1);
@@ -507,13 +531,63 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       requestAnimationFrame(() => { if (workspaceScroll.current) workspaceScroll.current.scrollTop = 0; });
     }
   }
-  async function planCompletedFollowUp() {
-    if (busy || !completionNotice) return;
-    if (leaveGuard.current && !await leaveGuard.current()) return;
-    const visitId = completionNotice.signed.patientVisitId;
-    setCompletionNotice(null);
-    onOpenVisit(visitId);
+  async function persistNextFollowUp(visitId: number, patientId: number, plan: FollowUpPlan) {
+    if (followUpInFlight.current) return;
+    followUpInFlight.current = true;
+    setFollowUpError("");
+    try {
+      const scheduled = await scheduleNextFollowUp(visitId, patientId, plan);
+      setScheduledFollowUp(scheduled);
+      notifyDashboardStatsChanged();
+    } catch (cause) {
+      // Signing succeeded independently. Never re-sign a consultation to recover scheduling.
+      setFollowUpError(cause instanceof Error ? cause.message : "Follow-up was not confirmed. Retry the same plan.");
+    } finally {
+      followUpInFlight.current = false;
+    }
   }
+
+  async function saveSignedFollowUp() {
+    if (busy || followUpInFlight.current || !selected || consultation?.consultationStatus !== "SIGNED"
+        || consultation.patientVisitId !== selected.patientVisitId || !followUpPlan.enabled) return;
+    setBusy(true);
+    try {
+      await persistNextFollowUp(selected.patientVisitId, selected.patientId, followUpPlan);
+    } finally { setBusy(false); }
+  }
+
+  function updateFollowUpPlan(plan: FollowUpPlan) {
+    setFollowUpPlan(plan);
+    setFollowUpError("");
+  }
+
+  function openFollowUpPlanner() {
+    setWorkspaceSection("record");
+    requestAnimationFrame(() => {
+      document.getElementById("doctor-next-followup")?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function signedFollowUpContent(inCompletion = false) {
+    return <div className="next-followup-result">
+      {scheduledFollowUp ? <div className="doctor-completion-checks" role="status">
+        <strong>✓ Follow-up scheduled for {formatClinicDate(scheduledFollowUp.followUpDate)}</strong>
+        {scheduledFollowUp.followUpNotes && <p>{scheduledFollowUp.followUpNotes}</p>}
+      </div> : <>
+        {followUpError && <div className="doctor-completion-warning" role="alert"><strong>Clinical record signed. Follow-up not confirmed.</strong><p>{followUpError}</p></div>}
+        <NextFollowUpPlan plan={followUpPlan} onChange={updateFollowUpPlan} disabled={busy || Boolean(followUpError)} signed />
+        {followUpPlan.enabled && <button type="button" className="button-secondary"
+          disabled={busy || !followUpPlan.date} onClick={() => void saveSignedFollowUp()}>
+          {busy ? "Saving…" : followUpError ? "Retry follow-up" : "Schedule follow-up"}
+        </button>}
+      </>}
+      {selected && (!inCompletion || followUpError) && <button type="button" className="button-secondary" disabled={busy} onClick={async () => {
+        if (leaveGuard.current && !await leaveGuard.current()) return;
+        onOpenVisit(selected.patientVisitId);
+      }}>Manage in Patient Records</button>}
+    </div>;
+  }
+
   async function submitAddendum(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !addendumText.trim()) return;
@@ -663,7 +737,8 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     : orderBlocker === "investigation" ? "Save or clear the unfinished test."
     : orderBlocker === "referral" ? "Save or clear the unfinished referral."
     : selected.status !== "IN_CONSULTATION" ? "Resume consultation before signing."
-    : !draft.diagnosis.trim() ? "Enter a diagnosis before signing." : "";
+    : !draft.diagnosis.trim() ? "Enter a diagnosis before signing."
+    : followUpPlan.enabled && !followUpPlan.date ? "Choose a follow-up date or select None." : "";
   const pendingTreatmentSection = orderBlocker === "prescription" ? "prescriptions"
     : orderBlocker === "investigation" ? "investigations"
     : orderBlocker === "referral" ? "referrals" : null;
@@ -740,7 +815,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
               </details>
               <details className="doctor-opd-panel" id="doctor-relevant-history">
                 <summary>
-                  Relevant patient history (up to 20 prior clinical visits)
+                  Prior clinical visits (up to 20; current visit excluded)
                 </summary>
                 {contextUnavailable.includes("Patient history") ? <p>Patient history unavailable.</p> : history.length === 0 ? (
                   <p>{busy ? "Loading patient history..." : "No prior clinical history was found for this patient."}</p>
@@ -750,7 +825,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                       className="doctor-opd-history-item"
                       key={item.visitId}
                     >
-                      <strong>{item.visitDate || "Prior visit"}</strong>
+                      <strong>{item.visitNumber != null && item.visitNumber > 0 ? `Visit #${item.visitNumber} · ` : ""}{item.visitDate ? formatClinicDate(item.visitDate) : "Prior visit"} · ID #{item.visitId}</strong>
                       {item.chiefComplaints && (
                         <p>
                           <b>Complaints:</b> {item.chiefComplaints}
@@ -815,9 +890,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                         : ""}
                       . The signed record is read-only.
                     </p>
-                    <button type="button" className="button-secondary" onClick={() => onOpenVisit(selected.patientVisitId)}>
-                      Open visit and plan follow-up
-                    </button>
+                    <section id="doctor-next-followup">{signedFollowUpContent()}</section>
                     <div className="doctor-opd-addenda">
                       <h4>Auditable addenda</h4>
                       {addenda.map((item) => (
@@ -863,6 +936,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                         {renderClinicalField(["diagnosis", "Diagnosis", "Working or confirmed diagnosis"])}
                         {renderClinicalField(["treatmentPlan", "Treatment & advice", "Treatment plan, precautions and patient advice"])}
                       </div>
+                      <div id="doctor-next-followup"><NextFollowUpPlan plan={followUpPlan} onChange={updateFollowUpPlan} disabled={!canSave || actionPending} /></div>
                       <details key={selected.queueEntryId} className="doctor-simple-details">
                         <summary>Additional clinical details <span>{(["presentIllness", "assessment", "heartExamination", "lungsExamination", "abdomenExamination", "rectalExamination", "doctorNotes"] as const).filter(key => draft[key].trim()).length ? "· Contains recorded details" : "· Optional"}</span></summary>
                         <div className="doctor-opd-form-grid doctor-simple-extra">
@@ -924,10 +998,9 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                     {([ ["prescriptions", "Medicines"], ["investigations", "Lab & diagnostic tests"] ] as const).map(([tab, label]) => <button key={tab} type="button" className="button-secondary" disabled={!consultation || actionPending} onClick={() => {
                       openTreatmentSection(tab);
                     }}><ConsultationIcon name={tab === "prescriptions" ? "pill" : "lab"} /><span className="doctor-quick-label">{label}</span> <span aria-hidden="true">→</span></button>)}
-                    {consultation?.consultationStatus === "SIGNED" ? <button type="button" className="button-secondary" disabled={actionPending} onClick={async () => {
-                      if (leaveGuard.current && !await leaveGuard.current()) return;
-                      onOpenVisit(selected.patientVisitId);
-                    }}>Plan follow-up <span aria-hidden="true">→</span></button> : <p className="doctor-followup-hint">Follow-up scheduling is available after signing. Record advice in Treatment &amp; advice.</p>}
+                    <button type="button" className="button-secondary" disabled={!consultation || actionPending} onClick={openFollowUpPlanner}>
+                      <ConsultationIcon name="history" /><span className="doctor-quick-label">Next follow-up</span><span aria-hidden="true">→</span>
+                    </button>
                   </div>
                   <PatientEducationPanel compact />
                 </aside>
@@ -957,9 +1030,9 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
             ...(intake.intake.respiratoryRate == null ? ["Respiratory rate"] : []),
             ...(intake.intake.weightKg == null ? ["Weight"] : []),
           ] : []}
-          busy={busy} error={error} onDismiss={() => setReviewing(false)} onConfirm={(orders) => void sign(orders)} />}
+          followUpPlan={followUpPlan} busy={busy} error={error} onDismiss={() => setReviewing(false)} onConfirm={(orders) => void sign(orders)} />}
         {completionNotice && <ConsultationDialog key={`completion-${completionNotice.signed.patientVisitId}`} title="Consultation completed" variant="review" busy={busy} onDismiss={() => viewCompletedRecord()}
-          actions={<><button type="button" className="button-secondary" disabled={busy} onClick={() => viewCompletedRecord()}>View signed record</button><button type="button" className="button-secondary" disabled={busy} onClick={() => void planCompletedFollowUp()}>Plan follow-up</button><button type="button" className="button-primary" disabled={busy} onClick={() => void returnAfterCompletion()}>Back to consultation queue →</button></>}>
+          actions={<><button type="button" className="button-secondary" disabled={busy} onClick={() => viewCompletedRecord()}>View signed record</button>{!showCompletedPlanner && !scheduledFollowUp && <button type="button" className="button-secondary" disabled={busy} onClick={() => setShowCompletedPlanner(true)}>Plan follow-up</button>}<button type="button" className="button-primary" disabled={busy} onClick={() => void returnAfterCompletion()}>Back to consultation queue →</button></>}>
           <div className="doctor-completion">
             <div className="doctor-completion-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="m13 24 7 7 15-15" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
             <h3>Clinical record signed successfully</h3>
@@ -971,6 +1044,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
               {completionNotice.encounter.followUpId != null && <li>✓ Linked follow-up completed</li>}
               {completionNotice.signed.checkoutStatus === "PENDING" && <li>✓ Checkout ready for review</li>}
             </ul>
+            {showCompletedPlanner && signedFollowUpContent(true)}
             {error && <p className="doctor-opd-error" role="alert">{error}</p>}
           </div>
         </ConsultationDialog>}

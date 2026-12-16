@@ -10,6 +10,8 @@ import ColumnVisibilityManager from "./common/ColumnVisibilityManager";
 import { useColumnVisibility, type TableColumn } from "./common/columnVisibility";
 import { useAppDialogs } from "./common/AppDialogContext";
 import "./FollowUpManagement.css";
+import "./FollowUpScheduleRefinement.css";
+import { effectiveFollowUpStatus, matchesScheduleFilter, compareScheduleDates, matchesScheduleSearch, scheduleFilters, scheduleCards, followUpActionError, type FollowUpScheduleFilter } from "./followUpSchedule";
 
 type PatientFollowUp = {
   id: number;
@@ -43,14 +45,14 @@ type BulkFollowUpResponse = {
   checkedInVisitId?: number | null;
 };
 
-type FollowUpFilter = "upcoming" | "today" | "overdue" | "in_progress" | "completed" | "cancelled" | "missed" | "all";
+type FollowUpFilter = FollowUpScheduleFilter;
 
 type FollowUpManagementProps = {
   accessToken: string;
   doctorId: number;
   initialFollowUpId?: number;
   initialToday?: boolean;
-  onOpenPatientHistory?: (patientId: number) => void;
+  onOpenPatientHistory?: (visitId: number) => void;
 };
 
 const followUpColumns: TableColumn[] = [
@@ -59,19 +61,8 @@ const followUpColumns: TableColumn[] = [
   { id: "notes", label: "Notes" }, { id: "status", label: "Status" }, { id: "actions", label: "Actions", required: true },
 ];
 
-const FOLLOW_UP_FILTERS: { value: FollowUpFilter; label: string }[] = [
-  { value: "upcoming", label: "Upcoming" },
-  { value: "today", label: "Today" },
-  { value: "overdue", label: "Overdue" },
-  { value: "in_progress", label: "In progress" },
-  { value: "completed", label: "Completed" },
-  { value: "cancelled", label: "Cancelled" },
-  { value: "missed", label: "Missed" },
-  { value: "all", label: "All follow-ups" },
-];
-
 function canEdit(followUp: PatientFollowUp) {
-  return followUp.status.toUpperCase() === "SCHEDULED" && !followUp.checkedInVisitId;
+  return effectiveFollowUpStatus(followUp) === "SCHEDULED" && followUp.checkedInVisitId == null;
 }
 
 function formatStatus(value: string): string {
@@ -106,7 +97,6 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
   const [savingFollowUpIds, setSavingFollowUpIds] = useState<Set<number>>(() => new Set());
   const actionsInFlight = useRef(new Set<number>());
   const [actionError, setActionError] = useState("");
-  const [partialError, setPartialError] = useState("");
   const [targetMessage, setTargetMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [menuFollowUpId, setMenuFollowUpId] = useState<number | null>(null);
@@ -173,13 +163,12 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
   const loadFollowUps = useCallback(async (signal: AbortSignal) => {
     setIsLoading(true);
     setErrorMessage("");
-    setPartialError("");
     try {
       const response = await getJson<BulkFollowUpResponse[]>(
         `${FOLLOW_UP_API_URL}/follow-ups`,
         signal,
       );
-      if (!Array.isArray(response)) {
+      if (!Array.isArray(response) || response.some(item => !item || !Number.isSafeInteger(item.followUpId) || typeof item.status !== "string" || typeof item.patientName !== "string" || typeof item.followUpDate !== "string")) {
         throw new Error("The server returned an unexpected follow-up list.");
       }
       const nextRows = response.map((item) => ({
@@ -226,44 +215,19 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
       return;
     }
     setTargetMessage("");
-    if (canEdit(target.followUp)) beginReschedule(target);
+    // Opening an activity target identifies the appointment without opening an editor.
+    setPatientSearch("");
     window.requestAnimationFrame(() => document.getElementById(`follow-up-${initialFollowUpId}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }), [initialFollowUpId, isLoading, errorMessage, rows]);
 
   const today = clinicCalendarDate();
-  const visibleRows = useMemo(
-    () => rows.filter(({ followUp }) => {
-      const status = followUp.status.toUpperCase();
-      const date = followUp.followUpDate;
-      if (filter === "all") return true;
-      if (filter === "completed") return status === "COMPLETED";
-      if (filter === "cancelled") return status === "CANCELLED";
-      if (filter === "in_progress") return status === "IN_PROGRESS";
-      if (filter === "missed") return status === "MISSED";
-      if (filter === "today") return status === "SCHEDULED" && date === today;
-      if (filter === "overdue") return status === "SCHEDULED" && date < today;
-      return status === "SCHEDULED" && date > today;
-    }),
-    [filter, rows, today],
-  );
-
-  const statusCounts = useMemo(() => {
-    const counts = { today: 0, upcoming: 0, overdue: 0, completed: 0 };
-    for (const { followUp } of rows) {
-      const status = followUp.status.toUpperCase();
-      if (status === "COMPLETED") counts.completed++;
-      if (status !== "SCHEDULED") continue;
-      if (followUp.followUpDate === today) counts.today++;
-      else if (followUp.followUpDate < today) counts.overdue++;
-      else counts.upcoming++;
-    }
-    return counts;
-  }, [rows, today]);
-  const displayedRows = useMemo(() => {
-    const query = patientSearch.trim().toLowerCase();
-    return visibleRows.filter(row => !query || row.patientName.toLowerCase().includes(query) || String(row.followUp.patientId).includes(query))
-      .sort((a, b) => filter === "upcoming" ? a.followUp.followUpDate.localeCompare(b.followUp.followUpDate) : b.followUp.followUpDate.localeCompare(a.followUp.followUpDate));
-  }, [visibleRows, patientSearch, filter]);
+  const statusCounts = useMemo(() => Object.fromEntries(scheduleCards.map(card => [card.value,
+    rows.filter(({ followUp }) => matchesScheduleFilter(followUp, card.value, today)).length])), [rows, today]);
+  const displayedRows = useMemo(() => rows
+    .filter(({ followUp }) => matchesScheduleFilter(followUp, filter, today))
+    .filter(({ followUp, patientName }) => matchesScheduleSearch(patientSearch, patientName, [followUp.patientId, followUp.id, followUp.visitId, followUp.checkedInVisitId]))
+    .sort((a,b) => compareScheduleDates(a.followUp,b.followUp,filter) || a.followUp.id - b.followUp.id),
+    [rows, today, patientSearch, filter]);
 
   function beginReschedule(row: FollowUpRow) {
     if (!canEdit(row.followUp)) return;
@@ -288,11 +252,15 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
         body: JSON.stringify(reschedule ? action.draft : { reason: action.reason }),
       });
       if (!response.ok) {
-        const message = response.status === 403 || response.status === 404
-          ? "This follow-up is no longer available for this action."
-          : `Unable to ${reschedule ? "update" : "cancel"} the follow-up. Please try again.`;
+        const message = followUpActionError(response.status, action.type);
         throw new Error(message);
       }
+      const updated = await response.json() as PatientFollowUp;
+      if (updated.id !== followUpId || updated.visitId !== row.followUp.visitId || updated.patientId !== row.followUp.patientId
+        || (action.type === "reschedule" ? updated.status !== "SCHEDULED" || updated.followUpDate !== action.draft.followUpDate || (updated.followUpNotes ?? "").trim() !== action.draft.followUpNotes.trim() : updated.status !== "CANCELLED")) {
+        throw new Error("The server did not confirm the expected follow-up. Refresh the schedule before retrying.");
+      }
+      setRows(current => current.map(item => item.followUp.id === followUpId ? { ...item, followUp: { ...item.followUp, ...updated } } : item));
       notifyDashboardStatsChanged();
       if (!reschedule) {
         setSuccessMessage("Follow-up cancelled.");
@@ -301,9 +269,10 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
       setRetry((value) => value + 1);
       return true;
     } catch (error) {
-      if (action.type === "reschedule") throw error;
+      const safeError = error instanceof TypeError || error instanceof SyntaxError ? new Error("The change was not confirmed. Close this dialog and refresh the schedule before retrying.") : error;
+      if (action.type === "reschedule") throw safeError;
       setActionError(
-        error instanceof Error ? error.message : "Unable to cancel the follow-up.",
+        safeError instanceof Error ? safeError.message : "Unable to cancel the follow-up.",
       );
       return false;
     } finally {
@@ -314,6 +283,21 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
         return next;
       });
     }
+  }
+
+  const menuRow = rows.find(item => item.followUp.id === menuFollowUpId);
+
+  function requestCancellation(row: FollowUpRow) {
+    if (!canEdit(row.followUp) || actionsInFlight.current.has(row.followUp.id)) return;
+    closeMenu();
+    void dialogs.form({
+      title: "Cancel this follow-up?",
+      description: `The scheduled follow-up for ${row.patientName} will be cancelled. Enter a reason to continue.`,
+      variant: "danger",
+      confirmLabel: "Cancel follow-up",
+      busyLabel: "Cancelling follow-up…",
+      fields: [{ name: "reason", label: "Reason for cancellation", type: "textarea", required: true }],
+    }, values => updateFollowUp(row, { type: "cancel", reason: values.reason.trim() }));
   }
 
   function closeEditor() {
@@ -327,17 +311,17 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
 
   return (
     <section className="patient-records follow-up-management premium-followups">
-      <header className="pf-hero"><div><p>CONTINUITY OF CARE</p><h2>Patient follow-ups</h2><span>Review returning patients and manage scheduled visits.</span></div><div className="pf-hero-date">Clinic date · {formatClinicDate(today)}</div></header>
+      <header className="followup-workspace-header"><h2>Patient follow-ups</h2><span>Clinic date · {formatClinicDate(today)} · IST</span></header>
       <div className="pf-status-grid" aria-label="Follow-up status filters">
-        {([{ value: "today", label: "Due today" }, { value: "upcoming", label: "Upcoming" }, { value: "overdue", label: "Overdue" }, { value: "completed", label: "Completed" }] as const).map(item => (
-          <button type="button" key={item.value} className={`pf-status-card pf-${item.value}`} aria-pressed={filter === item.value} disabled={isLoading || Boolean(errorMessage)} onClick={() => { setFilter(item.value); setPatientSearch(""); }}>
-            <span>{item.label}</span><strong>{isLoading || errorMessage ? "—" : statusCounts[item.value]}</strong><small>{item.value === "completed" ? "All completed records" : "View schedule →"}</small>
+        {scheduleCards.map(item => (
+          <button type="button" key={item.value} className={`pf-status-card pf-${item.value}`} aria-pressed={filter === item.value} disabled={isLoading || Boolean(errorMessage)} onClick={() => { setFilter(item.value); }}>
+            <span>{item.label}</span><strong>{isLoading || errorMessage ? "—" : statusCounts[item.value]}</strong>
           </button>
         ))}
       </div>
 
       <div className="records-toolbar follow-up-toolbar">
-        <input className="pf-search" type="search" aria-label="Search follow-ups by patient name or ID" placeholder="Search patient name or ID" value={patientSearch} onChange={event => setPatientSearch(event.target.value)} />
+        <input className="pf-search" type="search" aria-label="Search by patient name or exact patient, visit or follow-up ID" placeholder="Name, patient ID, visit ID or follow-up ID" value={patientSearch} onChange={event => setPatientSearch(event.target.value)} />
         <label className="follow-up-filter-label" htmlFor="follow-up-filter">
           <svg aria-hidden="true" viewBox="0 0 20 20">
             <path d="M3 4h14l-5.5 6.2v4.3l-3 1.5v-5.8L3 4Z" />
@@ -348,10 +332,10 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
           id="follow-up-filter"
           aria-label="Filter follow-ups"
           value={filter}
-          onChange={(event) => { setFilter(event.target.value as FollowUpFilter); setPatientSearch(""); }}
+          onChange={(event) => { setFilter(event.target.value as FollowUpFilter); }}
           disabled={isLoading}
         >
-          {FOLLOW_UP_FILTERS.map((option) => (
+          {scheduleFilters.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
@@ -380,7 +364,6 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
       )}
       {actionError && <div className="records-message records-error" role="alert">{actionError}</div>}
       {successMessage && <div className="follow-up-success-toast" role="status" aria-live="polite">{successMessage}</div>}
-      {partialError && <div className="records-message records-error" role="status">{partialError}</div>}
       {targetMessage && <div className="records-message records-error" role="status">{targetMessage}</div>}
 
       {!isLoading && !errorMessage && <div className="pf-list-heading"><h3>Follow-up schedule</h3><span>{displayedRows.length} matching records</span></div>}
@@ -397,14 +380,15 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
                 <tr><td colSpan={columns.visibleCount} className="empty-records">No follow-ups found for this filter.</td></tr>
               ) : displayedRows.map((row) => {
                 const { followUp } = row;
-                const isScheduled = followUp.status.toUpperCase() === "SCHEDULED";
+                const displayStatus = effectiveFollowUpStatus(followUp);
+                const isScheduled = displayStatus === "SCHEDULED";
                 const isSaving = savingFollowUpIds.has(followUp.id);
                 return (
                   <tr key={followUp.id} id={`follow-up-${followUp.id}`} className={followUp.id === initialFollowUpId ? "activity-target-row" : undefined}>
-                    {columns.isVisible("patient") && <td className="follow-up-col--patient" data-label="Patient">{onOpenPatientHistory ? <button type="button" className="pf-patient-link" onClick={() => onOpenPatientHistory(followUp.patientId)} aria-label={`Open history for ${row.patientName}, patient ID ${followUp.patientId}`}>{row.patientName}<span aria-hidden="true"> ↗</span></button> : row.patientName}</td>}
+                    {columns.isVisible("patient") && <td className="follow-up-col--patient" data-label="Patient">{onOpenPatientHistory ? <button type="button" className="pf-patient-link" onClick={() => onOpenPatientHistory(followUp.visitId)} aria-label={`Open originating visit ${followUp.visitId} for ${row.patientName}`}>{row.patientName}<span aria-hidden="true"> ↗</span></button> : row.patientName}</td>}
                     {columns.isVisible("patientId") && <td className="follow-up-col--patient-id" data-label="Patient ID">{followUp.patientId}</td>}
-                    {columns.isVisible("previousVisit") && <td className="follow-up-col--previous-visit" data-label="Previous Visit"><span className="follow-up-date-text">{formatClinicDate(row.previousVisitDate)}</span></td>}
-                    {columns.isVisible("followUpDate") && <td className="follow-up-col--follow-up-date" data-label="Follow-up Date"><time className="follow-up-date-text" dateTime={followUp.followUpDate}>{formatClinicDate(followUp.followUpDate)}</time></td>}
+                    {columns.isVisible("previousVisit") && <td className="follow-up-col--previous-visit" data-label="Previous Visit"><span className="follow-up-date-text">{formatClinicDate(row.previousVisitDate)}</span><small className="schedule-id">Visit #{followUp.visitId}</small></td>}
+                    {columns.isVisible("followUpDate") && <td className="follow-up-col--follow-up-date" data-label="Follow-up Date"><time className="follow-up-date-text" dateTime={followUp.followUpDate}>{formatClinicDate(followUp.followUpDate)}</time><small className="schedule-id">Follow-up #{followUp.id}</small></td>}
                     {columns.isVisible("notes") && <td className="follow-up-col--notes" data-label="Notes">
                       {followUp.followUpNotes ? <button type="button" className="follow-up-notes-preview"
                         aria-label={`Read follow-up notes for ${row.patientName}`}
@@ -418,9 +402,10 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
                       </button> : "—"}
                     </td>}
                     {columns.isVisible("status") && <td className="follow-up-col--status" data-label="Status">
-                      <span className={`follow-up-badge follow-up-badge--${followUp.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-                        {formatStatus(followUp.status)}
+                      <span className={`follow-up-badge follow-up-badge--${displayStatus.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+                        {formatStatus(displayStatus)}
                       </span>
+                      {followUp.checkedInVisitId != null && <small className="schedule-id">Linked visit #{followUp.checkedInVisitId}</small>}
                       {isScheduled && followUp.followUpDate < today && <span className="follow-up-overdue-indicator">Overdue</span>}
                     </td>}
                     {columns.isVisible("actions") && <td className="follow-up-col--actions" data-label="Actions">
@@ -430,7 +415,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
                           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 12 8-8 3 3-8 8-4 1zM11 5l3 3" /></svg>
                           Reschedule
                         </button>}
-                        <button
+                        {canEdit(followUp) ? <button
                           type="button"
                           className="follow-up-kebab-trigger"
                           aria-label={`Actions for ${row.patientName} follow-up`}
@@ -447,7 +432,7 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
                           }}
                         >
                           <span aria-hidden="true">⋮</span>
-                        </button>
+                        </button> : <small className="schedule-id">{displayStatus === "CHECKED_IN" || displayStatus === "IN_PROGRESS" ? "Completes after signing" : "Read-only"}</small>}
                       </div>
                     </td>}
                   </tr>
@@ -457,31 +442,13 @@ function FollowUpManagement({ accessToken, doctorId, initialFollowUpId, initialT
           </table>
         </div>
       )}
-      {menuFollowUpId !== null && menuPosition && (() => {
-        const row = rows.find((item) => item.followUp.id === menuFollowUpId);
-        if (!row) return null;
-        const scheduled = canEdit(row.followUp);
-        return createPortal(
-          <div ref={menuRef} id={`follow-up-menu-${menuFollowUpId}`} className="follow-up-action-menu" role="menu" aria-label={`Follow-up actions for ${row.patientName}`} style={{ top: menuPosition.top, left: menuPosition.left }}>
-            <button type="button" role="menuitem" disabled title="Follow-ups complete automatically when the assigned Doctor signs the linked consultation.">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg><span>Complete after consultation signing</span>
-            </button>
-            <button type="button" role="menuitem" className="is-danger" disabled={!scheduled || savingFollowUpIds.has(menuFollowUpId)} onClick={() => {
-              closeMenu();
-              void dialogs.form({
-                title: "Cancel this follow-up?",
-                description: `The scheduled follow-up for ${row.patientName} will be cancelled. Enter a reason to continue.`,
-                variant: "danger",
-                confirmLabel: "Cancel follow-up",
-                busyLabel: "Cancelling follow-up…",
-                fields: [{ name: "reason", label: "Reason for cancellation", type: "textarea", required: true }],
-              }, values => updateFollowUp(row, { type: "cancel", reason: values.reason.trim() }));
-            }}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-7 4 4 4m0-4-4 4"/></svg><span>Cancel follow-up</span>
-            </button>
-          </div>, document.body,
-        );
-      })()}
+      {menuFollowUpId !== null && menuPosition && menuRow && createPortal(
+        <div ref={menuRef} id={`follow-up-menu-${menuFollowUpId}`} className="follow-up-action-menu" role="menu" aria-label={`Follow-up actions for ${menuRow.patientName}`} style={{ top: menuPosition.top, left: menuPosition.left }}>
+          <button type="button" role="menuitem" className="is-danger" disabled={!canEdit(menuRow.followUp) || savingFollowUpIds.has(menuFollowUpId)} onClick={() => requestCancellation(menuRow)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-7 4 4 4m0-4-4 4"/></svg><span>Cancel follow-up</span>
+          </button>
+        </div>, document.body,
+      )}
       {editingRow && <EditFollowUpModal
         key={editingRow.followUp.id}
         patientName={editingRow.patientName}

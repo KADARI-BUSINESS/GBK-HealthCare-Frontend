@@ -1,7 +1,9 @@
-﻿import { useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import ConfirmDialog from "./common/ConfirmDialog";
 import DatePicker from "./common/DatePicker";
-import { formatClinicDate } from "./common/clinicCalendarDate";
+import FollowUpDatePresets from "./FollowUpDatePresets";
+import { validateRescheduleDate } from "./followUpSchedule";
+import { clinicCalendarDate, formatClinicDate } from "./common/clinicCalendarDate";
 
 type FollowUpDraft = { followUpDate: string; followUpNotes: string };
 
@@ -21,9 +23,11 @@ export default function EditFollowUpModal({ patientName, patientId, previousVisi
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
+  const today = clinicCalendarDate();
+  const validDate = validateRescheduleDate(draft.followUpDate, today);
 
   async function save() {
-    if (!draft.followUpDate || pending.current) return;
+    if (!validateRescheduleDate(draft.followUpDate, clinicCalendarDate()) || pending.current) return;
     pending.current = true;
     setSaving(true);
     setError("");
@@ -46,12 +50,11 @@ export default function EditFollowUpModal({ patientName, patientId, previousVisi
     <ConfirmDialog
       open
       className="edit-follow-up-dialog"
-      title={saved ? "Follow-up updated successfully!" : "Edit Follow-up"}
+      title={saved ? "Follow-up updated successfully!" : "Reschedule follow-up"}
       description={saved ? "The follow-up schedule has been saved." : "Update the appointment date and follow-up notes."}
       eyebrow={saved ? "FOLLOW-UP SAVED" : "PATIENT FOLLOW-UP"}
       variant={saved ? "success" : "confirmation"}
       icon={saved ? undefined : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="4" y="6" width="16" height="15" rx="2" /><path d="M4 10h16M8 4v4m8-4v4m-7 7 2 2 4-4" /></svg>}
-      illustration={saved ? <img src={`${import.meta.env.BASE_URL}illustrations/nursing-handoff-doctor.webp`} alt="" /> : undefined}
       details={saved ? [
         { label: "Patient", value: patientName },
         { label: "Updated follow-up date", value: formatClinicDate(draft.followUpDate) },
@@ -63,7 +66,7 @@ export default function EditFollowUpModal({ patientName, patientId, previousVisi
       ]}
       busy={saving}
       busyLabel="Saving changes…"
-      confirmDisabled={!saved && !draft.followUpDate}
+      confirmDisabled={!saved && !validDate}
       showCancel={!saved}
       confirmLabel={saved ? "Done" : "Save changes"}
       initialFocus={saved ? "confirm" : "cancel"}
@@ -75,15 +78,18 @@ export default function EditFollowUpModal({ patientName, patientId, previousVisi
         <div className="edit-follow-up-fields">
           <div>
             <label htmlFor={`${id}-date`}>Follow-up date</label>
+            <FollowUpDatePresets today={today} value={draft.followUpDate} disabled={saving} onChange={followUpDate => setDraft(previous => ({ ...previous, followUpDate }))} />
             <DatePicker
               id={`${id}-date`}
               label="Follow-up date"
               value={draft.followUpDate}
               onChange={(followUpDate) => setDraft((previous) => ({ ...previous, followUpDate }))}
               required
+              minDate={today}
               clearable
               disabled={saving}
             />
+            {!validDate && <p className="schedule-date-error" role="status">Choose today or a future review date.</p>}
           </div>
           <div>
             <label htmlFor={`${id}-notes`}>Follow-up notes <span>(optional)</span></label>

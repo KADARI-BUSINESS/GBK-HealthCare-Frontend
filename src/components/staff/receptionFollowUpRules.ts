@@ -1,4 +1,5 @@
-﻿import type { ReceptionFollowUpLifecycle } from "../../api/reception";
+import type { ReceptionFollowUpLifecycle } from "../../api/reception";
+import { matchesScheduleSearch } from "../followUpSchedule";
 
 export const receptionFollowUpStatuses = {
   SCHEDULED: "Scheduled",
@@ -36,17 +37,12 @@ export function followUpActions(
   const validFollowUpId = Number.isSafeInteger(row.followUpId) && row.followUpId > 0;
   return {
     due,
-    canCheckIn: open && validFollowUpId && Number.isSafeInteger(row.patientId) && row.patientId > 0,
-    canCancel: open && validFollowUpId,
+    canCheckIn: due !== null && validFollowUpId && Number.isSafeInteger(row.patientId) && row.patientId > 0,
+    canCancel: due !== null && validFollowUpId,
     canMarkMissed: validFollowUpId && due === "overdue",
   };
 }
 
 export function searchLoadedFollowUps(rows: ReceptionFollowUpLifecycle[], query: string) {
-  const term = query.trim().toLocaleLowerCase();
-  if (!term) return rows;
-  return rows.filter((row) => {
-    const patientId = Number.isSafeInteger(row.patientId) && row.patientId > 0 ? String(row.patientId) : null;
-    return row.patientName?.toLocaleLowerCase().includes(term) || patientId === term;
-  });
+  return rows.filter(row => matchesScheduleSearch(query, row.patientName || "", [row.patientId, row.followUpId, row.originalVisitId, row.checkedInVisitId]));
 }

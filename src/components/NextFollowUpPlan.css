@@ -1,0 +1,30 @@
+.next-followup-plan {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 12px;
+  border: 1px solid var(--workspace-border, #e5e0ee);
+  border-radius: 14px;
+  background: var(--workspace-panel, #fff);
+  color: var(--workspace-text, #182230);
+  text-align: left;
+  min-width: 0;
+}
+.next-followup-plan header { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.next-followup-plan h3 { margin:0; font-size: 16px; letter-spacing:-.015em; }
+.next-followup-plan h3 span { font-size:12px; font-weight:500; color:var(--workspace-muted,#667085); margin-inline-start:6px; }
+.next-followup-plan p { margin:4px 0 0; color:var(--workspace-muted,#667085); font-size:13px; }
+.next-followup-date { font-size:13px; color:var(--color-primary-hover,#6340b6); background:var(--color-primary-light,#f0ebfc); border-radius:8px; padding:6px 9px; }
+.next-followup-choices { display:flex; flex-wrap:wrap; gap:6px; }
+.next-followup-choices button { border:1px solid var(--workspace-border,#e5e0ee); background:var(--workspace-panel,#fff); color:inherit; border-radius:9px; padding:8px 11px; min-height:40px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.next-followup-choices button[aria-pressed="true"] { border-color:var(--color-primary,#6340b6); color:var(--color-primary-hover,#6340b6); background:var(--color-primary-light,#f0ebfc); }
+.next-followup-choices button:disabled { cursor:default; opacity:.65; }
+.next-followup-fields { display:grid; gap:9px; grid-template-columns:minmax(145px, 1fr) minmax(0, 2fr); align-items:start; }
+.next-followup-fields label { display:grid; gap:5px; font-size:13px; font-weight:600; min-width:0; }
+.next-followup-fields :is(input,textarea) { box-sizing:border-box; min-height:42px; width:100%; min-width:0; border:1px solid var(--workspace-border,#e5e0ee); border-radius:9px; padding:8px; color:inherit; background:var(--workspace-panel,#fff); font:inherit; font-weight:400; }
+.next-followup-fields textarea { resize:vertical; }
+.next-followup-fields .next-followup-error { color:#a32823; grid-column:1/-1; }
+.next-followup-result { display:grid; gap:8px; text-align:left; }
+.next-followup-result p { margin:0; overflow-wrap:anywhere; }
+.next-followup-result .button-secondary { justify-self:start; }
+@media(max-width:560px) { .next-followup-fields { grid-template-columns:1fr; } }

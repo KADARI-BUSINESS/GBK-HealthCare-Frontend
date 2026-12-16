@@ -1,6 +1,8 @@
-﻿import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { cancelReceptionFollowUp, markReceptionFollowUpMissed, type ReceptionFollowUpLifecycle } from "../../api/reception";
+import { followUpActionError } from "../followUpSchedule";
+import { ReceptionRequestError } from "../../api/receptionCheckInAttempt";
 import { followUpActions, receptionClinicDate } from "./receptionFollowUpRules";
 
 export type FollowUpAction = "cancel" | "missed";
@@ -93,10 +95,11 @@ export default function ReceptionFollowUpActionDialog({ row, action, trigger, fa
     setError("");
     try {
       const update = isCancel ? cancelReceptionFollowUp : markReceptionFollowUpMissed;
-      await update(row.followUpId, trimmed);
+      const updated = await update(row.followUpId, trimmed);
+      if (updated.followUpId !== row.followUpId || updated.patientId !== row.patientId || updated.originalVisitId !== row.originalVisitId || updated.status !== (isCancel ? "CANCELLED" : "MISSED")) throw new Error("The server did not confirm this change. Close and refresh the schedule.");
       onSuccess(isCancel ? "Follow-up cancelled." : "Follow-up marked missed.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the follow-up. Try again.");
+      setError(cause instanceof ReceptionRequestError ? followUpActionError(cause.status, action) : cause instanceof TypeError || cause instanceof SyntaxError ? "The change was not confirmed. Close and refresh the schedule before retrying." : cause instanceof Error ? cause.message : "Could not confirm the change. Refresh the schedule.");
     } finally {
       pending.current = false;
       setBusy(false);

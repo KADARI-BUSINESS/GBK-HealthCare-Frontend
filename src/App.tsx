@@ -528,9 +528,9 @@ function App() {
               const url = new URL(window.location.href);
               url.search = "";
               url.searchParams.set("section", "records");
-              url.searchParams.set("patientId", String(id));
+              url.searchParams.set("visitId", String(id));
               window.history.pushState({}, "", url);
-              setActivityTarget({ type: "patient", id });
+              setActivityTarget({ type: "visit", id });
               setActiveSection("records");
             }} initialToday={followUpsToday} accessToken={accessToken} doctorId={doctorProfile.doctorId} initialFollowUpId={activityTarget?.type === "follow-up" ? activityTarget.id : undefined} />
           ) : activeSection === "todays-visits" ? (

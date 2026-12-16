@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { listInvestigations, listPrescriptions, listReferrals, type Investigation, type Prescription, type Referral } from "../api/clinicalOrders";
 import type { ConsultationDraft, DoctorOpdQueueItem } from "../api/doctorOpd";
+import type { FollowUpPlan } from "../api/nextFollowUp";
+import { formatClinicDate } from "./common/clinicCalendarDate";
 import ConsultationDialog from "./ConsultationDialog";
 import PrescriptionDetails, { RecordedValue } from "./PrescriptionDetails";
 
@@ -39,12 +41,13 @@ function ReviewOrders({ label, loading, count, children }: {
   </section>;
 }
 
-export default function ConsultationReview({ encounter, draft, vitals, allergies, missingVitals = [], busy, error, onDismiss, onConfirm }: {
+export default function ConsultationReview({ encounter, draft, vitals, allergies, missingVitals = [], followUpPlan, busy, error, onDismiss, onConfirm }: {
   encounter: DoctorOpdQueueItem;
   draft: ConsultationDraft;
   vitals: ReactNode;
   allergies: string | null | undefined;
   missingVitals?: string[];
+  followUpPlan: FollowUpPlan;
   busy: boolean;
   error: string;
   onDismiss: () => void;
@@ -113,6 +116,14 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
         </dl>
         {recordedOptional.length > 0 && <details className="doctor-simple-details" open><summary>Additional recorded clinical details ({recordedOptional.length})</summary><dl className="consultation-review-fields">{recordedOptional.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}</dl></details>}
       </section>
+      <section className="consultation-review-section">
+            <h3>Follow-up</h3>
+            {encounter.followUpId != null && <p>Linked appointment #{encounter.followUpId} &middot; <RecordedValue value={encounter.followUpDate} />
+              {encounter.followUpStatus && <> &middot; {encounter.followUpStatus}</>}</p>}
+            {followUpPlan.enabled ? <><p><strong>Next review: {formatClinicDate(followUpPlan.date)}</strong></p>
+              {followUpPlan.notes.trim() && <p>{followUpPlan.notes.trim()}</p>}
+              <p>Scheduled after signing; the result will be shown separately.</p></> : <p>No next follow-up planned.</p>}
+      </section>
       <div className="consultation-review-orders">
         <ReviewOrders label="Prescriptions" loading={loading} count={orders?.prescriptions?.length}>
           {draftPrescriptions && <p className="consultation-review-notice">The saved draft shown below will be signed before the consultation.</p>}
@@ -134,12 +145,6 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
               {item.instructions && <p>{item.instructions}</p>}
             </li>)}</ul>
           </ReviewOrders>
-          <section className="consultation-review-section">
-            <h3>Follow-up</h3>
-            {encounter.followUpId != null && <p>Linked appointment #{encounter.followUpId} &middot; <RecordedValue value={encounter.followUpDate} />
-              {encounter.followUpStatus && <> &middot; {encounter.followUpStatus}</>}</p>}
-            <p>Recommendations are included in the treatment plan above. Use the signed visit to schedule the next follow-up.</p>
-          </section>
         </div>
       </div>
     </div>

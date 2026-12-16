@@ -1,3 +1,5 @@
+import { followUpActionError, validateRescheduleDate } from "./followUpSchedule";
+import { clinicCalendarDate } from "./common/clinicCalendarDate";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE_URL, FOLLOW_UP_API_URL, PATIENT_API_URL } from "../config/api";
 import { authenticatedFetch } from "../auth/session";
@@ -144,7 +146,8 @@ function isPatientFollowUp(value: unknown): value is PatientFollowUp {
     && typeof followUp.status === "string"
     && (followUp.followUpNotes === undefined || isNullableString(followUp.followUpNotes))
     && (followUp.createdAt === undefined || isNullableString(followUp.createdAt))
-    && (followUp.completedAt === undefined || isNullableString(followUp.completedAt));
+    && (followUp.completedAt === undefined || isNullableString(followUp.completedAt))
+    && (followUp.checkedInVisitId == null || (isNonNegativeCount(followUp.checkedInVisitId) && followUp.checkedInVisitId > 0));
 }
 
 function formatPatientDate(date?: string | null) {
@@ -441,11 +444,8 @@ function PatientRecords({
       return;
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const selectedDate = new Date(`${followUpDate}T00:00:00`);
-    if (selectedDate < today) {
-      setFollowUpSaveMessages((previous) => ({ ...previous, [visit.id]: "Follow-up date cannot be in the past." }));
+    if (!validateRescheduleDate(followUpDate, clinicCalendarDate())) {
+      setFollowUpSaveMessages((previous) => ({ ...previous, [visit.id]: "Choose a valid review date today or in the future." }));
       return;
     }
 
@@ -461,9 +461,11 @@ function PatientRecords({
         },
         body: JSON.stringify({ followUpDate, followUpNotes }),
       });
-      if (!response.ok) {
-        const responseText = await response.text();
-        throw new Error(responseText || `Unable to save follow-up (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(followUpActionError(response.status, "schedule"));
+      const created: unknown = await response.json();
+      if (!isPatientFollowUp(created) || created.visitId !== visit.id || created.patientId !== visit.patientId
+        || created.status !== "SCHEDULED" || created.followUpDate !== followUpDate || (created.followUpNotes ?? "").trim() !== followUpNotes) {
+        throw new Error("The server did not confirm the expected follow-up. Refresh Patient Records before retrying.");
       }
 
       setFollowUpSaveMessages((previous) => ({ ...previous, [visit.id]: "Follow-up scheduled successfully." }));
@@ -476,7 +478,7 @@ function PatientRecords({
     } catch (cause) {
       setFollowUpSaveMessages((previous) => ({
         ...previous,
-        [visit.id]: cause instanceof Error ? cause.message : "Unable to save the follow-up.",
+        [visit.id]: cause instanceof TypeError || cause instanceof SyntaxError ? "The change was not confirmed. Refresh Patient Records before retrying." : cause instanceof Error ? cause.message : "Unable to confirm the follow-up. Refresh before retrying.",
       }));
     } finally {
       setSavingFollowUpVisitId(null);

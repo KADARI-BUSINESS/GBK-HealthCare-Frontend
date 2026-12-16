@@ -23,7 +23,7 @@ export type NursingIntake = {
   nurseStaffId: number; nurseName: string; handoffAt: string;
 };
 // History uses the legacy visit temperature in Fahrenheit under the API field temperatureC.
-export type HistoricalVisit = { visitId: number; visitDate: string | null; chiefComplaints: string | null; presentIllness: string | null; generalExamination: string | null; heartExamination: string | null; lungsExamination: string | null; abdomenExamination: string | null; diagnosis: string | null; treatmentPlan: string | null; temperatureC: number | null; pulseRate: number | null; oxygenSaturation: number | null; bpSystolic: number | null; bpDiastolic: number | null };
+export type HistoricalVisit = { visitId: number; visitNumber?: number | null; visitDate: string | null; chiefComplaints: string | null; presentIllness: string | null; generalExamination: string | null; heartExamination: string | null; lungsExamination: string | null; abdomenExamination: string | null; diagnosis: string | null; treatmentPlan: string | null; temperatureC: number | null; pulseRate: number | null; oxygenSaturation: number | null; bpSystolic: number | null; bpDiastolic: number | null };
 export type ConsultationAddendum = { id: number; patientVisitId: number; doctorId: number; text: string; createdAt: string };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

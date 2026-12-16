@@ -7,7 +7,7 @@ function readableStatus(value: string) {
   return value.toLowerCase().replace(/_/g, " ").replace(/^./, character => character.toUpperCase());
 }
 
-export default function VisitClinicalHistory({ visit }: { visit: PatientVisit }) {
+export default function VisitClinicalHistory({ visit, section = "all" }: { visit: PatientVisit; section?: "all" | "nursing" | "orders" }) {
   const history = visit.clinicalHistory;
   const intake = history?.nursingIntake;
   const vitals = recordedVisitVitals(visit);
@@ -29,7 +29,7 @@ export default function VisitClinicalHistory({ visit }: { visit: PatientVisit })
   const recordingTime = intake?.recordedAt.split("T")[1]?.slice(0, 5);
 
   return <div className="visit-clinical-history">
-    <section aria-label="Recorded Vital Signs">
+    {section !== "orders" && <><section aria-label="Recorded Vital Signs">
       <h4>Recorded Vital Signs</h4>
       {intake && <p className="visit-vitals-meta">Nursing handoff · Revision {intake.revision}
         {recordingDate && ` · ${recordingDate}`}{recordingTime && ` at ${recordingTime} IST`}
@@ -41,8 +41,7 @@ export default function VisitClinicalHistory({ visit }: { visit: PatientVisit })
           <dd>{card.value == null ? <span className="visit-vitals-meta">Not recorded</span> : <>{card.value} <small>{card.unit}</small></>}</dd>
         </div>)}</dl>}
     </section>
-    {history && <>
-      <section aria-label="Consultation and nursing">
+    {history && <section aria-label="Consultation and nursing">
         <h4>Consultation and nursing</h4>
         <dl className="clinical-detail-grid">
           <div><dt>Patient-reported complaint</dt><dd>{history.patientReportedComplaints || "Not recorded"}</dd></div>
@@ -57,8 +56,12 @@ export default function VisitClinicalHistory({ visit }: { visit: PatientVisit })
           </>}
         </dl>
         {!intake && <p className="visit-vitals-meta">No signed nursing intake on file for this visit.</p>}
-      </section>
-      {history.prescriptions.length > 0 && <section>
+      </section>}
+    </>}
+    {section !== "nursing" && <>
+      {!history && <p className="visit-vitals-meta">Prescription and investigation history unavailable for this visit.</p>}
+      {history && history.prescriptions.length === 0 && history.investigations.length === 0 && <p className="visit-vitals-meta">No signed prescriptions or investigations recorded in this visit history.</p>}
+      {history && history.prescriptions.length > 0 && <section>
         <h4>Signed prescriptions</h4>
         {history.prescriptions.map(prescription => <details key={prescription.id}>
           <summary>Revision {prescription.revision}{prescription.signedAt && ` · ${formatClinicDate(prescription.signedAt)}`}</summary>
@@ -71,7 +74,7 @@ export default function VisitClinicalHistory({ visit }: { visit: PatientVisit })
           </li>)}</ul>
         </details>)}
       </section>}
-      {history.investigations.length > 0 && <section>
+      {history && history.investigations.length > 0 && <section>
         <h4>Investigations</h4>
         <ul>{history.investigations.map(order => <li key={order.id}><strong>{order.name}</strong> · {readableStatus(order.type)} · {readableStatus(order.status)}{order.indication && <p>{order.indication}</p>}</li>)}</ul>
       </section>}
