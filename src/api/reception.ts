@@ -30,6 +30,22 @@ export type ReceptionDirectoryPage = {
 };
 
 export type ReceptionDoctor = { doctorId: number; fullName: string; specialization: string | null };
+export const receptionVisitStages = {
+  NURSING_WAITING: "Waiting for nursing",
+  NURSING_CLAIMED: "Nursing intake claimed",
+  DOCTOR_WAITING: "Waiting for doctor",
+  CONSULTATION: "Consultation in progress or on hold",
+  CHECKOUT: "Pending checkout",
+  REVIEW_REQUIRED: "Needs administrator review",
+} as const;
+export type ReceptionVisitStage = keyof typeof receptionVisitStages;
+export type ReceptionCheckInPreview = {
+  patientId: number;
+  doctorId: number;
+  doctorAvailable: boolean;
+  latestVisitDate: string | null;
+  unfinishedVisits: { visitId: number; visitNumber: number | null; visitDate: string | null; stage: ReceptionVisitStage }[];
+};
 export type ReceptionFollowUp = { followUpId: number; followUpDate: string };
 export type ReceptionFollowUpLifecycle = { followUpId:number; patientId:number; patientName:string; originalVisitId:number; checkedInVisitId:number|null; assignedDoctorId:number|null; assignedDoctorName:string|null; followUpDate:string; status:string; checkedInAt:string|null; startedAt:string|null; completedAt:string|null; cancelledAt:string|null; cancellationReason:string|null; missedAt:string|null; missedReason:string|null };
 export type ReceptionQueueSummary = { waitingForNursing: number; emergencyWaiting: number };
@@ -94,8 +110,21 @@ export const searchReceptionPatients = (query: string) =>
 export const getReceptionPatientDirectory = (filters: ReceptionDirectoryQuery, signal?: AbortSignal) =>
   request<ReceptionDirectoryPage>(`/api/reception/patients/directory?${receptionDirectoryQueryString(filters)}`, { signal });
 export const getReceptionDoctors = () => request<ReceptionDoctor[]>("/api/reception/doctors");
-export const getScheduledFollowUps = (patientId: number) =>
-  request<ReceptionFollowUp[]>(`/api/reception/patients/${patientId}/scheduled-follow-ups`);
+export const getScheduledFollowUps = (patientId: number, signal?: AbortSignal) =>
+  request<ReceptionFollowUp[]>(`/api/reception/patients/${patientId}/scheduled-follow-ups`, { signal });
+
+export async function getReceptionCheckInPreview(patientId: number, doctorId: number, signal?: AbortSignal) {
+  const preview = await request<ReceptionCheckInPreview>(`/api/reception/patients/${patientId}/check-in-preview?doctorId=${doctorId}`, { signal });
+  // Reject incomplete or mismatched data rather than showing false eligibility.
+  if (!preview || preview.patientId !== patientId || preview.doctorId !== doctorId
+      || typeof preview.doctorAvailable !== "boolean" || !Array.isArray(preview.unfinishedVisits)
+      || (preview.latestVisitDate !== null && typeof preview.latestVisitDate !== "string")
+      || preview.unfinishedVisits.some(visit => !visit || !Number.isSafeInteger(visit.visitId)
+        || visit.visitId <= 0 || !Object.prototype.hasOwnProperty.call(receptionVisitStages, visit.stage))) {
+    throw new Error("The server did not confirm visit availability.");
+  }
+  return preview;
+}
 export const getReceptionQueueSummary = () => request<ReceptionQueueSummary>("/api/reception/queue-summary");
 export const getReceptionFollowUps = (status?:string, signal?: AbortSignal) => request<ReceptionFollowUpLifecycle[]>(`/api/reception/follow-ups${status?`?status=${encodeURIComponent(status)}`:""}`, { signal });
 export const cancelReceptionFollowUp = (id:number,reason:string) => request<ReceptionFollowUpLifecycle>(`/api/reception/follow-ups/${id}/cancel`,{method:"PUT",body:JSON.stringify({reason})});

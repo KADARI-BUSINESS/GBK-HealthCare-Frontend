@@ -179,3 +179,26 @@ dialog.reception-signature-drawer::backdrop { background: rgb(23 19 41 / 38%); }
  .reception-signature-drawer .reception-emergency-toggle input { appearance:auto; width:22px; flex-basis:22px; }
  .reception-signature-drawer .reception-emergency-toggle input::before { display:none; }
 }
+
+/* Reception phase 5 — operational preview and optional scheduled appointment. */
+.reception-workspace .reception-visit-context:not(:empty) {
+  display:grid; gap:8px; padding:12px; min-width:0; border:1px solid #ddd8ed;
+  border-radius:10px; background:#f7f5fe; color:#31274b; overflow-wrap:anywhere;
+}
+.reception-workspace .reception-visit-context[data-blocked="true"] {
+  background:#fffbeb; border-color:#e7c77f; color:#67440d;
+}
+.reception-workspace .reception-visit-context p { margin:0; font-size:13px; line-height:1.5; }
+.reception-workspace .reception-context-heading { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+.reception-workspace .reception-visit-context button { min-height:40px; white-space:normal; justify-self:start; }
+.reception-workspace .reception-existing-visits { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.reception-workspace .reception-existing-visits li {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:9px;
+  border:1px solid #e6d8b5; border-radius:8px; background:#fff;
+}
+.reception-workspace .reception-existing-visits li > div { display:grid; flex:1 1 150px; min-width:0; gap:4px; }
+.reception-workspace .reception-existing-visits li small { font-size:12px; color:#64748b; }
+.reception-workspace .reception-existing-visits li span { font-size:13px; color:#67440d; font-weight:600; }
+@media (max-width: 420px) {
+  .reception-workspace .reception-existing-visits li > button { width:100%; }
+}

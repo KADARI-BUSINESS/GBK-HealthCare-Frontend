@@ -148,6 +148,10 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
   async function openTask(event: MouseEvent<HTMLElement>, next: StaffTask, visitId?: number, startIntake = false) {
     if (event.currentTarget.tagName === "A" && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     event.preventDefault();
+    return navigateTask(next, visitId, startIntake);
+  }
+
+  async function navigateTask(next: StaffTask, visitId?: number, startIntake = false) {
     const nextVisitId = (next === "opd-queue" || next === "billing") && typeof visitId === "number" && Number.isSafeInteger(visitId) && visitId > 0 ? visitId : undefined;
     const changesWorkspace = next !== task || nextVisitId !== targetVisitId;
     if (resolveStaffTask(next, profile.roles) !== next || restoringIndex.current !== null
@@ -267,6 +271,8 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
           {hasReception && <ReceptionWorkspace staffId={profile.staffId} view={isReceptionTask(task) ? task : null}
             leaveGuardRef={receptionGuard} fallbackFocus={title}
             openNewPatientRef={openNewPatient} onCheckInConfirmed={onCheckInConfirmed}
+            canOpenNursing={profile.roles.includes("NURSE")} canOpenBilling={profile.roles.includes("CHECKOUT")}
+            onOpenExisting={(target) => { void navigateTask(target.task, target.visitId); }}
             onContinueToVitals={profile.roles.includes("NURSE") ? (event, visitId) => openTask(event, "opd-queue", visitId) : undefined} />}
           {task === "opd-queue" && <OpdQueueWorkspace key={targetVisitId ?? "queue"} roles={profile.roles} staffId={profile.staffId}
             leaveGuard={nursingGuard} targetVisitId={targetVisitId} onNavigate={openTask}

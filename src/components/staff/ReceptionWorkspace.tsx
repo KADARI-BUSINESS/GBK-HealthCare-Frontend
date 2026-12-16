@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent, MouseEvent, RefObject } from "react";
-import ReceptionCheckInDrawer, { type CheckInPatient } from "./ReceptionCheckInDrawer";
+import ReceptionCheckInDrawer, { type CheckInPatient, type ReceptionExistingTarget } from "./ReceptionCheckInDrawer";
 import { followUpActions, receptionClinicDate as today } from "./receptionFollowUpRules";
 import ReceptionRecentCheckIns from "./ReceptionRecentCheckIns";
 import { createReceptionQueueRefresh } from "./receptionQueueRefresh";
@@ -45,7 +45,10 @@ function ReceptionIcon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 
-function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onContinueToVitals, openNewPatientRef, onCheckInConfirmed }: {
+function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onContinueToVitals, onOpenExisting, canOpenNursing, canOpenBilling, openNewPatientRef, onCheckInConfirmed }: {
+  canOpenNursing: boolean;
+  canOpenBilling: boolean;
+  onOpenExisting: (target: ReceptionExistingTarget) => void;
   staffId: number;
   onContinueToVitals?: (event: MouseEvent<HTMLAnchorElement>, visitId: number) => void;
   view: ReceptionTask | null;
@@ -86,6 +89,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     trigger: HTMLElement;
     sourceFollowUp?: { followUpId: number; assignedDoctorId: number | null };
   } | null>(null);
+  const pendingExisting = useRef<ReceptionExistingTarget | null>(null);
   const [loading, setLoading] = useState(true);
   const [doctorLoadRevision, setDoctorLoadRevision] = useState(0);
   const needsDoctors = Boolean(view || checkIn);
@@ -155,6 +159,14 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     return () => { leaveGuardRef.current = null; };
   }, [checkIn, leaveGuardRef]);
 
+  // Wait for the drawer to unmount and its existing leave guard to be released.
+  useEffect(() => {
+    if (checkIn || !pendingExisting.current) return;
+    const target = pendingExisting.current;
+    pendingExisting.current = null;
+    onOpenExisting(target);
+  }, [checkIn, onOpenExisting]);
+
   function openFollowUpCheckIn(row: ReceptionFollowUpLifecycle, trigger: HTMLElement) {
     if (!followUpActions(row, today()).canCheckIn) return;
     setCheckIn({
@@ -188,7 +200,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     setSearch(value);
     setPatientSearch({ status: "idle" });
     const query = value.trim();
-    if (/^\\d{5,}$/.test(query) || (!/^\\d+$/.test(query) && query.length >= 3)) {
+    if (/^\d{5,}$/.test(query) || (!/^\d+$/.test(query) && query.length >= 3)) {
       searchWork.current.timer = window.setTimeout(() => void submitSearch(undefined, value), 450);
     }
   }
@@ -243,7 +255,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     : patientSearch.status === "ready" ? "No matching patients. Check the search details or select New patient." : "";
   const successNotice = success && <div className="reception-success reception-premium-success">
     <strong>Check-in complete</strong>
-    <span>{success.patientName} · Visit #{success.visitNumber} · {success.assignedDoctorName}</span>
+    <span>{success.patientName} · Visit #{success.visitNumber} · Visit ID {success.visitId} · {success.assignedDoctorName}</span>
     <small>At check-in: {receptionQueueStatusLabel(success.nursingQueueStatus) || "Unavailable"}</small>
     {onContinueToVitals && Number.isSafeInteger(success.visitId) && success.visitId > 0 &&
       <a className="reception-vitals-link" href={staffTaskUrl("opd-queue").href}
@@ -333,7 +345,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
               <div>
                 <strong>{patient.fullName}</strong>
                 <span>ID {patient.patientId} · {patient.age} yrs · {patient.gender}</span>
-                <small>{patient.mobileNumber}</small>
+                <small>{patient.mobileNumber} · Registered {patient.registeredVisitDate ? new Date(patient.registeredVisitDate).toLocaleDateString("en-IN", { timeZone: "UTC" }) : "date unavailable"}</small>
               </div>
               <button type="button" className="reception-secondary-button" aria-label={`Check in ${patient.fullName}, patient ID ${patient.patientId}`}
                 onClick={(event) => setCheckIn({ patient, trigger: event.currentTarget })}>Check in</button>
@@ -368,7 +380,10 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     </div>}
     {checkIn && <ReceptionCheckInDrawer staffId={staffId} patient={checkIn.patient} sourceFollowUp={checkIn.sourceFollowUp} visitDate={today()}
       doctors={doctors} doctorsLoading={loading} doctorsError={error} onRetryDoctors={retryDoctors} preferredDoctorId={preferredDoctorId} trigger={checkIn.trigger}
-      fallbackFocus={fallbackFocus} onClose={() => setCheckIn(null)} onSuccess={completeCheckIn} />}
+      fallbackFocus={fallbackFocus} onClose={() => setCheckIn(null)} onSuccess={completeCheckIn}
+      canOpenNursing={canOpenNursing} canOpenBilling={canOpenBilling} onOpenExisting={(target) => {
+        pendingExisting.current = target; setCheckIn(null);
+      }} />}
   </section>;
 }
 

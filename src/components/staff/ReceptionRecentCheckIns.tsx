@@ -57,6 +57,7 @@ function ReceptionRecentCheckIns({ entries }: { entries: RecentCheckIn[] }) {
                       <div>
                         <strong>{name || "Name unavailable"}</strong>
                         {(patientId || demographics) && <small>{[patientId, demographics].filter(Boolean).join(" · ")}</small>}
+                        <small>Visit ID {entry.visitId}</small>
                       </div>
                     </div>
                   </th>
