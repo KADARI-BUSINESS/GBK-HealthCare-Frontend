@@ -1,5 +1,6 @@
 ﻿export type VisitNursingIntake = {
   recordId: number;
+  sharedVitalsOrigin?: import("../api/nursing").SharedVitalsOrigin | null;
   revision: number;
   recordedAt: string;
   signedAt: string | null;

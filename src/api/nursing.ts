@@ -13,6 +13,13 @@ export type NursingIntakeDraft = {
   allergies: string; medicationReconciliation: string; nursingNotes: string;
 };
 export type NursingIntake = NursingIntakeDraft & { recordId: number; queueEntryId: number; nurseStaffId: number; revision: number; bmi: number | null; recordState: string; recordedAt: string; signedAt: string | null };
+export type SharedVitalsOrigin = { recordId: number; visitId: number; nurseStaffId: number; signedAt: string };
+export type SharedNursingVitals = Omit<NursingIntakeDraft, "allergies" | "medicationReconciliation" | "nursingNotes"> & {
+  origin: SharedVitalsOrigin; bmi: number | null; allergies: string | null; medicationReconciliation: string | null;
+};
+export type SharedVitalsRequest = Pick<NursingIntakeDraft, "allergies" | "medicationReconciliation" | "nursingNotes"> & {
+  sourceRecordId: number; confirmed: boolean;
+};
 export type NursingHandoff = { doctorQueueEntryId: number; patientVisitId: number; assignedDoctorId: number; status: string; handedOffAt: string };
 
 export type NursingIntakeContext = {
@@ -53,3 +60,8 @@ export const releaseNursingClaim = (id: number) => request<NursingQueueItem>(`/q
 export const getNursingIntakes = (id: number, signal?: AbortSignal) => request<NursingIntake[]>(`/queue/${id}/intakes`, { signal });
 export const saveNursingIntake = (id: number, draft: NursingIntakeDraft) => request<NursingIntake>(`/queue/${id}/intakes`, { method: "POST", body: JSON.stringify(draft) });
 export const handoffNursingEncounter = (id: number) => request<NursingHandoff>(`/queue/${id}/handoff`, { method: "POST" });
+
+export const getSharedNursingVitals = (id: number, signal?: AbortSignal) =>
+  request<SharedNursingVitals | undefined>(`/queue/${id}/shared-vitals`, { signal });
+export const handoffSharedNursingVitals = (id: number, details: SharedVitalsRequest) =>
+  request<NursingHandoff>(`/queue/${id}/shared-vitals/handoff`, { method: "POST", body: JSON.stringify(details) });

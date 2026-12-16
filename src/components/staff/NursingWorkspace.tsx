@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   claimNursingEncounter, getNursingIntakeContext, getNursingIntakes, getNursingQueue,
   handoffNursingEncounter, NursingRequestError, releaseNursingClaim, saveNursingIntake,
+  getSharedNursingVitals, handoffSharedNursingVitals, type SharedNursingVitals,
   type NursingHandoff, type NursingIntake, type NursingIntakeContext, type NursingIntakeDraft, type NursingQueueItem,
 } from "../../api/nursing";
 import ConfirmDialog from "../common/ConfirmDialog";
@@ -138,7 +139,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const [touchedMeasurements, setTouchedMeasurements] = useState<Partial<Record<NursingMeasurementKey, boolean>>>({});
   const [temperatureUnit, setTemperatureUnit] = useState<NursingTemperatureUnit>("F");
   const [target, setTarget] = useState<NursingIntakeContext | "unavailable" | null>(null);
-  const [dialog, setDialog] = useState<"handoff" | "release" | null>(null);
+  const [dialog, setDialog] = useState<"handoff" | "shared" | "release" | null>(null);
+  const [sharedLookup, setSharedLookup] = useState<{ queueId: number; revision: number; data?: SharedNursingVitals; error?: boolean } | null>(null);
+  const [sharedRevision, setSharedRevision] = useState(0);
   const [uncertain, setUncertain] = useState<Uncertain | null>(null);
   const [busy, setBusy] = useState<Operation | null>(null);
   const [error, setError] = useState("");
@@ -165,6 +168,15 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const canEdit = Boolean(ownsActiveClaim && context?.ownedByCurrentNurse && history
     && (!latest || latest.recordState === "DRAFT"));
   const hasUnsaved = Boolean(history && !sameNursingDraft(draft, latest ? draftFromIntake(latest) : emptyNursingDraft()));
+  const sharedQueueId = canEdit && history?.length === 0 && selected && !selected.emergencyPriority
+    ? selected.queueEntryId : null;
+  const sharedResult = sharedLookup?.queueId === sharedQueueId && sharedLookup?.revision === sharedRevision ? sharedLookup : null;
+  const shared = sharedResult?.data;
+  const hasEditedMeasurements = Object.keys(rawMeasurements).length > 0
+    || [...vitals, height].some(([key]) => draft[key] !== null)
+    || draft.temperatureC !== null;
+  const canShare = Boolean(shared && canEdit && !hasEditedMeasurements && !hasInvalidMeasurementInput
+    && selected?.assignedDoctorId != null && history?.length === 0);
   const doctorOptions = [...new Map(queue.filter((item) => item.assignedDoctorId !== null)
     .map((item) => [String(item.assignedDoctorId), item.assignedDoctorName] as const))]
     .map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -172,6 +184,31 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     search: queueSearch, priority: priorityFilter, assignedDoctor: doctorFilter,
   });
   useClinicalDraftGuard(hasUnsaved || hasInvalidMeasurementInput || uncertain !== null, busy !== null || dialog !== null, leaveGuard);
+
+  useEffect(() => {
+    if (sharedQueueId === null) return;
+    const controller = new AbortController();
+    void getSharedNursingVitals(sharedQueueId, controller.signal).then(data => {
+      if (controller.signal.aborted) return;
+      if (data && (!Number.isSafeInteger(data.origin?.recordId) || data.origin.recordId <= 0
+          || !Number.isSafeInteger(data.origin.visitId) || data.origin.visitId <= 0
+          || !Number.isSafeInteger(data.origin.nurseStaffId) || data.origin.nurseStaffId <= 0
+          || typeof data.origin.signedAt !== "string"
+          || !["bpSystolic", "bpDiastolic", "pulseRate", "temperatureC", "respiratoryRate",
+            "oxygenSaturation", "heightCm", "weightKg", "bmi"].every(key => {
+              const value = data[key as keyof SharedNursingVitals];
+              return value === null || typeof value === "number" && Number.isFinite(value);
+            })
+          || (data.allergies != null && typeof data.allergies !== "string")
+          || (data.medicationReconciliation != null && typeof data.medicationReconciliation !== "string"))) {
+        throw new Error("Shared nursing measurements could not be verified.");
+      }
+      setSharedLookup({ queueId: sharedQueueId, revision: sharedRevision, data });
+    }).catch(() => {
+      if (!controller.signal.aborted) setSharedLookup({ queueId: sharedQueueId, revision: sharedRevision, error: true });
+    });
+    return () => controller.abort();
+  }, [sharedQueueId, sharedRevision]);
 
   useEffect(() => {
     mounted.current = true;
@@ -242,6 +279,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   }
 
   function clearSelected() {
+    setSharedLookup(null);
     setSelected(null);
     setContext(null);
     setHistory(null);
@@ -273,6 +311,8 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
 
   async function openClaimed(item: NursingQueueItem, checked?: NursingIntakeContext) {
     if (!mounted.current) return;
+    setSharedLookup(null);
+    setSharedRevision(value => value + 1);
     setSelected(item);
     setContext(null);
     setHistory(null);
@@ -375,6 +415,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   }
 
   async function refresh() {
+    setSharedRevision(value => value + 1);
     if (!start(uncertain ? "reconcile" : "refresh")) return;
     try {
       if (uncertain) {
@@ -529,6 +570,36 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     } finally {
       finish();
     }
+  }
+
+  async function commitShared() {
+    if (!selected || !shared || !canShare || uncertain || !start("handoff")) return;
+    const item = selected;
+    const action = { kind: "handoff" as const, item };
+    try {
+      const receipt = await handoffSharedNursingVitals(item.queueEntryId, {
+        sourceRecordId: shared.origin.recordId, confirmed: true,
+        allergies: draft.allergies, medicationReconciliation: draft.medicationReconciliation,
+        nursingNotes: draft.nursingNotes,
+      });
+      if (!confirmedHandoff(receipt, item)) throw new Error("The Doctor handoff response could not be verified.");
+      if (mounted.current) await completeHandoff(item);
+    } catch (cause) {
+      if (!mounted.current) return;
+      if (!rejected(cause)) {
+        setDialog(null);
+        await recover(action);
+      } else {
+        setDialog(null);
+        if (lostAccess(cause)) {
+          clearSelected();
+          if (targetVisitId === item.patientVisitId) setTarget("unavailable");
+        }
+        setSharedRevision(value => value + 1);
+        setError(errorMessage(cause, "Could not reuse these vitals. Review status or record fresh vitals."));
+        await refreshQueue().catch(() => undefined);
+      }
+    } finally { finish(); }
   }
 
   async function completeHandoff(item: NursingQueueItem) {
@@ -863,10 +934,51 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                   <div className="nursing-clinical-scroll">
                     {!canEdit && <p className="workspace-draft-state" role="status">Editing is unavailable until the active claim is verified.</p>}
                     {draft.allergies.trim() && <p className="nursing-allergy-alert"><strong>Allergies</strong> {draft.allergies}</p>}
+                    {sharedQueueId !== null && (shared || sharedResult?.error) && <section className="nursing-shared-vitals" aria-label="Shared nursing vital signs">
+                      {shared ? <>
+                        <div className="nursing-shared-heading">
+                          <div><h4>Existing nursing measurements</h4><p>Same clinic attendance · Original visit #{shared.origin.visitId}</p>
+                            <p>Original intake signed {formatClinicCheckIn(shared.origin.signedAt)} · Staff #{shared.origin.nurseStaffId}</p></div>
+                          <button type="button" disabled={blocked} onClick={() => setSharedRevision(value => value + 1)}>Refresh vitals</button>
+                        </div>
+                        <dl className="nursing-shared-grid">
+                          {[
+                            ["Blood pressure", shared.bpSystolic == null && shared.bpDiastolic == null ? null : `${shared.bpSystolic ?? "—"}/${shared.bpDiastolic ?? "—"} mmHg`],
+                            ["Pulse", shared.pulseRate == null ? null : `${shared.pulseRate} bpm`],
+                            ["Temperature", shared.temperatureC == null ? null : `${(shared.temperatureC * 1.8 + 32).toFixed(1)} °F`],
+                            ["SpO₂", shared.oxygenSaturation == null ? null : `${shared.oxygenSaturation}%`],
+                            ["Respiratory rate", shared.respiratoryRate == null ? null : `${shared.respiratoryRate} breaths/min`],
+                            ["Height", shared.heightCm == null ? null : `${shared.heightCm} cm`],
+                            ["Weight", shared.weightKg == null ? null : `${shared.weightKg} kg`],
+                            ["BMI", shared.bmi == null ? null : `${shared.bmi} kg/m²`],
+                          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "Not recorded"}</dd></div>)}
+                        </dl>
+                        {(shared.allergies || shared.medicationReconciliation) && <div className="nursing-shared-notes">
+                          <p><strong>Previously documented allergies:</strong> {shared.allergies || "Not recorded"}</p>
+                          <p><strong>Previously documented medications:</strong> {shared.medicationReconciliation || "Not recorded"}</p>
+                          <p>Review these statements. Existing text will be retained unless you enter updated information under Additional clinical notes.</p>
+                        </div>}
+                        <p>Reuse only after reviewing the patient's current condition and measurement time. Enter fresh measurements below if needed; prior nursing notes will not be copied.</p>
+                        <div className="nursing-shared-actions">
+                          <button type="button" disabled={blocked} onClick={() => {
+                            form.current?.querySelector<HTMLInputElement>("[name=bpSystolic]")?.focus();
+                          }}>Record fresh vitals</button>
+                          <button type="button" className="nursing-shared-primary" disabled={blocked || !canShare}
+                            onClick={() => { setError(""); setDialog("shared"); }}>Use existing vitals &amp; send to Doctor</button>
+                        </div>
+                        {hasEditedMeasurements && <p role="status">You have started recording fresh measurements. Continue with the regular intake workflow.</p>}
+                      </> : <><p role="status">Shared measurements could not be checked. You can still record fresh vitals.</p>
+                        <button type="button" disabled={blocked} onClick={() => setSharedRevision(value => value + 1)}>Retry shared vitals</button></>}
+                    </section>}
                     <div className="nursing-clinical-grid">
                       <fieldset className="nursing-intake-fields" aria-label="Clinical measurements and notes" disabled={blocked || !canEdit}>
                         <div className="nursing-vitals">
                           <h4>Vital signs</h4><p className="nursing-vitals-caption">Record measured values. Leave unmeasured values blank.</p>
+                          {sharedQueueId !== null && !shared && !sharedResult?.error && !hasEditedMeasurements
+                            && <button type="button" className="nursing-check-shared" disabled={!sharedResult}
+                              onClick={() => setSharedRevision(value => value + 1)}>
+                              {sharedResult ? "Check for shared vitals" : "Checking shared vitals…"}
+                            </button>}
                           <div className="nursing-vitals-grid">
                             <div className="nursing-bp-group" role="group" aria-label="Blood pressure">
                               <h5>Blood pressure <span>mmHg</span></h5><div className="nursing-bp-pair">{vitals.slice(0, 2).map(vitalInput)}</div>
@@ -918,16 +1030,18 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
       </div>
       <ConfirmDialog
         open={dialog !== null && Boolean(selected)}
-        title={dialog === "handoff" ? "Send to the assigned Doctor?" : "Release nursing claim?"}
-        description={dialog === "handoff"
+        title={dialog === "shared" ? "Use existing vitals and send to Doctor?" : dialog === "handoff" ? "Send to the assigned Doctor?" : "Release nursing claim?"}
+        description={dialog === "shared"
+          ? "Confirm that the original measurements are suitable for this consultation and that allergies and medications have been reviewed. The original signed intake remains unchanged. This closes nursing intake for this visit."
+          : dialog === "handoff"
           ? "This saves any unsaved intake and sends the visit to the assigned Doctor. Nursing intake closes after handoff."
           : "This returns the encounter to the shared nursing queue. Saved intake revisions remain available to the next nurse."}
-        eyebrow={dialog === "handoff" ? "NURSING HANDOFF" : "CLAIM MANAGEMENT"}
-        variant={dialog === "handoff" ? "confirmation" : "warning"}
-        icon={dialog === "handoff" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        eyebrow={dialog !== "release" ? "NURSING HANDOFF" : "CLAIM MANAGEMENT"}
+        variant={dialog !== "release" ? "confirmation" : "warning"}
+        icon={dialog !== "release" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 12h15" /><path d="m13 5 7 7-7 7" />
         </svg> : undefined}
-        illustration={dialog === "handoff" ? <img src="/illustrations/nursing-handoff-doctor.webp" alt="" /> : undefined}
+        illustration={dialog !== "release" ? <img src="/illustrations/nursing-handoff-doctor.webp" alt="" /> : undefined}
         details={selected ? [
           { label: "Patient", value: selected.patientName, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="8" r="3.3" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
@@ -935,20 +1049,20 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
           { label: "Visit ID", value: `#${selected.patientVisitId}`, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5h6M9 10h6M9 14h6" />
           </svg> },
-          ...(dialog === "handoff" ? [{ label: "Assigned doctor", value: selected.assignedDoctorName, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          ...(dialog !== "release" ? [{ label: "Assigned doctor", value: selected.assignedDoctorName, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 11l2 2 3.5-4" />
           </svg> }] : []),
         ] : []}
-        cancelLabel={dialog === "handoff" ? "Cancel" : "Keep claim"}
-        confirmLabel={dialog === "handoff" ? "Confirm send to Doctor" : "Release claim"}
-        confirmIcon={dialog === "handoff" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        cancelLabel={dialog !== "release" ? "Cancel" : "Keep claim"}
+        confirmLabel={dialog !== "release" ? "Confirm send to Doctor" : "Release claim"}
+        confirmIcon={dialog !== "release" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 12h15" /><path d="m13 5 7 7-7 7" />
         </svg> : undefined}
         error={error || undefined}
         busy={busy !== null}
-        busyLabel={dialog === "handoff" ? "Saving and sending…" : "Releasing claim…"}
+        busyLabel={dialog !== "release" ? "Saving and sending…" : "Releasing claim…"}
         onCancel={() => { setDialog(null); setError(""); }}
-        onConfirm={() => { if (dialog === "handoff") void commit(true); else void release(); }}
+        onConfirm={() => { if (dialog === "shared") void commitShared(); else if (dialog === "handoff") void commit(true); else void release(); }}
       />
     </section>
   );

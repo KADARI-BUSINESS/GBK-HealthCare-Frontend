@@ -99,9 +99,15 @@ function ConsultationVitals({ intake }: { intake: NursingIntake["intake"] | unde
     ["Respiratory rate", withUnit(intake?.respiratoryRate, "breaths/min")],
     ["Weight", withUnit(intake?.weightKg, "kg")],
   ];
-  return <dl className="doctor-opd-vitals" aria-label="Nursing vital signs; dash means not recorded">
+  const origin = intake?.sharedVitalsOrigin;
+  return <>
+    {origin && <p className="doctor-opd-nurse-meta" role="note">
+      <strong>Shared nursing vitals</strong> · Original visit #{origin.visitId} · Original intake signed {formatClinicCheckIn(origin.signedAt)}
+      {" · Staff #"}{origin.nurseStaffId}. Not newly measured at this handoff.
+    </p>}
+    <dl className="doctor-opd-vitals" aria-label="Nursing vital signs; dash means not recorded">
     {measurements.map(([label, value], index) => <div key={label}><ConsultationIcon name={["bp", "heart", "temp", "lungs", "air", "weight"][index]} /><div className="doctor-vital-text"><dt>{label}</dt><dd>{value === "Not recorded" ? <span aria-label="Not recorded" title="Not recorded">—</span> : value}</dd></div></div>)}
-  </dl>;
+  </dl></>;
 }
 
 const workspaceSections = { record: "Consultation", context: "Nursing & history" } as const;
@@ -981,6 +987,10 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                     <h3><ConsultationIcon name="exam" />Nursing handoff</h3>
                     {intake ? <>
                       <p>{intake.nurseName} &middot; {formatClinicCheckIn(intake.handoffAt)}</p>
+                      {intake.intake.sharedVitalsOrigin && <p className="doctor-opd-nurse-meta">
+                        Shared from visit #{intake.intake.sharedVitalsOrigin.visitId} · Original signed intake {formatClinicCheckIn(intake.intake.sharedVitalsOrigin.signedAt)}
+                        {" · Staff #"}{intake.intake.sharedVitalsOrigin.nurseStaffId}
+                      </p>}
                       <p>{intake.intake.nursingNotes?.trim() || "No nursing notes recorded."}</p>
                       <div className="doctor-premium-allergies"><h3><ConsultationIcon name="shield" />Allergies</h3><p>{display(intake.intake.allergies)}</p></div>
                     </> : <p>{busy ? "Loading nursing handoff..." : "Nursing handoff unavailable."}</p>}

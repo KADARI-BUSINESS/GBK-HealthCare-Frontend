@@ -44,6 +44,7 @@ export type ReceptionCheckInPreview = {
   doctorId: number;
   doctorAvailable: boolean;
   latestVisitDate: string | null;
+  openAttendances?: { attendanceRootVisitId: number; activeVisitId: number; visitNumber: number | null; doctorName: string }[];
   unfinishedVisits: { visitId: number; visitNumber: number | null; visitDate: string | null; stage: ReceptionVisitStage }[];
 };
 export type ReceptionFollowUp = { followUpId: number; followUpDate: string };
@@ -64,6 +65,7 @@ export type CheckInPayload = {
   patientId?: number;
   newPatient?: NewPatientDraft;
   followUpId?: number;
+  attendanceRootVisitId?: number;
   patientReportedComplaints?: string;
   emergencyPriority: boolean;
   emergencyNote?: string;
@@ -122,6 +124,12 @@ export async function getReceptionCheckInPreview(patientId: number, doctorId: nu
       || preview.unfinishedVisits.some(visit => !visit || !Number.isSafeInteger(visit.visitId)
         || visit.visitId <= 0 || !Object.prototype.hasOwnProperty.call(receptionVisitStages, visit.stage))) {
     throw new Error("The server did not confirm visit availability.");
+  }
+  if (preview.openAttendances !== undefined && (!Array.isArray(preview.openAttendances)
+      || preview.openAttendances.some(item => !item || !Number.isSafeInteger(item.attendanceRootVisitId)
+        || item.attendanceRootVisitId <= 0 || !Number.isSafeInteger(item.activeVisitId)
+        || item.activeVisitId <= 0 || typeof item.doctorName !== "string"))) {
+    throw new Error("The server did not confirm clinic attendance availability.");
   }
   return preview;
 }

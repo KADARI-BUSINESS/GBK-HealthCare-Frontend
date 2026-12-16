@@ -202,3 +202,17 @@ dialog.reception-signature-drawer::backdrop { background: rgb(23 19 41 / 38%); }
 @media (max-width: 420px) {
   .reception-workspace .reception-existing-visits li > button { width:100%; }
 }
+
+/* Phase 5.1: explicit clinic attendance selection. */
+.reception-attendance-choice {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #d9d1ee;
+  background: #f7f5fc;
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.reception-attendance-choice p { margin: 0; color: #51465f; font-size: .82rem; line-height: 1.5; }
+.reception-attendance-choice label { min-width: 0; }
+.reception-attendance-choice select { width: 100%; min-width: 0; }

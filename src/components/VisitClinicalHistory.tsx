@@ -1,5 +1,6 @@
 import type { PatientVisit } from "./PatientHistoryWorkspace";
 import { recordedVisitVitals } from "./visitHistoryData";
+import { formatClinicCheckIn } from "./staff/queueTime";
 import { formatClinicDate } from "./common/clinicCalendarDate";
 import "./VisitClinicalHistory.css";
 
@@ -34,6 +35,10 @@ export default function VisitClinicalHistory({ visit, section = "all" }: { visit
       {intake && <p className="visit-vitals-meta">Nursing handoff · Revision {intake.revision}
         {recordingDate && ` · ${recordingDate}`}{recordingTime && ` at ${recordingTime} IST`}
         {history?.nurseName && ` · ${history.nurseName}`}</p>}
+      {intake?.sharedVitalsOrigin && <p className="visit-vitals-meta">
+        Shared from original visit #{intake.sharedVitalsOrigin.visitId} · original intake signed {formatClinicCheckIn(intake.sharedVitalsOrigin.signedAt)}
+        {" · Staff #"}{intake.sharedVitalsOrigin.nurseStaffId}. Not newly measured at this handoff.
+      </p>}
       {recorded && !intake && <p className="visit-vitals-meta">Visit measurements</p>}
       {!recorded ? <p className="visit-vitals-meta">{confirmation}</p> :
         <dl className="visit-vital-card-grid">{cards.map(card => <div key={card.label}>

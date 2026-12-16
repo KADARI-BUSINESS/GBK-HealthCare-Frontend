@@ -1140,3 +1140,29 @@
   .nursing-workspace .nursing-signature-actions { justify-content:flex-start; }
   .nursing-workspace .nursing-intro { flex-wrap:wrap; }
 }
+
+/* Phase 5.1: reviewed shared-vitals snapshot, separate from fresh intake. */
+.nursing-shared-vitals {
+  display: grid; gap: 12px; min-width: 0; margin: 0 0 12px;
+  border: 1px solid #c5dfd0; border-radius: 12px; background: #f5fbf7; padding: 14px;
+}
+.nursing-shared-vitals h4, .nursing-shared-vitals p { margin: 0; }
+.nursing-shared-vitals h4 { font-size: 1rem; color: #1d6041; }
+.nursing-shared-vitals p { color: #43554b; font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
+.nursing-shared-heading, .nursing-shared-actions { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.nursing-shared-heading > div { min-width: 0; }
+.nursing-shared-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 128px),1fr)); gap: 8px; margin: 0; }
+.nursing-shared-grid > div { background: #fff; padding: 9px; border-radius: 8px; border: 1px solid #dfebe3; }
+.nursing-shared-grid dt { font-size: .77rem; color: #53635a; }
+.nursing-shared-grid dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.nursing-shared-notes { background: #fff; border: 1px solid #d9e6de; padding: 10px; border-radius: 8px; display: grid; gap: 4px; white-space: pre-wrap; }
+.nursing-workspace .nursing-shared-vitals button { padding: 9px 13px; border-radius: 8px; border: 1px solid #c9d6cf; background: #fff; color: #254e37; font-weight: 650; cursor: pointer; }
+.nursing-workspace .nursing-shared-vitals button.nursing-shared-primary { background: #6740bd; border-color: #6740bd; color: #fff; }
+.nursing-workspace .nursing-shared-vitals button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 540px) { .nursing-shared-actions > button { flex: 1 1 100%; } }
+
+.nursing-workspace .nursing-check-shared {
+  border: 0; padding: 4px 0; background: transparent; color: #6740bd;
+  font-weight: 600; font-size: .8rem; cursor: pointer; text-decoration: underline;
+}
+.nursing-workspace .nursing-check-shared:disabled { color: #6b7280; text-decoration: none; cursor: default; }

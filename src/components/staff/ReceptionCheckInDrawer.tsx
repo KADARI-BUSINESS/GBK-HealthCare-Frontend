@@ -92,6 +92,7 @@ export default function ReceptionCheckInDrawer({
   });
   const [visitType, setVisitType] = useState<VisitType>(sourceFollowUp ? "FOLLOW_UP" : "NEW");
   const [doctorId, setDoctorId] = useState<string | null>(null);
+  const [attendanceChoice, setAttendanceChoice] = useState<{ patientId: number; doctorId: number; value: string } | null>(null);
   const [followUpRevision, setFollowUpRevision] = useState(0);
   const [followUpResult, setFollowUpResult] = useState<
     { patientId: number; revision: number; items: ReceptionFollowUp[]; error: string } | null>(null);
@@ -135,7 +136,15 @@ export default function ReceptionCheckInDrawer({
   const previewLoading = Boolean(previewKey && previewResult?.key !== previewKey);
   const previewUnavailable = Boolean(previewKey && previewResult?.key === previewKey && !preview);
   const previewBlocked = Boolean(preview && (!preview.doctorAvailable || preview.unfinishedVisits.length));
-  const cannotSubmit = doctorsLoading || !selectedDoctorValid || !!duplicates.length || previewLoading || previewBlocked
+  const attendanceOptions = !isNew && visitType === "NEW" && !sourceFollowUp
+    ? preview?.openAttendances ?? [] : [];
+  const chosenAttendance = attendanceChoice?.patientId === selectedPatientId
+    && attendanceChoice?.doctorId === doctorNumber && visitType === "NEW" ? attendanceChoice?.value ?? "" : "";
+  const attendanceValid = chosenAttendance === "new"
+    || attendanceOptions.some(item => String(item.attendanceRootVisitId) === chosenAttendance);
+  // An explicit prior selection must never degrade to a new attendance after refresh.
+  const needsAttendanceChoice = !recovering && (attendanceOptions.length > 0 || Boolean(chosenAttendance && chosenAttendance !== "new"));
+  const cannotSubmit = (needsAttendanceChoice && !attendanceValid) || doctorsLoading || !selectedDoctorValid || !!duplicates.length || previewLoading || previewBlocked
     || (visitType === "FOLLOW_UP" && (!hasSelectedFollowUp || Boolean(followUpError)));
 
   useLayoutEffect(() => {
@@ -241,6 +250,7 @@ export default function ReceptionCheckInDrawer({
   function refreshDoctorSelection() {
     change();
     setDoctorId("");
+    setAttendanceChoice(null);
     setError("");
     onRetryDoctors?.();
     requestAnimationFrame(() => dialog.current?.querySelector<HTMLSelectElement>("[name=doctorId]")?.focus());
@@ -306,6 +316,7 @@ export default function ReceptionCheckInDrawer({
   function selectExistingPatient(match: ReceptionPatient) {
     change();
     setSelected(match);
+    setAttendanceChoice(null);
     setVisitType("NEW");
     setFollowUpId("");
     setFields({});
@@ -351,6 +362,8 @@ export default function ReceptionCheckInDrawer({
         encounterType: visitType, assignedDoctorId: Number(assignedDoctorId), requestKey: key,
         ...(selected ? { patientId: selected.patientId } : { newPatient: { ...draft, gender: draft.gender as NewPatientDraft["gender"], age: Number(draft.age), email: draft.email.trim() || undefined } }),
         ...(visitType === "FOLLOW_UP" ? { followUpId: Number(selectedFollowUpId) } : {}),
+        ...(visitType === "NEW" && chosenAttendance && chosenAttendance !== "new"
+          ? { attendanceRootVisitId: Number(chosenAttendance) } : {}),
         patientReportedComplaints: patientReportedComplaints.trim() || undefined,
         emergencyPriority, emergencyNote: emergencyPriority ? emergencyNote.trim() || undefined : undefined,
       }));
@@ -364,7 +377,8 @@ export default function ReceptionCheckInDrawer({
     } catch (cause) {
       const unconfirmed = attempt.hasUnconfirmedAttempt();
       setRecovering(unconfirmed);
-      if (!unconfirmed && cause instanceof ReceptionRequestError && cause.code === "UNFINISHED_VISIT") {
+      if (!unconfirmed && cause instanceof ReceptionRequestError && (cause.code === "UNFINISHED_VISIT"
+          || (chosenAttendance && chosenAttendance !== "new"))) {
         setPreviewRevision(value => value + 1);
       }
       setDoctorUnavailable(!unconfirmed && cause instanceof ReceptionRequestError
@@ -453,6 +467,7 @@ export default function ReceptionCheckInDrawer({
                       if (visitType === type) return;
                       change();
                       setVisitType(type);
+                      setAttendanceChoice(null);
                       setFollowUpId("");
                     }}>{type === "NEW" ? "New visit" : "Follow-up"}</button>)}
                   </div>
@@ -466,14 +481,14 @@ export default function ReceptionCheckInDrawer({
                         <strong>{followUps.length} scheduled {followUps.length === 1 ? "follow-up" : "follow-ups"} available</strong>
                         <p>Next listed: {operationalDate(followUps[0].followUpDate)}. Choose the scheduled appointment if applicable.</p>
                         <button type="button" className="reception-secondary-button" onClick={() => {
-                          change(); setVisitType("FOLLOW_UP"); setFollowUpId("");
+                          change(); setVisitType("FOLLOW_UP"); setFollowUpId(""); setAttendanceChoice(null);
                           requestAnimationFrame(() => dialog.current?.querySelector<HTMLSelectElement>("[name=followUpId]")?.focus());
                         }}>Choose follow-up</button>
                       </>}
                   </div>
                 )}
                 <label className="reception-field-wide"><span id={`${titleId}-doctorId-label`}>Assigned doctor <span aria-hidden="true">*</span></span>
-                  <select name="doctorId" value={assignedDoctorId} onChange={(event) => { change(); setDoctorId(event.target.value); }} required {...inputFeedback("doctorId")}>
+                  <select name="doctorId" value={assignedDoctorId} onChange={(event) => { change(); setDoctorId(event.target.value); setAttendanceChoice(null); }} required {...inputFeedback("doctorId")}>
                     <option value="">{doctorsLoading ? "Loading Doctors…" : "Select an approved Doctor"}</option>
                     {doctors.map((doctor) => <option key={doctor.doctorId} value={doctor.doctorId}>{doctor.fullName}{doctor.specialization ? ` · ${doctor.specialization}` : ""}</option>)}
                   </select>
@@ -510,6 +525,26 @@ export default function ReceptionCheckInDrawer({
                         </ul>
                       </> : preview.doctorAvailable && <p role="status">No unfinished visit found with this Doctor. Final eligibility is checked at submission.</p>}
                     </>}
+                </section>}
+                {!previewBlocked && needsAttendanceChoice && <section className="reception-field-wide reception-attendance-choice" aria-label="Clinic attendance">
+                  <strong>Clinic attendance</strong>
+                  <p>Confirm whether the patient is still here for another Doctor or has returned for a separate attendance.</p>
+                  <label>
+                    <span>Check-in type <span aria-hidden="true">*</span></span>
+                    <select name="attendance" value={chosenAttendance} required
+                      onChange={event => { if (selectedPatientId == null) return; change(); setAttendanceChoice({ patientId: selectedPatientId, doctorId: doctorNumber, value: event.target.value }); }}>
+                      <option value="">Choose attendance</option>
+                      <option value="new">Start a separate clinic attendance</option>
+                      {attendanceOptions.map(item => <option key={item.attendanceRootVisitId} value={item.attendanceRootVisitId}>
+                        Same attendance · {item.doctorName} · Visit #{item.activeVisitId}
+                      </option>)}
+                      {chosenAttendance && chosenAttendance !== "new" && !attendanceValid
+                        && <option value={chosenAttendance} disabled>Previous attendance unavailable</option>}
+                    </select>
+                  </label>
+                  {chosenAttendance && !attendanceValid ? <p role="alert">Refresh status and select an open attendance or start a separate one.</p>
+                    : chosenAttendance && chosenAttendance !== "new" ? <p>Another Doctor consultation will be created. Nursing can review eligible shared vitals.</p>
+                    : <p>Only open, explicitly selected attendances can share nursing measurements.</p>}
                 </section>}
                 {visitType === "FOLLOW_UP" && <label className="reception-field-wide"><span id={`${titleId}-followUpId-label`}>Scheduled follow-up <span aria-hidden="true">*</span></span>
                   <select name="followUpId" value={selectedFollowUpId} disabled={Boolean(sourceFollowUp)} onChange={(event) => { change(); setFollowUpId(event.target.value); }} required {...inputFeedback("followUpId")}>
