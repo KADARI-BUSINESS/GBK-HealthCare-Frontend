@@ -72,12 +72,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers },
   });
   if (!response.ok) {
-    let message = `Reception request failed (HTTP ${response.status}).`;
+    let message = response.status === 422 && path === "/api/reception/check-ins"
+      ? "Check-in was not accepted. Check whether this patient has an unfinished visit with the selected Doctor, or whether the Doctor is still available. If neither applies, contact the administrator. No new visit was confirmed."
+      : `Reception request failed (HTTP ${response.status}).`;
+    let code: string | undefined;
     try {
-      const body = await response.json() as { detail?: string; message?: string };
-      message = body.detail || body.message || message;
+      const body = await response.json() as { detail?: string; message?: string; code?: unknown };
+      if (body.code === "DOCTOR_UNAVAILABLE" || body.code === "UNFINISHED_VISIT") code = body.code;
+      const reason = [body.detail, body.message].find((value) =>
+        typeof value === "string" && value.trim() && !/^unprocessable (?:entity|content)$/i.test(value.trim()));
+      if (reason) message = reason.trim();
     } catch { /* Keep the safe status-only message. */ }
-    throw new ReceptionRequestError(response.status, message);
+    throw new ReceptionRequestError(response.status, message, code);
   }
   if (response.status === 204) return undefined as T;
   return await response.json() as T;

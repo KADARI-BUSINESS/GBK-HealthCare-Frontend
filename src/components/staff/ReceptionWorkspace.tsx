@@ -317,7 +317,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
           <div>
             <div className="reception-search-control">
               <ReceptionIcon name="search" />
-              <input id="reception-search" ref={searchInput} aria-label="Patient search" value={search} onChange={(event) => changeSearch(event.target.value)} placeholder="Patient ID, name or 10-digit mobile" maxLength={120} required />
+              <input id="reception-search" ref={searchInput} aria-label="Patient search" value={search} onChange={(event) => changeSearch(event.target.value)} placeholder="Patient ID, name or mobile" maxLength={120} required />
             </div>
             <button type="submit" disabled={patientSearch.status === "loading"}>{patientSearch.status === "loading" ? "Searching…" : "Search"}</button>
           </div>
