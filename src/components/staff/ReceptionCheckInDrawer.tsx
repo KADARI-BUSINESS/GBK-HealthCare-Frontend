@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, FormEvent, KeyboardEvent, RefObject } from "react";
 import type { CheckInDetails } from "./recentCheckInHistory";
-import { checkInReceiptSlot, createReceptionCheckInAttempt } from "../../api/receptionCheckInAttempt";
+import { checkInReceiptSlot, createReceptionCheckInAttempt, ReceptionRequestError } from "../../api/receptionCheckInAttempt";
 import {
   createReceptionCheckIn,
   getScheduledFollowUps,
@@ -88,6 +88,7 @@ export default function ReceptionCheckInDrawer({
   const [recovering, setRecovering] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [doctorUnavailable, setDoctorUnavailable] = useState(false);
   const [duplicates, setDuplicates] = useState<ReceptionPatient[]>([]);
   const defaultDoctor = doctors.find((doctor) => doctor.doctorId === sourceFollowUp?.assignedDoctorId)
     ?? doctors.find((doctor) => doctor.doctorId === preferredDoctorId) ?? doctors[0];
@@ -205,6 +206,7 @@ export default function ReceptionCheckInDrawer({
   }
 
   function change() {
+    setDoctorUnavailable(false);
     requestKey.current = crypto.randomUUID();
     setDirty(true);
     setDuplicates([]);
@@ -269,6 +271,7 @@ export default function ReceptionCheckInDrawer({
     requestInFlight.current = true;
     setSubmitting(true);
     setError("");
+    setDoctorUnavailable(false);
     const key = requestKey.current;
     try {
       if (!retrying && isNew && duplicateCheckKey.current !== key) {
@@ -297,6 +300,8 @@ export default function ReceptionCheckInDrawer({
     } catch (cause) {
       const unconfirmed = attempt.hasUnconfirmedAttempt();
       setRecovering(unconfirmed);
+      setDoctorUnavailable(!unconfirmed && cause instanceof ReceptionRequestError
+        && cause.status === 422 && cause.code === "DOCTOR_UNAVAILABLE");
       setError(cause instanceof TypeError
         ? unconfirmed ? "Connection interrupted during check-in." : "Could not reach the server. Check your connection and try again."
         : cause instanceof Error ? cause.message : "Patient check-in failed. Try again.");
@@ -450,6 +455,15 @@ export default function ReceptionCheckInDrawer({
             {recovering && <>Check-in is unconfirmed. Retry the same check-in. You can also check for a receipt after reloading this tab. If it remains unconfirmed, ask your clinic administrator to reconcile it. </>}
             {error}
           </p>}
+          {!confirmDiscard && doctorUnavailable && !recovering && onRetryDoctors && <button
+            type="button" className="reception-secondary-button" disabled={blocked || doctorsLoading}
+            onClick={() => {
+              change();
+              setDoctorId("");
+              setError("");
+              onRetryDoctors();
+              requestAnimationFrame(() => dialog.current?.querySelector<HTMLSelectElement>("[name=doctorId]")?.focus());
+            }}>Refresh Doctor list</button>}
           <div className="reception-form-actions">
             {confirmDiscard ? <>
               <button type="button" ref={keepEditing} className="reception-primary-button" disabled={closing} onClick={resumeEditing}>Keep editing</button>
