@@ -36,6 +36,13 @@ import "./DoctorOpdWorkspace.css";
 import "./DoctorExperience.css";
 
 const presentingComplaintsLimit = 1000;
+const commonComplaints = ["Fever", "Cold", "Cough", "Headache", "Diabetes follow-up", "Hypertension follow-up"] as const;
+
+function appendComplaint(current: string, complaint: string) {
+  if (current.split(/[,;\n]/).some(part => part.trim().toLowerCase() === complaint.toLowerCase())) return current;
+  const next = current.trim() ? `${current.trimEnd()}, ${complaint}` : complaint;
+  return next.length <= presentingComplaintsLimit ? next : current;
+}
 
 const blankDraft: ConsultationDraft = {
   chiefComplaints: "",
@@ -86,7 +93,7 @@ function ConsultationIcon({ name }: { name: string }) {
   return <span className="doctor-premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={consultationIconPaths[name]} /></svg></span>;
 }
 
-function ConsultationVitals({ intake }: { intake: NursingIntake["intake"] | undefined }) {
+function ConsultationVitals({ intake, compact = false }: { intake: NursingIntake["intake"] | undefined; compact?: boolean }) {
   const systolic = intake?.bpSystolic;
   const diastolic = intake?.bpDiastolic;
   const celsius = intake?.temperatureC;
@@ -101,14 +108,23 @@ function ConsultationVitals({ intake }: { intake: NursingIntake["intake"] | unde
     ["Weight", withUnit(intake?.weightKg, "kg")],
   ];
   const origin = intake?.sharedVitalsOrigin;
+  const recorded = measurements.filter(([, value]) => value !== "Not recorded");
+  const missing = measurements.filter(([, value]) => value === "Not recorded");
   return <>
     {origin && <p className="doctor-opd-nurse-meta" role="note">
       <strong>Shared nursing vitals</strong> · Original visit #{origin.visitId} · Original intake signed {formatClinicCheckIn(origin.signedAt)}
       {" · Staff #"}{origin.nurseStaffId}. Not newly measured at this handoff.
     </p>}
-    <dl className="doctor-opd-vitals" aria-label="Nursing vital signs; dash means not recorded">
+    {compact ? <section className="doctor-experience-vitals" aria-label="Nursing vital signs">
+      <div className="doctor-experience-vitals-main">
+        <strong>Vitals</strong>
+        {recorded.length ? <dl>{recorded.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          : <span>{intake ? "No measurements recorded" : "Nursing measurements unavailable"}</span>}
+      </div>
+      {intake && missing.length > 0 && <details><summary>{missing.length} not recorded</summary><p>{missing.map(([label]) => label).join(" · ")}</p></details>}
+    </section> : <dl className="doctor-opd-vitals" aria-label="Nursing vital signs; dash means not recorded">
     {measurements.map(([label, value], index) => <div key={label}><ConsultationIcon name={["bp", "heart", "temp", "lungs", "air", "weight"][index]} /><div className="doctor-vital-text"><dt>{label}</dt><dd>{value === "Not recorded" ? <span aria-label="Not recorded" title="Not recorded">—</span> : value}</dd></div></div>)}
-  </dl></>;
+  </dl>}</>;
 }
 
 const activeConsultationStatuses: DoctorOpdQueueItem["status"][] = ["CLAIMED", "IN_CONSULTATION", "ON_HOLD"];
@@ -579,11 +595,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     setFollowUpError("");
   }
 
-  function openFollowUpPlanner() {
-    requestAnimationFrame(() => {
-      document.getElementById("doctor-next-followup")?.scrollIntoView({ block: "nearest" });
-    });
-  }
+
 
   function signedFollowUpContent(inCompletion = false) {
     return <div className="next-followup-result">
@@ -785,7 +797,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
           </div>
         </header>
         <div className="doctor-opd-scroll" ref={workspaceScroll}>
-          <ConsultationVitals intake={intake?.intake} />
+          <ConsultationVitals intake={intake?.intake} compact />
           {intake?.intake.allergies?.trim() && <p className="doctor-opd-emergency-note"><strong>Allergies</strong> {intake.intake.allergies}</p>}
           {notice}
           {contextUnavailable.length > 0 && <p className="doctor-opd-error" role="alert">{contextUnavailable.join(", ")} unavailable. Reopen the encounter to retry.</p>}
@@ -809,10 +821,10 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                 </p>
               )}
               <div className="doctor-opd-columns">
-                <aside className="doctor-opd-panel doctor-patient-context" aria-label="Patient snapshot">
+                <aside className="doctor-experience-rail" aria-label="Patient context">
+                <section className="doctor-opd-panel doctor-patient-context" aria-label="Patient snapshot">
                   <div className="doctor-experience-snapshot">
                     <h3>Patient snapshot</h3>
-                    <p>Patient #{selected.patientId}</p>
                     <p>Mobile: {display(selected.patientMobile)}</p>
                   </div>
                   <div>
@@ -825,35 +837,87 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                       : !consultation && busy ? "Loading patient-reported complaints…" : "Patient-reported complaints unavailable."}</p>}
                   </div>
                   <div>
-                    <h3><ConsultationIcon name="exam" />Nursing handoff</h3>
-                    {intake ? <>
-                      <p>{intake.nurseName} &middot; {formatClinicCheckIn(intake.handoffAt)}</p>
-                      {intake.intake.sharedVitalsOrigin && <p className="doctor-opd-nurse-meta">
-                        Shared from visit #{intake.intake.sharedVitalsOrigin.visitId} · Original signed intake {formatClinicCheckIn(intake.intake.sharedVitalsOrigin.signedAt)}
-                        {" · Staff #"}{intake.intake.sharedVitalsOrigin.nurseStaffId}
-                      </p>}
-                      <p>{intake.intake.nursingNotes?.trim() || "No nursing notes recorded."}</p>
-                      <div className="doctor-premium-allergies"><h3><ConsultationIcon name="shield" />Allergies</h3><p>{display(intake.intake.allergies)}</p></div>
-                    </> : <p>{busy ? "Loading nursing handoff..." : "Nursing handoff unavailable."}</p>}
-                  </div>
-                  <button type="button" className="button-secondary" onClick={() => {
-                    requestAnimationFrame(() => {
-                      const historyPanel = document.getElementById("doctor-relevant-history");
-                      if (historyPanel instanceof HTMLDetailsElement) historyPanel.open = true;
-                      historyPanel?.querySelector("summary")?.focus({ preventScroll: true });
-                      historyPanel?.scrollIntoView({ block: "start", behavior: "auto" });
-                    });
-                  }}><ConsultationIcon name="history" />View patient history</button>
-                  <div className="doctor-simple-quick-actions">
-                    <h3><ConsultationIcon name="bolt" />Quick actions</h3>
-                    {([ ["prescriptions", "Medicines"], ["investigations", "Lab & diagnostic tests"] ] as const).map(([tab, label]) => <button key={tab} type="button" className="button-secondary" disabled={!consultation || actionPending} onClick={() => {
-                      openTreatmentSection(tab);
-                    }}><ConsultationIcon name={tab === "prescriptions" ? "pill" : "lab"} /><span className="doctor-quick-label">{label}</span> <span aria-hidden="true">→</span></button>)}
-                    <button type="button" className="button-secondary" disabled={!consultation || actionPending} onClick={openFollowUpPlanner}>
-                      <ConsultationIcon name="history" /><span className="doctor-quick-label">Next follow-up</span><span aria-hidden="true">→</span>
-                    </button>
+                    <h3><ConsultationIcon name="shield" />Allergies</h3>
+                    <p>{intake ? display(intake.intake.allergies) : busy ? "Loading allergies…" : "Allergy information unavailable."}</p>
                   </div>
                   <PatientEducationPanel compact />
+                </section>
+              <section className="doctor-experience-history" aria-label="Clinical history and nursing details">
+              <details key={selected.queueEntryId} className="doctor-opd-panel" open={Boolean(intake?.intake.nursingNotes?.trim() || intake?.intake.medicationReconciliation?.trim())}>
+                <summary>Nursing details{intake?.intake.nursingNotes?.trim() || intake?.intake.medicationReconciliation?.trim() ? " · Notes available" : ""}</summary>
+                {intake ? (
+                  <>
+                    <p className="doctor-opd-nurse-meta">
+                      {intake.nurseName} (Staff #{intake.nurseStaffId}) ·
+                      handed off {formatClinicCheckIn(intake.handoffAt)}
+                    </p>
+                    <p className="doctor-opd-nurse-meta">Height {withUnit(intake.intake.heightCm, "cm")} &middot; BMI {display(intake.intake.bmi)}</p>
+                    <div className="doctor-opd-clinical-text">
+                      <h4>Medication reconciliation</h4>
+                      <p>{display(intake.intake.medicationReconciliation)}</p>
+                      <h4>Nursing notes</h4>
+                      <p>{display(intake.intake.nursingNotes)}</p>
+                    </div>
+                  </>
+                ) : (
+                  <p role="status">{busy ? "Loading signed nursing handoff…" : "Signed nursing handoff unavailable."}</p>
+                )}
+              </details>
+              <details className="doctor-opd-panel" id="doctor-relevant-history" key={selected.queueEntryId}>
+                <summary>
+                  Previous visits{!busy && !contextUnavailable.includes("Patient history") ? ` (${history.length} shown)` : ""}
+                </summary>
+                {contextUnavailable.includes("Patient history") ? <p>Patient history unavailable.</p> : history.length === 0 ? (
+                  <p>{busy ? "Loading patient history..." : "No prior clinical history was found for this patient."}</p>
+                ) : (
+                  history.map((item) => (
+                    <details
+                      className="doctor-opd-history-item doctor-experience-history-item"
+                      key={item.visitId}
+                    >
+                      <summary><strong>{item.visitNumber != null && item.visitNumber > 0 ? `Visit #${item.visitNumber} · ` : ""}{item.visitDate ? formatClinicDate(item.visitDate) : "Prior visit"} · ID #{item.visitId}</strong></summary>
+                      {item.chiefComplaints && (
+                        <p>
+                          <b>Complaints:</b> {item.chiefComplaints}
+                        </p>
+                      )}
+                      {item.presentIllness && (
+                        <p>
+                          <b>History:</b> {item.presentIllness}
+                        </p>
+                      )}
+                      {([
+                        ["General examination", item.generalExamination],
+                        ["Heart examination", item.heartExamination],
+                        ["Lungs examination", item.lungsExamination],
+                        ["Abdominal examination", item.abdomenExamination],
+                      ] as const).map(([label, value]) => value && <p key={label}><b>{label}:</b> {value}</p>)}
+                      {item.diagnosis && (
+                        <p>
+                          <b>Diagnosis:</b> {item.diagnosis}
+                        </p>
+                      )}
+                      {item.treatmentPlan && (
+                        <p>
+                          <b>Plan:</b> {item.treatmentPlan}
+                        </p>
+                      )}
+                      {(item.temperatureC ||
+                        item.pulseRate ||
+                        item.oxygenSaturation ||
+                        item.bpSystolic) && (
+                        <p>
+                          <b>Vitals:</b> {item.temperatureC ?? "—"} &deg;F ·{" "}
+                          {item.pulseRate ?? "—"} bpm · SpO₂{" "}
+                          {item.oxygenSaturation ?? "—"}% · BP{" "}
+                          {item.bpSystolic ?? "—"}/{item.bpDiastolic ?? "—"}
+                        </p>
+                      )}
+                    </details>
+                  ))
+                )}
+              </details>
+              </section>
                 </aside>
                 <div className="doctor-opd-documentation">
               <section className="doctor-opd-panel consultation-form-panel">
@@ -916,13 +980,25 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                 ) : (
                   <form id="doctor-consultation-form" onSubmit={(event) => void saveDraft(event)}>
                     <div className="doctor-simple-record">
-                      <header className="doctor-simple-heading"><ConsultationIcon name="record" /><div><h3>Today's consultation</h3><p>Record the clinical essentials. Add further details only when needed.</p></div></header>
+                      <header className="doctor-simple-heading doctor-experience-editor-heading"><div><h3>Today's consultation</h3></div>
+                        <div className="doctor-experience-shortcuts">
+                          <button type="button" className="button-secondary" disabled={actionPending} onClick={() => openTreatmentSection("prescriptions")}><ConsultationIcon name="pill" />Medicines</button>
+                          <button type="button" className="button-secondary" disabled={actionPending} onClick={() => openTreatmentSection("investigations")}><ConsultationIcon name="lab" />Tests</button>
+                        </div>
+                      </header>
                       <div className="doctor-opd-form-grid doctor-simple-fields">
-                        {renderClinicalField(["chiefComplaints", "Patient complaints", "Symptoms or reason for today's visit"])}
-                        {reportedComplaints?.trim() && !draft.chiefComplaints.trim() && reportedComplaints.length <= presentingComplaintsLimit && <button type="button" className="doctor-copy-complaints" disabled={!canSave || actionPending} onClick={() => updateDraft("chiefComplaints", reportedComplaints)}>Use patient-reported complaints</button>}
+                        <div className="doctor-experience-complaints">
+                          {renderClinicalField(["chiefComplaints", "Chief complaints", "Symptoms or reason for today's visit"])}
+                          <div className="doctor-experience-chips" aria-label="Common complaints">
+                            {commonComplaints.map(complaint => <button key={complaint} type="button"
+                              disabled={!canSave || actionPending || appendComplaint(draft.chiefComplaints, complaint) === draft.chiefComplaints}
+                              onClick={() => setDraft(current => ({ ...current, chiefComplaints: appendComplaint(current.chiefComplaints, complaint) }))}>{complaint}</button>)}
+                          </div>
+                          {reportedComplaints?.trim() && !draft.chiefComplaints.trim() && reportedComplaints.length <= presentingComplaintsLimit && <button type="button" className="doctor-copy-complaints" disabled={!canSave || actionPending} onClick={() => updateDraft("chiefComplaints", reportedComplaints)}>Use patient-reported complaints</button>}
+                        </div>
                         {renderClinicalField(["generalExamination", "Examination findings", "Relevant findings from your examination"])}
                         {renderClinicalField(["diagnosis", "Diagnosis", "Working or confirmed diagnosis"])}
-                        {renderClinicalField(["treatmentPlan", "Treatment & advice", "Treatment plan, precautions and patient advice"])}
+                        <div className="doctor-experience-advice">{renderClinicalField(["treatmentPlan", "Treatment & advice", "Treatment plan, precautions and patient advice"])}</div>
                       </div>
                       <div id="doctor-next-followup"><NextFollowUpPlan plan={followUpPlan} onChange={updateFollowUpPlan} disabled={!canSave || actionPending} /></div>
                       <details key={selected.queueEntryId} className="doctor-simple-details">
@@ -955,85 +1031,6 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                 />
               </section>
                 </div>
-              <aside className="workspace-clinical-context doctor-experience-history" aria-label="Clinical history and nursing details">
-              <details className="doctor-opd-panel">
-                <summary>Nursing handoff</summary>
-                {intake ? (
-                  <>
-                    <p className="doctor-opd-nurse-meta">
-                      {intake.nurseName} (Staff #{intake.nurseStaffId}) ·
-                      handed off {formatClinicCheckIn(intake.handoffAt)}
-                    </p>
-                    <p className="doctor-opd-nurse-meta">Height {withUnit(intake.intake.heightCm, "cm")} &middot; BMI {display(intake.intake.bmi)}</p>
-                    <div className="doctor-opd-clinical-text">
-                      <h4>Allergies</h4>
-                      <p>{display(intake.intake.allergies)}</p>
-                      <h4>Medication reconciliation</h4>
-                      <p>{display(intake.intake.medicationReconciliation)}</p>
-                      <h4>Nursing notes</h4>
-                      <p>{display(intake.intake.nursingNotes)}</p>
-                    </div>
-                  </>
-                ) : (
-                  <p role="status">{busy ? "Loading signed nursing handoff…" : "Signed nursing handoff unavailable."}</p>
-                )}
-              </details>
-              <details className="doctor-opd-panel" id="doctor-relevant-history" open>
-                <summary>
-                  Previous visits (up to 20)
-                </summary>
-                {contextUnavailable.includes("Patient history") ? <p>Patient history unavailable.</p> : history.length === 0 ? (
-                  <p>{busy ? "Loading patient history..." : "No prior clinical history was found for this patient."}</p>
-                ) : (
-                  history.map((item) => (
-                    <details
-                      className="doctor-opd-history-item doctor-experience-history-item"
-                      key={item.visitId}
-                    >
-                      <summary><strong>{item.visitNumber != null && item.visitNumber > 0 ? `Visit #${item.visitNumber} · ` : ""}{item.visitDate ? formatClinicDate(item.visitDate) : "Prior visit"} · ID #{item.visitId}</strong></summary>
-                      {item.chiefComplaints && (
-                        <p>
-                          <b>Complaints:</b> {item.chiefComplaints}
-                        </p>
-                      )}
-                      {item.presentIllness && (
-                        <p>
-                          <b>History:</b> {item.presentIllness}
-                        </p>
-                      )}
-                      {([
-                        ["General examination", item.generalExamination],
-                        ["Heart examination", item.heartExamination],
-                        ["Lungs examination", item.lungsExamination],
-                        ["Abdominal examination", item.abdomenExamination],
-                      ] as const).map(([label, value]) => value && <p key={label}><b>{label}:</b> {value}</p>)}
-                      {item.diagnosis && (
-                        <p>
-                          <b>Diagnosis:</b> {item.diagnosis}
-                        </p>
-                      )}
-                      {item.treatmentPlan && (
-                        <p>
-                          <b>Plan:</b> {item.treatmentPlan}
-                        </p>
-                      )}
-                      {(item.temperatureC ||
-                        item.pulseRate ||
-                        item.oxygenSaturation ||
-                        item.bpSystolic) && (
-                        <p>
-                          <b>Vitals:</b> {item.temperatureC ?? "—"} &deg;F ·{" "}
-                          {item.pulseRate ?? "—"} bpm · SpO₂{" "}
-                          {item.oxygenSaturation ?? "—"}% · BP{" "}
-                          {item.bpSystolic ?? "—"}/{item.bpDiastolic ?? "—"}
-                        </p>
-                      )}
-                    </details>
-                  ))
-                )}
-              </details>
-              </aside>
-
               </div>
         </div>
         <div className="doctor-opd-form-actions" aria-label="Consultation actions">

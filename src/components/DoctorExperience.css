@@ -66,13 +66,83 @@
   gap: 6px;
 }
 .doctor-opd.doctor-experience-workspace .doctor-copy-complaints { margin-left: 0; }
-@container doctor-experience (min-width: 760px) {
-  .doctor-opd.doctor-experience-workspace .doctor-opd-columns { grid-template-columns: minmax(190px, 1fr) minmax(0, 2.7fr); }
-  .doctor-experience-workspace .doctor-experience-history { grid-column: 1 / -1; }
+/* Phase 6.1B: stable two-column workspace and compact clinical form. */
+.doctor-experience-workspace .doctor-experience-rail {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 10px;
 }
-@container doctor-experience (min-width: 1120px) {
-  .doctor-opd.doctor-experience-workspace .doctor-opd-columns { grid-template-columns: minmax(190px, 1fr) minmax(0, 2.8fr) minmax(210px, 1.1fr); }
-  .doctor-experience-workspace .doctor-experience-history { grid-column: auto; }
+.doctor-experience-workspace .doctor-experience-vitals {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid var(--consult-line, #e1ddeb);
+  border-radius: 12px;
+  color: var(--consult-ink, #21183d);
+}
+.doctor-experience-vitals-main, .doctor-experience-vitals-main dl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+}
+.doctor-experience-vitals-main > strong { font-size: 14px; }
+.doctor-experience-vitals-main > span { font-size: 13px; color: var(--consult-muted, #5b6078); }
+.doctor-experience-vitals-main dl > div { display: grid; gap: 2px; }
+.doctor-experience-vitals-main dt { font-size: 12px; color: var(--consult-muted, #5b6078); }
+.doctor-experience-vitals-main dd { margin: 0; font-size: 15px; font-weight: 700; }
+.doctor-experience-vitals details { color: var(--consult-muted, #5b6078); font-size: 13px; }
+.doctor-experience-vitals summary { cursor: pointer; min-height: 32px; padding-block: 7px; }
+.doctor-experience-vitals details p { margin: 0 0 4px; }
+.doctor-opd.doctor-experience-workspace .doctor-experience-editor-heading { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.doctor-experience-shortcuts, .doctor-experience-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.doctor-experience-shortcuts button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.doctor-experience-chips button {
+  appearance: none;
+  border: 1px solid #ddd4ee;
+  border-radius: 999px;
+  padding: 8px 12px;
+  min-height: 36px;
+  background: #f8f5ff;
+  color: #48288b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.doctor-experience-chips button:disabled { opacity: .55; cursor: default; }
+.doctor-experience-chips button:hover:not(:disabled) { background: #ede5ff; }
+.doctor-experience-chips button:focus-visible { outline: 2px solid #6231c9; outline-offset: 2px; }
+.doctor-experience-complaints, .doctor-experience-advice { min-width: 0; display: grid; gap: 8px; grid-column: 1 / -1; }
+.doctor-opd.doctor-experience-workspace .doctor-simple-fields > label,
+.doctor-opd.doctor-experience-workspace .doctor-simple-fields > div > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 0;
+}
+.doctor-opd.doctor-experience-workspace .doctor-simple-fields .doctor-diagnosis-field { padding: 5px 8px 8px; }
+.doctor-opd.doctor-experience-workspace .doctor-simple-fields textarea { min-height: 60px; font-size: 15px; }
+.doctor-opd.doctor-experience-workspace .doctor-simple-fields .doctor-record-field-label { font-size: 15px; }
+.doctor-experience-workspace .doctor-simple-fields .doctor-record-field-label .doctor-premium-icon { width: 26px; height: 26px; flex-basis: 26px; }
+.doctor-experience-workspace .doctor-experience-history > details > summary { min-height: 36px; padding-block: 6px; box-sizing: border-box; }
+.doctor-experience-workspace .doctor-experience-history p { overflow-wrap: anywhere; }
+@container doctor-experience (min-width: 760px) {
+  .doctor-opd.doctor-experience-workspace .doctor-opd-columns { grid-template-columns: minmax(220px, .85fr) minmax(0, 2.7fr); }
+}
+@container doctor-experience (min-width: 1000px) {
+  .doctor-opd.doctor-experience-workspace .doctor-simple-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (pointer: coarse) {
+  .doctor-experience-chips button, .doctor-experience-shortcuts button,
+  .doctor-experience-workspace .doctor-experience-history > details > summary,
+  .doctor-experience-vitals summary { min-height: 44px; }
 }
 @media (max-width: 500px) {
   .doctor-experience-queue-groups { gap: 6px; }
