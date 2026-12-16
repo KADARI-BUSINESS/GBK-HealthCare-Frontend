@@ -60,6 +60,9 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
   const title = useRef<HTMLHeadingElement>(null);
   const focusTitle = useRef(false);
   const hasReception = profile.roles.includes("RECEPTION");
+  const openNewPatient = useRef<((trigger: HTMLElement) => void) | null>(null);
+  const [checkInRevision, setCheckInRevision] = useState(0);
+  const onCheckInConfirmed = useCallback(() => setCheckInRevision((value) => value + 1), []);
   const initials = profile.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   const canLeave = useCallback(async (leavingPage = false) => {
@@ -250,6 +253,11 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
             <h1 ref={title} id="staff-task-title" tabIndex={-1}>{task === "overview" ? "Clinic Command Center" : active.label}</h1>
             {task === "opd-queue" && <p>Patient flow and clinical intake</p>}
           </div>
+          {hasReception && <button type="button" className="staff-global-new-patient"
+            aria-haspopup="dialog" disabled={overlay || signingOut || dialogs.isOpen}
+            onClick={(event) => openNewPatient.current?.(event.currentTarget)}>
+            <StaffIcon path="M12 5v14M5 12h14" /><span>New patient</span>
+          </button>}
           <div className="staff-task-header-account" inert={overlay}>
             <strong>{profile.fullName}</strong><span className="staff-task-avatar" aria-hidden="true">{initials}</span>
           </div>
@@ -258,13 +266,14 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
           {error && <p className="staff-inline-error" role="alert">{error}</p>}
           {hasReception && <ReceptionWorkspace staffId={profile.staffId} view={isReceptionTask(task) ? task : null}
             leaveGuardRef={receptionGuard} fallbackFocus={title}
+            openNewPatientRef={openNewPatient} onCheckInConfirmed={onCheckInConfirmed}
             onContinueToVitals={profile.roles.includes("NURSE") ? (event, visitId) => openTask(event, "opd-queue", visitId) : undefined} />}
           {task === "opd-queue" && <OpdQueueWorkspace key={targetVisitId ?? "queue"} roles={profile.roles} staffId={profile.staffId}
             leaveGuard={nursingGuard} targetVisitId={targetVisitId} onNavigate={openTask}
-            startIntakeOnOpen={startIntakeOnOpen} onReturnToOverview={fromOverview ? returnToOverview : undefined} />}
+            checkInRevision={checkInRevision} startIntakeOnOpen={startIntakeOnOpen} onReturnToOverview={fromOverview ? returnToOverview : undefined} />}
           {task === "billing" && <BillingWorkspace key={targetVisitId ?? "queue"} staffId={profile.staffId} leaveGuardRef={billingGuard} targetVisitId={targetVisitId}
             onReturnToOverview={fromOverview ? returnToOverview : undefined} />}
-          {task === "overview" && <StaffOverview key={profile.roles.slice().sort().join(",")} roles={profile.roles} onNavigate={openTask} />}
+          {task === "overview" && <StaffOverview key={profile.roles.slice().sort().join(",")} roles={profile.roles} onNavigate={openTask} checkInRevision={checkInRevision} />}
         </div>
       </main>
     </div>

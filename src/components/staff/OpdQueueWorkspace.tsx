@@ -34,7 +34,9 @@ function PatientFlowWorkspace({
   targetVisitId,
   leaveGuard,
   onNavigate,
+  checkInRevision = 0,
 }: {
+  checkInRevision?: number;
   roles: readonly StaffRole[];
   staffId: number;
   targetVisitId?: number;
@@ -123,7 +125,7 @@ function PatientFlowWorkspace({
     }
     void load();
     return () => controller.abort();
-  }, [combined, revision, roles]);
+  }, [combined, revision, roles, checkInRevision]);
 
   const flow: Record<OpdLane, OpdItem[]> = snapshot
     ? snapshot.flow
@@ -151,7 +153,7 @@ function PatientFlowWorkspace({
           </button>
         </header>
         {roles.includes("NURSE")
-          ? <NursingWorkspace key={activeVisitId} staffId={staffId} leaveGuard={leaveGuard} targetVisitId={activeVisitId}
+          ? <NursingWorkspace key={activeVisitId} staffId={staffId} leaveGuard={leaveGuard} targetVisitId={activeVisitId} checkInRevision={checkInRevision}
             onHandoffComplete={() => {
               setActiveVisitId(undefined);
               setNotice("Handoff confirmed. Patient flow refreshed.");
@@ -289,7 +291,7 @@ export default function OpdQueueWorkspace(props: Parameters<typeof PatientFlowWo
     </> : <>
       <NursingWorkspace key={props.targetVisitId ?? "queue"} staffId={props.staffId}
         leaveGuard={props.leaveGuard} targetVisitId={props.targetVisitId}
-        startIntakeOnOpen={props.startIntakeOnOpen}
+        checkInRevision={props.checkInRevision} startIntakeOnOpen={props.startIntakeOnOpen}
         onReturnToOverview={props.onReturnToOverview}
         onOpenPatientFlow={() => void changeView(true)}
         onHandoffComplete={(visitId) => {

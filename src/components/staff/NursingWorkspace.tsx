@@ -117,7 +117,8 @@ function isEarlierClinicCheckIn(value: unknown): boolean {
   return dayKey(date) < dayKey(new Date());
 }
 
-function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplete, onOpenPatientFlow, startIntakeOnOpen, onReturnToOverview }: {
+function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplete, onOpenPatientFlow, startIntakeOnOpen, onReturnToOverview, checkInRevision = 0 }: {
+  checkInRevision?: number;
   staffId: number;
   leaveGuard: ClinicalLeaveGuard;
   targetVisitId?: number;
@@ -147,6 +148,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   const [doctorFilter, setDoctorFilter] = useState("all");
   const mounted = useRef(false);
   const operation = useRef<Operation | null>(null);
+  const lastCheckInRevision = useRef(checkInRevision);
   const encounterNavigationPending = useRef(false);
   const autoOpenedTarget = useRef<number | undefined>(undefined);
   const [settledAutoOpenTarget, setSettledAutoOpenTarget] = useState<number | undefined>(undefined);
@@ -195,6 +197,26 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
     void load();
     return () => { mounted.current = false; controller.abort(); };
   }, [staffId, targetVisitId]);
+
+  // Refresh the queue after a reception check-in, but never reload an open
+  // intake or overwrite its unsaved measurements. Defer until it is closed.
+  useEffect(() => {
+    if (lastCheckInRevision.current === checkInRevision || selected || busy || uncertain || dialog || targetVisitId !== undefined) return;
+    const controller = new AbortController();
+    void getNursingQueue(controller.signal).then((rows) => {
+      if (controller.signal.aborted || operation.current) return;
+      if (!Array.isArray(rows)) throw new Error("The server returned no nursing queue.");
+      setQueue(rows);
+      setQueueState("ready");
+      lastCheckInRevision.current = checkInRevision;
+    }).catch(() => {
+      if (controller.signal.aborted || operation.current) return;
+      setQueueState("unavailable");
+      setError("Could not refresh the nursing queue after check-in. Select Refresh queue to try again.");
+      lastCheckInRevision.current = checkInRevision;
+    });
+    return () => controller.abort();
+  }, [checkInRevision, selected, busy, uncertain, dialog, targetVisitId]);
 
   function start(next: Operation) {
     if (operation.current) return false;

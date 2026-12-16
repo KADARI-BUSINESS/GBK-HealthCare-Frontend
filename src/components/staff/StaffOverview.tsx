@@ -85,7 +85,8 @@ function sourceMessage(source: Source<unknown>, empty: string) {
   }
 }
 
-export default function StaffOverview({ roles, onNavigate }: {
+export default function StaffOverview({ roles, onNavigate, checkInRevision = 0 }: {
+  checkInRevision?: number;
   roles: readonly StaffRole[];
   onNavigate: (event: MouseEvent<HTMLElement>, task: StaffTask, visitId?: number, startIntake?: boolean) => void;
 }) {
@@ -99,7 +100,8 @@ export default function StaffOverview({ roles, onNavigate }: {
   const [tablePage, setTablePage] = useState(1);
   const [tableSize, setTableSize] = useState(10);
   const [view, setView] = useState<"board" | "table">("board");
-  const [revision, setRevision] = useState(0);
+  const [localRevision, setRevision] = useState(0);
+  const revision = localRevision + checkInRevision;
   const [now, setNow] = useState(() => Date.now());
   const [unified, setUnified] = useState<
     | { state: "loading" }

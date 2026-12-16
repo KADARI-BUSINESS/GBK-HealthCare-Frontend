@@ -431,3 +431,48 @@
   .billing-success-overlay .success-patient-card strong { text-align:right; overflow-wrap:anywhere; }
   .billing-success-overlay .success-modal-actions button { width:100%; min-height:42px; margin-top:16px; border:0; border-radius:8px; background:var(--color-primary,#694bd1); color:#fff; font:inherit; font-weight:650; cursor:pointer; }
 }
+
+/* One reception-authorized action shared by every Staff task. */
+.staff-task-header .staff-global-new-patient {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: 9px 15px;
+  border: 1px solid #6941c6;
+  border-radius: 8px;
+  background: #6941c6;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.staff-task-header .staff-global-new-patient svg { flex: none; width: 18px; height: 18px; }
+.staff-task-header .staff-global-new-patient:hover:enabled { background: #5932af; border-color: #5932af; }
+.staff-task-header .staff-global-new-patient:focus-visible { outline: 2px solid #6941c6; outline-offset: 3px; }
+.staff-task-header .staff-global-new-patient:disabled { opacity: .55; cursor: not-allowed; }
+.staff-task-header .staff-global-new-patient + .staff-task-header-account { margin-inline-start: 0; flex: none; }
+.staff-task-header:has(.staff-global-new-patient) .staff-task-heading { flex: 1; overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+  .staff-task-header:has(.staff-global-new-patient) .staff-task-header-account strong { display: none; }
+}
+@media (max-width: 600px) {
+  .staff-task-header:has(.staff-global-new-patient) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 10px;
+  }
+  .staff-task-header .staff-global-new-patient {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-inline-start: 0;
+    width: 100%;
+  }
+  .staff-task-header .staff-global-new-patient + .staff-task-header-account { grid-column: 3; grid-row: 1; }
+}

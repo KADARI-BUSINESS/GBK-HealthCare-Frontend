@@ -9,6 +9,7 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZ
 const pageSizes = [10, 20, 50];
 
 type Props = {
+  checkInRevision?: number;
   onCheckIn: (patient: ReceptionDirectoryPatient, trigger: HTMLButtonElement) => void;
 };
 
@@ -18,12 +19,13 @@ function registeredDate(value: string | null) {
   return Number.isNaN(date.getTime()) ? "Unavailable" : <time dateTime={value}>{dateFormat.format(date)}</time>;
 }
 
-export default function ReceptionPatientDirectory({ onCheckIn }: Props) {
+export default function ReceptionPatientDirectory({ onCheckIn, checkInRevision = 0 }: Props) {
   const pageSizeId = useId();
   const statusLine = useRef<HTMLParagraphElement>(null);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(defaultReceptionDirectoryQuery);
-  const [revision, setRevision] = useState(0);
+  const [localRevision, setRevision] = useState(0);
+  const revision = localRevision + checkInRevision;
   const [result, setResult] = useState<
     | { filters: typeof filters; revision: number; data: ReceptionDirectoryPage }
     | { filters: typeof filters; revision: number; error: string }

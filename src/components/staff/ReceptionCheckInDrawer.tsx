@@ -20,6 +20,8 @@ type Props = {
   visitDate: string;
   doctors: ReceptionDoctor[];
   doctorsLoading: boolean;
+  doctorsError?: string;
+  onRetryDoctors?: () => void;
   preferredDoctorId: number | null;
   trigger: HTMLElement;
   fallbackFocus: RefObject<HTMLElement | null>;
@@ -48,7 +50,7 @@ function fieldError(field: Field) {
 }
 
 export default function ReceptionCheckInDrawer({
-  staffId, patient, sourceFollowUp, visitDate, doctors, doctorsLoading, preferredDoctorId, trigger, fallbackFocus, onClose, onSuccess,
+  staffId, patient, sourceFollowUp, visitDate, doctors, doctorsLoading, doctorsError, onRetryDoctors, preferredDoctorId, trigger, fallbackFocus, onClose, onSuccess,
 }: Props) {
   const titleId = useId();
   const descriptionId = useId();
@@ -419,7 +421,11 @@ export default function ReceptionCheckInDrawer({
               {visitType === "FOLLOW_UP" && followUps?.length === 0 && !followUpError && <p className="reception-empty" role="status">
                 {sourceFollowUp ? "This follow-up is no longer available for check-in. Close the drawer and refresh follow-ups." : "No unlinked scheduled follow-ups are available for this patient."}
               </p>}
-              {!doctorsLoading && doctors.length === 0 && <p className="reception-inline-warning" role="alert">No approved and enabled Doctors are available. Ask an administrator to review Doctor status.</p>}
+              {!doctorsLoading && doctorsError && <div className="reception-inline-warning" role="alert">
+                <p>Could not load Doctors. {doctorsError}</p>
+                {onRetryDoctors && <button type="button" className="reception-secondary-button" onClick={onRetryDoctors}>Retry loading Doctors</button>}
+              </div>}
+              {!doctorsLoading && !doctorsError && doctors.length === 0 && <p className="reception-inline-warning" role="alert">No approved and enabled Doctors are available. Ask an administrator to review Doctor status.</p>}
               <label className="reception-emergency-toggle">
                 <input type="checkbox" checked={emergencyPriority} onChange={(event) => { change(); setEmergencyPriority(event.target.checked); }} />
                 <span><strong>Emergency priority</strong><small>Prioritize in the nursing queue.</small></span>

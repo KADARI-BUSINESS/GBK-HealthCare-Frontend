@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent, MouseEvent, RefObject } from "react";
 import ReceptionCheckInDrawer, { type CheckInPatient } from "./ReceptionCheckInDrawer";
 import { followUpActions, receptionClinicDate as today } from "./receptionFollowUpRules";
@@ -35,7 +35,6 @@ const iconPaths = {
   search: "M21 21l-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z",
   clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   priority: "M3 12h4l3-7 4 14 3-7h4",
-  add: "M12 5v14M5 12h14",
 };
 
 function ReceptionIcon({ name }: { name: keyof typeof iconPaths }) {
@@ -46,12 +45,14 @@ function ReceptionIcon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 
-function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onContinueToVitals }: {
+function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onContinueToVitals, openNewPatientRef, onCheckInConfirmed }: {
   staffId: number;
   onContinueToVitals?: (event: MouseEvent<HTMLAnchorElement>, visitId: number) => void;
   view: ReceptionTask | null;
   leaveGuardRef: ClinicalLeaveGuard;
   fallbackFocus: RefObject<HTMLElement | null>;
+  openNewPatientRef: RefObject<((trigger: HTMLElement) => void) | null>;
+  onCheckInConfirmed: () => void;
 }) {
   const [doctors, setDoctors] = useState<ReceptionDoctor[]>([]);
   const [preferredDoctorId, setPreferredDoctorId] = useState<number | null>(null);
@@ -63,6 +64,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
   const searchInput = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLElement>(null);
   const [followUpRevision, setFollowUpRevision] = useState(0);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
   const [search, setSearch] = useState("");
   const searchWork = useRef({ revision: 0, timer: undefined as number | undefined });
   const [patientSearch, setPatientSearch] = useState<
@@ -85,6 +87,9 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     sourceFollowUp?: { followUpId: number; assignedDoctorId: number | null };
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [doctorLoadRevision, setDoctorLoadRevision] = useState(0);
+  const needsDoctors = Boolean(view || checkIn);
+  const recoveryButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<CheckInReceipt | null>(null);
   const [receiptSlot] = useState(() => checkInReceiptSlot(staffId));
@@ -108,18 +113,42 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
   }, []);
 
   useEffect(() => {
-    if (!view) return;
+    if (!needsDoctors) return;
     let alive = true;
     doctorRequest.current ??= getReceptionDoctors();
     doctorRequest.current
       .then((doctorOptions) => {
         if (!alive) return;
         setDoctors(doctorOptions);
+        setError("");
       })
-      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "Could not load Reception workspace."); })
+      .catch((cause) => {
+        if (!alive) return;
+        doctorRequest.current = null;
+        setError(cause instanceof Error ? cause.message : "Could not load available Doctors.");
+      })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [view]);
+  }, [needsDoctors, doctorLoadRevision]);
+
+  function retryDoctors() {
+    doctorRequest.current = null;
+    setLoading(true);
+    setError("");
+    setDoctorLoadRevision((value) => value + 1);
+  }
+
+  useImperativeHandle(openNewPatientRef, () => (trigger: HTMLElement) => {
+    if (pendingReceipt) {
+      recoveryButton.current?.focus();
+      return;
+    }
+    if (checkIn || workspace.current?.querySelector("dialog[open]")) return;
+    window.clearTimeout(searchWork.current.timer);
+    if (!doctorRequest.current) retryDoctors();
+    setSuccess(null);
+    setCheckIn({ patient: null, trigger });
+  });
 
   useEffect(() => {
     leaveGuardRef.current = async () => !checkIn && !workspace.current?.querySelector("dialog[open]");
@@ -174,6 +203,8 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     setSearch("");
     setPatientSearch({ status: "idle" });
     void queueRefresh.refresh(true);
+    setDirectoryRevision((value) => value + 1);
+    onCheckInConfirmed();
     if (checkIn?.sourceFollowUp || result.encounterType === "FOLLOW_UP") {
       setFollowUpRevision((value) => value + 1);
     }
@@ -192,6 +223,8 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
       setSuccess(receipt);
       setRecentCheckIns((current) => addRecentCheckIn(current, receipt, { confirmedAt: new Date().toISOString() }));
       setFollowUpRevision((current) => current + 1);
+      setDirectoryRevision((value) => value + 1);
+      onCheckInConfirmed();
       void queueRefresh.refresh(true);
       requestAnimationFrame(() => fallbackFocus.current?.focus());
     } catch {
@@ -223,7 +256,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     }} aria-label="Dismiss check-in confirmation">×</button>
   </div>;
 
-  if (!view) return null;
+  if (!view && !checkIn && !success && !pendingReceipt) return null;
 
   if (pendingReceipt) return <section ref={workspace} className="reception-workspace" aria-labelledby="staff-task-title">
     <div className="reception-panel reception-recovery">
@@ -231,7 +264,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
       <p>Look up the previous check-in before creating another visit. An unavailable receipt does not establish whether the original check-in succeeded.</p>
       <p>Reference <code>{pendingReceipt}</code></p>
       {receiptStatus === "unconfirmed" && <p role="alert">The receipt could not be confirmed. Ask your clinic administrator to reconcile the request using this reference, then check again.</p>}
-      <button type="button" className="reception-primary-button" disabled={receiptStatus === "loading"} onClick={() => void recoverCheckIn()}>
+      <button ref={recoveryButton} type="button" className="reception-primary-button" disabled={receiptStatus === "loading"} onClick={() => void recoverCheckIn()}>
         {receiptStatus === "loading" ? "Checking receipt..." : "Check receipt"}
       </button>
     </div>
@@ -239,6 +272,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
 
   return <section ref={workspace} className="reception-workspace" aria-labelledby="staff-task-title">
     <p className="reception-visually-hidden" role="status">{success ? `Check-in complete for ${success.patientName}. Visit ${success.visitNumber}.` : ""}</p>
+    {!view && successNotice}
     {view === "check-in" && <div className="reception-view reception-check-in reception-premium">
       <header className="reception-command-header">
         <div>
@@ -246,9 +280,6 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
         </div>
         <div className="reception-command-actions">
           <button type="button" className="reception-secondary-button" disabled={queue.status === "loading"} onClick={() => void queueRefresh.refresh()}>Refresh queue</button>
-          <button type="button" className="reception-primary-button" onClick={(event) => { window.clearTimeout(searchWork.current.timer); setCheckIn({ patient: null, trigger: event.currentTarget }); }}>
-            <ReceptionIcon name="add" /> New patient
-          </button>
         </div>
       </header>
 
@@ -319,7 +350,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
     {view === "directory" && <div className="reception-view">
       {successNotice}
       <Suspense fallback={<p role="status">Loading directory...</p>}>
-        <ReceptionPatientDirectory onCheckIn={(patient, trigger) => setCheckIn({
+        <ReceptionPatientDirectory checkInRevision={directoryRevision} onCheckIn={(patient, trigger) => setCheckIn({
           patient: {
             ...patient,
             age: patient.age ?? undefined,
@@ -336,7 +367,7 @@ function ReceptionWorkspace({ staffId, view, leaveGuardRef, fallbackFocus, onCon
       </Suspense>
     </div>}
     {checkIn && <ReceptionCheckInDrawer staffId={staffId} patient={checkIn.patient} sourceFollowUp={checkIn.sourceFollowUp} visitDate={today()}
-      doctors={doctors} doctorsLoading={loading} preferredDoctorId={preferredDoctorId} trigger={checkIn.trigger}
+      doctors={doctors} doctorsLoading={loading} doctorsError={error} onRetryDoctors={retryDoctors} preferredDoctorId={preferredDoctorId} trigger={checkIn.trigger}
       fallbackFocus={fallbackFocus} onClose={() => setCheckIn(null)} onSuccess={completeCheckIn} />}
   </section>;
 }
