@@ -1,0 +1,81 @@
+/* Phase 6.1 — layout and queue presentation only. Clinical actions unchanged. */
+.doctor-experience-summary {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.doctor-experience-summary-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.doctor-experience-summary-heading h2 { margin: 0; font-size: 20px; color: var(--opd-ink, #152238); }
+.doctor-experience-summary-heading > span { font-size: 13px; color: var(--opd-muted, #5b6078); }
+.doctor-experience-queue-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.doctor-experience-queue-card {
+  appearance: none;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 14px;
+  text-align: left;
+  color: var(--opd-ink, #152238);
+  border: 1px solid var(--workspace-border, #e1ddeb);
+  border-left: 4px solid var(--queue-accent);
+  border-radius: 12px;
+  background: var(--workspace-panel, #fff);
+  box-shadow: 0 4px 14px rgb(43 28 87 / 5%);
+  cursor: pointer;
+}
+.doctor-experience-queue-card[data-status="WAITING"] { --queue-accent: #b45309; }
+.doctor-experience-queue-card[data-status="consulting"] { --queue-accent: #6d4bc3; }
+.doctor-experience-queue-card[data-status="CONSULTATION_SIGNED"] { --queue-accent: #16836d; }
+.doctor-experience-queue-card > span { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.doctor-experience-queue-card > strong { font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+.doctor-experience-queue-card[aria-pressed="true"] { outline: 2px solid var(--queue-accent); outline-offset: -2px; }
+.doctor-experience-queue-card:focus-visible { outline: 2px solid var(--color-primary, #6d4bc3); outline-offset: 3px; }
+.doctor-experience-queue-card:disabled { cursor: wait; opacity: .65; }
+
+/* Width of the actual workspace, not the browser viewport minus an assumed sidebar. */
+.doctor-opd.doctor-experience-workspace .doctor-opd-scroll { container: doctor-experience / inline-size; }
+.doctor-opd.doctor-experience-workspace .doctor-opd-columns {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.doctor-opd.doctor-experience-workspace .doctor-opd-columns .doctor-patient-context { margin-top: 0; }
+.doctor-experience-workspace .doctor-opd-documentation,
+.doctor-experience-workspace .doctor-experience-history { min-width: 0; }
+.doctor-opd.doctor-experience-workspace .doctor-experience-history {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+.doctor-opd.doctor-experience-workspace .doctor-experience-history > details {
+  background: var(--workspace-panel, #fff);
+  border: 1px solid var(--workspace-border, #e1ddeb);
+  border-radius: 12px;
+  padding: 12px;
+}
+.doctor-experience-history summary { cursor: pointer; overflow-wrap: anywhere; }
+.doctor-experience-history summary:focus-visible { outline: 2px solid var(--color-primary, #6d4bc3); outline-offset: 3px; }
+.doctor-experience-history-item { border-left: 3px solid var(--color-primary-border, #ded6ef); overflow-wrap: anywhere; }
+.doctor-experience-history-item > summary { padding: 4px 0; }
+.doctor-experience-history-item > summary strong { display: inline; }
+.doctor-experience-snapshot p { overflow-wrap: anywhere; }
+.doctor-opd.doctor-experience-workspace .doctor-simple-fields > label {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.doctor-opd.doctor-experience-workspace .doctor-copy-complaints { margin-left: 0; }
+@container doctor-experience (min-width: 760px) {
+  .doctor-opd.doctor-experience-workspace .doctor-opd-columns { grid-template-columns: minmax(190px, 1fr) minmax(0, 2.7fr); }
+  .doctor-experience-workspace .doctor-experience-history { grid-column: 1 / -1; }
+}
+@container doctor-experience (min-width: 1120px) {
+  .doctor-opd.doctor-experience-workspace .doctor-opd-columns { grid-template-columns: minmax(190px, 1fr) minmax(0, 2.8fr) minmax(210px, 1.1fr); }
+  .doctor-experience-workspace .doctor-experience-history { grid-column: auto; }
+}
+@media (max-width: 500px) {
+  .doctor-experience-queue-groups { gap: 6px; }
+  .doctor-experience-queue-card { padding: 9px 7px; min-height: 80px; }
+  .doctor-experience-queue-card > span { font-size: 12px; }
+}
