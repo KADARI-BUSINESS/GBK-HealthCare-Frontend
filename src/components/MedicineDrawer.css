@@ -11,13 +11,28 @@
 .gbk-med-form input[readonly] { background: #f6f3fc; }
 .gbk-med-form input:focus, .gbk-med-form textarea:focus, .gbk-med-form button:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
 .gbk-med-form .gbk-med-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.gbk-med-form .gbk-med-results { display: grid; gap: 6px; max-height: 248px; overflow-y: auto; padding: 2px; }
+/* Let the consultation dialog body own scrolling. Rows grow with their identifying text. */
+.gbk-med-form .gbk-med-results { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; max-height: none; overflow: visible; padding: 2px; }
 .gbk-med-form .gbk-med-result, .gbk-med-form .gbk-med-selected { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #e6e1f1; background: #fff; border-radius: 9px; color: #302944; text-align: left; min-width: 0; overflow-wrap: anywhere; }
-.gbk-med-form .gbk-med-result { cursor: pointer; width: 100%; font: inherit; }
+.consultation-dialog .gbk-med-form button.gbk-med-result {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  min-height: 84px;
+  max-height: none;
+  padding: 10px 12px;
+  white-space: normal;
+  overflow: visible;
+  font: inherit;
+  cursor: pointer;
+}
 .gbk-med-form .gbk-med-result:hover:not(:disabled) { border-color: #8b5cf6; background: #f5f1ff; }
 .gbk-med-form .gbk-med-result > span:last-child { font-size: 22px; color: #6d28d9; }
 .gbk-med-form .gbk-med-selected { background: #f5f1ff; border-color: #c4b5fd; }
-.gbk-med-form .gbk-med-status { font-size: 12px; color: #625b76; }
+.gbk-med-form .gbk-med-search-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.gbk-med-form .gbk-med-status { flex: 1 1 220px; min-width: 0; font-size: 12px; color: #625b76; overflow-wrap: anywhere; }
+.gbk-med-form .gbk-med-search-actions .gbk-med-link { flex: 0 0 auto; min-height: 36px; max-width: 100%; white-space: normal; }
 .gbk-med-form .gbk-med-link { width: fit-content; color: #6d28d9; background: transparent; border: 0; padding: 5px 0; text-align: left; cursor: pointer; font-size: 12px; font-weight: 650; }
 .gbk-med-form .gbk-med-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .gbk-med-form .gbk-med-chips button { border: 1px solid #ded7ee; border-radius: 8px; background: #fff; color: #54436d; padding: 7px 10px; font: inherit; font-size: 12px; cursor: pointer; }
@@ -46,3 +61,14 @@
 .gbk-med-form .gbk-med-required { align-items: start; }
 .gbk-med-form .gbk-med-value { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; box-sizing: border-box; padding: 5px 10px; border: 1px solid #e6e1f1; border-radius: 8px; background: #f8f6fc; }
 .gbk-med-form .gbk-med-value strong { font-size: 13px; color: #4c1d95; overflow-wrap: anywhere; }
+
+/* Phase 6.2D — catalogue identification and source metadata only. */
+.gbk-med-form .gbk-med-result-copy { display: flex; flex: 1 1 0%; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.gbk-med-form .gbk-med-result-copy strong { display: block; font-size: 14px; line-height: 1.4; }
+.gbk-med-form .gbk-med-result-copy > :is(strong, small) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.gbk-med-form .gbk-med-result > span:last-child { flex: 0 0 auto; align-self: center; }
+.gbk-med-form .gbk-med-selected .gbk-med-link { flex: 0 0 auto; }
+@media (max-width: 480px) {
+  .gbk-med-form .gbk-med-selected { align-items: flex-start; flex-wrap: wrap; }
+  .gbk-med-form .gbk-med-selected .gbk-med-result-copy { flex-basis: 100%; }
+}

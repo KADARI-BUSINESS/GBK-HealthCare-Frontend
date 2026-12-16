@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { searchMedicineCatalogue, type MedicineCatalogueItem, type PrescriptionItem } from "../api/clinicalOrders";
+import { MEDICINE_SEARCH_LIMIT, searchMedicineCatalogue, type MedicineCatalogueItem, type PrescriptionItem } from "../api/clinicalOrders";
 import { API_BASE_URL } from "../config/api";
 import ConsultationDialog from "./ConsultationDialog";
 import "./MedicineDrawer.css";
 
-// The current catalogue is unverified and must not be enabled in production builds.
+// The imported catalogue is restricted to synthetic local testing until clinical and licensing sign-off.
 const catalogueEnabled = import.meta.env.DEV &&
   /^http:\/\/(localhost|127\.0\.0\.1):5000\/?$/.test(API_BASE_URL);
 const frequencyOptions = ["Morning", "Afternoon", "Night", "Morning and night", "Three times daily", "As needed"];
@@ -28,8 +28,7 @@ export default function MedicineDrawer({ item, editing, onApply, onDismiss }: {
   const [selected, setSelected] = useState<MedicineCatalogueItem | null>(null);
   const [results, setResults] = useState<MedicineCatalogueItem[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
+  const [resultQuery, setResultQuery] = useState("");
   const [retry, setRetry] = useState(0);
   const doseRef = useRef<HTMLInputElement>(null);
   const [advanced, setAdvanced] = useState(!item.startDate);
@@ -40,9 +39,10 @@ export default function MedicineDrawer({ item, editing, onApply, onDismiss }: {
   const [quantityOverride, setQuantityOverride] = useState(editing);
   const [routeEditing, setRouteEditing] = useState(false);
   const [error, setError] = useState("");
-  const tablet = selected?.formNames.trim().toLowerCase() === "tablet";
+  const tablet = ["tablet", "oral tablet"].includes(selected?.dosageForm.trim().toLowerCase() ?? "");
   const wholeTabletQuantity = /^[1-9][0-9]*\s+tablets?$/i.test(draft.dosage.trim());
-  const doseOptions = tablet ? ["½ tablet", "1 tablet", "2 tablets"] : [];
+  // A catalogue form does not establish that a particular tablet can be split.
+  const doseOptions = tablet ? ["1 tablet", "2 tablets"] : [];
   const wholeDose = draft.dosage === "1 tablet" ? 1 : draft.dosage === "2 tablets" ? 2 : 0;
   const dayCount = durationOptions.find(d => draft.duration === `${d} days`);
   const administrations = Object.prototype.hasOwnProperty.call(frequencyCounts, draft.frequency) ? frequencyCounts[draft.frequency] : 0;
@@ -58,17 +58,17 @@ export default function MedicineDrawer({ item, editing, onApply, onDismiss }: {
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const data = await searchMedicineCatalogue(term, page, controller.signal);
+        const data = await searchMedicineCatalogue(term, controller.signal);
         if (!active) return;
-        setResults(data.items);
-        setHasMore(data.hasMore);
+        setResults(data);
+        setResultQuery(term);
         setStatus("ready");
       } catch {
         if (active && !controller.signal.aborted) setStatus("error");
       }
     }, 300);
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
-  }, [term, page, manual, selected, retry]);
+  }, [term, manual, selected, retry]);
 
   function update(key: "medicineName" | "dosage" | "route" | "frequency" | "duration" | "startDate" | "instructions", value: string) {
     setDraft(old => ({ ...old, [key]: value }));
@@ -76,32 +76,26 @@ export default function MedicineDrawer({ item, editing, onApply, onDismiss }: {
   }
   function changeQuery(value: string) {
     setQuery(value);
-    if (value.trim() === term && page === 0) return;
-    setPage(0); setResults([]); setHasMore(false);
+    if (value.trim() === term) return;
+    setResults([]); setResultQuery("");
     setStatus(value.trim().length >= 2 ? "loading" : "idle");
   }
   function choose(medicine: MedicineCatalogueItem) {
-    // The clinician enters all treatment instructions; a known catalogue route is shown for review.
-    const name = medicine.brandName || medicine.genericName;
+    // Catalogue strength and route are reference metadata, not prescribed instructions.
+    const name = medicine.medicineName;
     if (!name || name.length > 180) return;
     setSelected(medicine);
-    const catalogueRoute = medicine.routeNames.trim();
-    // Only prefill an explicitly recognized single route; the clinician reviews it.
-    const route = routes.find(value => value.toLowerCase() === catalogueRoute.toLowerCase()) ?? "";
-    setDraft(old => ({ ...old, medicineName: name, dosage: "", route, frequency: "", duration: "", instructions: "" }));
+    setDraft(old => ({ ...old, medicineName: name, dosage: "", route: "", frequency: "", duration: "", instructions: "" }));
     setQuantity(""); setQuantityOverride(false); setRouteEditing(false); setCustomDose(false); setCustomFrequency(false); setCustomDuration(false); setCustomRoute(false); setAdvanced(!draft.startDate); setError("");
     window.requestAnimationFrame(() => doseRef.current?.focus());
   }
   function switchToManual() {
-    setManual(true); setSelected(null); setResults([]); setStatus("idle");
+    setManual(true); setSelected(null); setResults([]); setResultQuery(""); setStatus("idle");
     setDraft(old => ({ ...old, medicineName: "", dosage: "", route: "", frequency: "", duration: "", instructions: "" }));
     setQuantity(""); setQuantityOverride(false); setRouteEditing(false); setCustomDose(true); setCustomFrequency(false); setCustomDuration(false); setCustomRoute(false); setError("");
   }
   function resetSearch() {
-    setManual(false); setSelected(null); setQuery(""); setPage(0); setResults([]); setHasMore(false); setStatus("idle"); setError("");
-  }
-  function changePage(next: number) {
-    setPage(next); setResults([]); setHasMore(false); setStatus("loading");
+    setManual(false); setSelected(null); setQuery(""); setResults([]); setResultQuery(""); setStatus("idle"); setError("");
   }
   function appendFood(value: string) {
     setDraft(old => {
@@ -134,30 +128,40 @@ export default function MedicineDrawer({ item, editing, onApply, onDismiss }: {
     </>}>
     <form id={formId} className="medicine-drawer-form gbk-med-form" onSubmit={apply}>
       {catalogueEnabled && <section className="gbk-med-section medicine-wide">
-        <div className="gbk-med-heading"><div><strong>Medicine Master</strong><small>Search by medicine name or composition</small></div><span className="gbk-med-tag">TEST ONLY</span></div>
-        <p className="gbk-med-warning">Unverified test catalogue. For synthetic patient testing only; not for clinical prescribing.</p>
+        <div className="gbk-med-heading"><div><strong>Medicine Master</strong><small>Search by brand, generic name or catalogue code</small></div><span className="gbk-med-tag">TEST ONLY</span></div>
+        <p className="gbk-med-warning">Indian drug catalogue (C-DAC / NRCeS). Synthetic testing only; source licence status is not proof of current approval.</p>
         {manual ? <button type="button" className="gbk-med-link" onClick={resetSearch}>Search Medicine Master instead</button>
           : selected ? <div className="gbk-med-selected">
-            <div><strong>{selected.brandName || selected.genericName}</strong><small>{[selected.formNames, selected.routeNames].filter(Boolean).join(" · ")}</small></div>
+            <div className="gbk-med-result-copy">
+              <strong>{selected.medicineName}</strong>
+              <small>{selected.genericName}</small>
+              <small>{[selected.manufacturer, selected.dosageForm, selected.administrationRoutes].filter(Boolean).join(" · ")}</small>
+              <small>Code {selected.medicineCode} · Source {selected.sourceVersion}</small>
+              <small>Source licence status: {selected.sourceLicenceStatus}</small>
+            </div>
             <button type="button" className="gbk-med-link" onClick={resetSearch}>Change medicine</button>
           </div> : <>
             <label htmlFor={`${formId}-search`}>Search medicines</label>
-            <input id={`${formId}-search`} type="search" placeholder="e.g. Paracetamol or Metformin" value={query} maxLength={100} autoComplete="off" onChange={event => changeQuery(event.target.value)} />
-            <div className="gbk-med-status" role="status" aria-live="polite">
-              {term.length < 2 ? "Enter at least 2 characters." : status === "loading" ? "Searching…" : status === "error" ? "Search unavailable. Retry or enter manually." : results.length === 0 ? "No medicines found. Try another name or enter manually." : `${results.length} results · Page ${page + 1}`}
+            <input id={`${formId}-search`} type="search" placeholder="e.g. Dolo 650 or Acetaminophen" value={query} maxLength={100} autoComplete="off" onChange={event => changeQuery(event.target.value)} />
+            <div className="gbk-med-search-actions">
+              <div className="gbk-med-status" role="status" aria-live="polite">
+                {term.length < 2 ? "Enter at least 2 characters." : status === "error" ? "Search unavailable. Retry or enter manually." : status !== "ready" || resultQuery !== term ? "Searching…" : results.length === 0 ? "No medicines found. Try another name or enter manually." : results.length === MEDICINE_SEARCH_LIMIT ? `Showing up to ${MEDICINE_SEARCH_LIMIT} results. Refine the name or strength for more precise results.` : `${results.length} result${results.length === 1 ? "" : "s"}`}
+              </div>
+              <button type="button" className="gbk-med-link" onClick={switchToManual}>Enter medicine manually</button>
             </div>
             {status === "error" && <button type="button" className="gbk-med-link" onClick={() => { setStatus("loading"); setRetry(old => old + 1); }}>Retry search</button>}
-            {status === "ready" && <div className="gbk-med-results">
-              {results.map(medicine => <button type="button" key={medicine.sourceCode} className="gbk-med-result" disabled={!(medicine.brandName || medicine.genericName) || (medicine.brandName || medicine.genericName).length > 180} onClick={() => choose(medicine)}>
-                <span><strong>{medicine.brandName || medicine.genericName}</strong><small>{[medicine.formNames, medicine.routeNames, medicine.supplierName].filter(Boolean).join(" · ")}</small>{medicine.genericName !== medicine.brandName && <small>{medicine.genericName}</small>}</span><span aria-hidden="true">+</span>
+            {status === "ready" && resultQuery === term && <div className="gbk-med-results">
+              {results.map(medicine => <button type="button" key={medicine.medicineCode} className="gbk-med-result" disabled={!medicine.medicineName || medicine.medicineName.length > 180} onClick={() => choose(medicine)}>
+                <span className="gbk-med-result-copy">
+                  <strong>{medicine.medicineName}</strong>
+                  {medicine.genericName !== medicine.medicineName && <small>{medicine.genericName}</small>}
+                  <small>{[medicine.manufacturer, medicine.dosageForm, medicine.administrationRoutes].filter(Boolean).join(" · ")}</small>
+                  <small>Code {medicine.medicineCode} · Licence status: {medicine.sourceLicenceStatus}</small>
+                </span>
+                <span aria-hidden="true">+</span>
               </button>)}
             </div>}
-            {status === "ready" && (page > 0 || hasMore) && <div className="gbk-med-chips">
-              <button type="button" disabled={page === 0} onClick={() => changePage(page - 1)}>Previous</button>
-              <button type="button" disabled={!hasMore} onClick={() => changePage(page + 1)}>Next</button>
-            </div>}
           </>}
-        {!manual && !selected && <button type="button" className="gbk-med-link" onClick={switchToManual}>Enter medicine manually</button>}
       </section>}
       {(manual || selected) && <>
         <section className="gbk-med-section medicine-wide">
@@ -165,7 +169,7 @@ export default function MedicineDrawer({ item, editing, onApply, onDismiss }: {
           <div className="gbk-med-quick-grid">
             <div className="gbk-med-choice"><label>1. Dose</label>
               {doseOptions.length > 0 && <div className="gbk-med-chips">{doseOptions.map(value => <button type="button" key={value} aria-pressed={!customDose && draft.dosage === value} onClick={() => { setCustomDose(false); update("dosage", value); }}>{value}</button>)}<button type="button" aria-pressed={customDose} onClick={() => { setCustomDose(true); update("dosage", ""); }}>Custom</button></div>}
-              {(customDose || !doseOptions.length) && <input aria-label="Prescribed dose and unit" ref={doseRef} required maxLength={120} value={draft.dosage} placeholder={selected?.formNames.toLowerCase().includes("liquid") ? "Dose in mL (as prescribed)" : selected?.formNames.toLowerCase().includes("drop") ? "Dose and unit (as prescribed)" : "Dose and unit"} onChange={event => update("dosage", event.target.value)} />}
+              {(customDose || !doseOptions.length) && <input aria-label="Prescribed dose and unit" ref={doseRef} required maxLength={120} value={draft.dosage} placeholder={selected?.dosageForm.toLowerCase().includes("liquid") ? "Dose in mL (as prescribed)" : selected?.dosageForm.toLowerCase().includes("drop") ? "Dose and unit (as prescribed)" : "Dose and unit"} onChange={event => update("dosage", event.target.value)} />}
             </div>
             <div className="gbk-med-choice"><label>2. Frequency</label>
               <div className="gbk-med-chips gbk-med-frequency">{frequencyOptions.map(value => <button type="button" key={value} aria-pressed={!customFrequency && draft.frequency === value} onClick={() => { setCustomFrequency(false); update("frequency", value); }}><strong>{frequencyTiming[value]}</strong><small>{value}</small></button>)}<button type="button" aria-pressed={customFrequency} onClick={() => { setCustomFrequency(true); update("frequency", ""); }}>Custom</button></div>

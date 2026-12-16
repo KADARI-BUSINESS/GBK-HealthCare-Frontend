@@ -22,18 +22,41 @@ export const listReferrals = (id: number, signal?: AbortSignal) => request<Refer
 export const createReferral = (id:number,data:{specialty:string;providerOrFacility:string;clinicalReason:string;priority:Referral["priority"];instructions:string}) => request<Referral>(`${q(id)}/referrals`,{method:"POST",body:JSON.stringify(data)});
 export const setReferralStatus = (id:number,referralId:number,status:Referral["status"]) => request<Referral>(`${q(id)}/referrals/${referralId}/status`,{method:"PUT",body:JSON.stringify({status})});
 
+// Read-only catalogue API, separate from the doctor OPD order endpoints.
 export type MedicineCatalogueItem = {
-  sourceCode: string;
-  brandName: string;
+  medicineCode: string;
+  medicineName: string;
   productName: string;
+  manufacturer: string;
+  genericCode: string;
   genericName: string;
-  ingredientNames: string;
-  supplierName: string;
-  formNames: string;
-  routeNames: string;
-  sourceLicenseStatus: string;
-  sourceUpdated: string;
+  substanceNames: string;
+  dosageForm: string;
+  administrationRoutes: string;
+  sourceLicenceStatus: string;
+  sourceVersion: string;
 };
-export type MedicineCataloguePage = { items: MedicineCatalogueItem[]; page: number; size: number; hasMore: boolean };
-export const searchMedicineCatalogue = (term: string, page = 0, signal?: AbortSignal) =>
-  request<MedicineCataloguePage>(`/medicine-catalogue/search?${new URLSearchParams({ q: term, page: String(page), size: "20" })}`, { signal });
+
+export const MEDICINE_SEARCH_LIMIT = 30;
+const catalogueFields = [
+  "medicineCode", "medicineName", "productName", "manufacturer", "genericCode", "genericName",
+  "substanceNames", "dosageForm", "administrationRoutes", "sourceLicenceStatus", "sourceVersion",
+] as const;
+
+export async function searchMedicineCatalogue(term: string, signal?: AbortSignal): Promise<MedicineCatalogueItem[]> {
+  const query = new URLSearchParams({ q: term.trim(), limit: String(MEDICINE_SEARCH_LIMIT) });
+  const response = await authenticatedFetch(`${API_BASE_URL.replace(/\/$/, "")}/api/medicines/search?${query}`, {
+    signal, headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error(`Medicine catalogue unavailable (HTTP ${response.status}).`);
+  const data: unknown = await response.json();
+  if (!Array.isArray(data) || data.length > MEDICINE_SEARCH_LIMIT || !data.every(item =>
+    item !== null && typeof item === "object" &&
+    catalogueFields.every(field => typeof (item as Record<string, unknown>)[field] === "string") &&
+    /^[0-9]{1,24}$/.test(item.medicineCode) && /^[0-9]{1,24}$/.test(item.genericCode) &&
+    item.medicineName.trim().length > 0
+  )) {
+    throw new Error("Invalid medicine catalogue response.");
+  }
+  return data as MedicineCatalogueItem[];
+}
