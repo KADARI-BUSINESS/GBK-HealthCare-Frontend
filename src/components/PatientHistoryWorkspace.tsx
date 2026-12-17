@@ -9,6 +9,8 @@ import PatientClinicalReportEmail from "./PatientClinicalReportEmail";
 import VisitClinicalHistory from "./VisitClinicalHistory";
 import { recordedVisitVitals, type VisitClinicalHistory as ClinicalHistory } from "./visitHistoryData";
 
+const EMAIL_CLINICAL_REPORTS_ENABLED = false;
+
 export type Patient = {
   id: number;
   fullName: string;
@@ -517,7 +519,13 @@ function PatientHistoryWorkspace({
           </>
         )}
 
-        {activeTab === "reports" && (
+        {activeTab === "reports" && !EMAIL_CLINICAL_REPORTS_ENABLED && (
+          <div className="patient-history-state patient-history-state-info">
+            Clinical report delivery is temporarily unavailable.
+          </div>
+        )}
+
+        {activeTab === "reports" && EMAIL_CLINICAL_REPORTS_ENABLED && (
           <>
             <div className="patient-history-section-heading">
               <div><h2>Reports and clinical documents</h2><p>Existing consent-based delivery is available per visit</p></div>
