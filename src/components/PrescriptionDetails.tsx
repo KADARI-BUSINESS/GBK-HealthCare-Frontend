@@ -19,11 +19,11 @@ export function MedicineDetails({ item }: { item: PrescriptionItem }) {
   </div>;
 }
 
-export default function PrescriptionDetails({ prescription }: { prescription: Prescription }) {
+export default function PrescriptionDetails({ prescription, versionLabel }: { prescription: Prescription; versionLabel?: string }) {
   return <div className="prescription-details">
     <header>
       <strong>Prescription v{prescription.revision}</strong>
-      <span className={`clinical-order-badge ${prescription.status.toLowerCase()}`}>{prescription.status}</span>
+      <span className={`clinical-order-badge ${versionLabel && prescription.status === "SIGNED" && versionLabel !== "CURRENT SIGNED" ? "historical" : prescription.status.toLowerCase()}`}>{versionLabel ?? prescription.status}</span>
     </header>
     {prescription.signedAt && <p>Signed {formatClinicCheckIn(prescription.signedAt)}</p>}
     {prescription.notes && <p className="prescription-notes"><strong>Prescription notes</strong> {prescription.notes}</p>}

@@ -72,3 +72,58 @@
   .gbk-med-form .gbk-med-selected { align-items: flex-start; flex-wrap: wrap; }
   .gbk-med-form .gbk-med-selected .gbk-med-result-copy { flex-basis: 100%; }
 }
+
+/* Compact manual-first prescription entry. No prescribed fields are defaulted. */
+.consultation-dialog:has(.gbk-med-form) { width: min(880px, calc(100vw - 24px)); }
+.gbk-med-form .gbk-med-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--workspace-muted, #625b76);
+  font-size: 12px;
+}
+.gbk-med-form .gbk-med-name input { min-height: 43px; font-size: 14px; }
+.gbk-med-form .gbk-med-core-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1.25fr) minmax(0,1fr);
+  align-items: start;
+  gap: 12px;
+}
+.gbk-med-form .gbk-med-schedule-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1.25fr) minmax(0,1fr);
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #eeeaf5;
+}
+.gbk-med-form .gbk-med-schedule-grid .gbk-med-choice > label,
+.gbk-med-form .gbk-med-core-grid .gbk-med-choice > label { font-size: 13px; }
+.gbk-med-form .gbk-med-quantity-row { max-width: 340px; }
+.gbk-med-form .gbk-med-optional-fields { padding: 4px 0; align-items: start; }
+.gbk-med-form .gbk-med-summary { font-size: 12px; }
+.gbk-med-form .gbk-med-summary small:empty { display: none; }
+@media (max-width: 620px) {
+  .gbk-med-form .gbk-med-core-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .gbk-med-form .gbk-med-core-grid > :first-child { grid-column: 1 / -1; }
+  .gbk-med-form .gbk-med-schedule-grid { grid-template-columns: minmax(0,1fr); }
+  .gbk-med-form .gbk-med-optional-fields { grid-template-columns: minmax(0,1fr); }
+}
+
+/* One small medicine dialog with only Cancel and Save medicine. */
+.consultation-dialog:has(.rx-compact-form) { width: min(640px, calc(100vw - 24px)); }
+.consultation-dialog:has(.rx-compact-form) .consultation-dialog-layout > header > button { display: none; }
+.consultation-dialog:has(.rx-compact-form) .consultation-dialog-body { padding: 12px 16px; }
+.rx-compact-form .rx-compact-fields { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rx-compact-form .gbk-med-section { padding: 0; border: 0; border-radius: 0; gap: 10px; }
+.rx-compact-form .rx-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.rx-compact-form .rx-form-grid > .medicine-wide { grid-column: 1 / -1; }
+.rx-compact-form .rx-form-grid > label { align-content: start; }
+.rx-compact-form .rx-dose-shortcuts { display: flex; flex-wrap: wrap; gap: 10px; }
+.rx-compact-form .rx-dose-shortcuts button { min-height: 28px; }
+.rx-compact-form .gbk-med-mode { justify-content: flex-end; }
+.rx-compact-form .gbk-med-mode > span { display: none; }
+@media (max-width: 420px) {
+  .rx-compact-form .rx-form-grid { grid-template-columns: minmax(0,1fr); }
+}

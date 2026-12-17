@@ -1,0 +1,350 @@
+/* GBK Signature popup family. Loaded once; explicit surfaces only.
+   Existing dialog lifecycle, validation, focus management and routing stay local. */
+:root {
+  --gbk-popup-surface: #fff;
+  --gbk-popup-ink: #211d32;
+  --gbk-popup-muted: #5c6476;
+  --gbk-popup-line: #e5e0ed;
+  --gbk-popup-soft: #f8f7fb;
+  --gbk-popup-accent: #6032bb;
+  --gbk-popup-primary: linear-gradient(110deg, #794bd3, #5729b7);
+  --gbk-popup-header: linear-gradient(112deg, #252038, #382852 67%, #473067);
+  --gbk-popup-scrim: rgb(33 24 54 / 58%);
+  --gbk-popup-shadow: 0 30px 60px rgb(17 11 30 / 27%), 0 5px 18px rgb(26 13 48 / 16%);
+  --gbk-popup-radius: 23px;
+  --gbk-popup-control: 10px;
+  --gbk-popup-pad: clamp(16px, 3vw, 26px);
+  --gbk-popup-seal-size: 76px;
+  --gbk-popup-seal-bg: linear-gradient(150deg, #e8fff2, #cfefdc);
+  --gbk-popup-seal-shadow: 0 0 0 7px #f0faf4, 0 7px 18px rgb(21 104 69 / 12%);
+}
+
+/* Specific selectors intentionally outrank lazy portal styles. Never target every dialog:
+   the billing native-layer host and anatomy presentation mode must stay full screen. */
+html body :is(.consultation-dialog, .confirm-dialog, .success-modal, .admin-decision-dialog,
+  .reception-follow-up-dialog, .staff-overview .staff-overview-status-dialog) {
+  box-sizing: border-box;
+  border: 1px solid var(--gbk-popup-line);
+  border-radius: var(--gbk-popup-radius);
+  background: var(--gbk-popup-surface);
+  color: var(--gbk-popup-ink);
+  box-shadow: var(--gbk-popup-shadow);
+  overscroll-behavior: contain;
+}
+html body :is(.consultation-dialog, .admin-decision-dialog, .reception-follow-up-dialog,
+  .staff-overview-status-dialog, .reception-drawer, .patient-billing-drawer, .anatomy-dialog)::backdrop,
+html body :is(.confirm-dialog-overlay, .success-modal-overlay) {
+  background: var(--gbk-popup-scrim);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+html body :is(.confirm-dialog-overlay, .success-modal-overlay) {
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: auto;
+}
+html body .confirm-dialog-overlay { place-items: center; }
+html body :is(.confirm-dialog, .success-modal, .admin-decision-dialog,
+  .reception-follow-up-dialog, .staff-overview .staff-overview-status-dialog) {
+  max-height: calc(100dvh - 24px);
+  padding: var(--gbk-popup-pad);
+  overflow: auto;
+}
+html body :is(.admin-decision-dialog, .reception-follow-up-dialog, .staff-overview .staff-overview-status-dialog) {
+  width: min(490px, calc(100vw - 24px));
+  max-width: 100%;
+  margin: auto;
+}
+html body :is(.confirm-dialog, .success-modal, .admin-decision-dialog, .reception-follow-up-dialog,
+  .staff-overview-status-dialog, .consultation-dialog) :is(h2, h3, p, dt, dd, li) {
+  overflow-wrap: anywhere;
+}
+
+/* Confirm, prompt, alert and form: one compact layout, with expanded width for real content. */
+html body .confirm-dialog-overlay .confirm-dialog {
+  width: min(554px, 100%);
+  padding: var(--gbk-popup-pad);
+  max-height: calc(100dvh - 24px);
+  border-radius: var(--gbk-popup-radius);
+}
+html body .confirm-dialog-overlay .confirm-dialog:has(.confirm-dialog__illustration),
+html body .confirm-dialog-overlay .confirm-dialog:has(.confirm-dialog__fields),
+html body .confirm-dialog-overlay .confirm-dialog:has(.confirm-dialog__detail:nth-child(3)) {
+  width: min(740px, 100%);
+}
+html body .confirm-dialog .confirm-dialog__hero:not(:has(.confirm-dialog__illustration)) {
+  display: block;
+}
+html body .confirm-dialog .confirm-dialog__icon {
+  width: 50px; height: 50px;
+  border-radius: 15px;
+  margin: 0 0 13px;
+}
+html body .confirm-dialog h2,
+html body .admin-decision-dialog h2,
+html body .reception-follow-up-dialog-form h3,
+html body .staff-overview-status-dialog header h3 {
+  color: var(--gbk-popup-ink);
+  font-size: clamp(21px, 3vw, 25px);
+  font-weight: 720;
+  letter-spacing: -.035em;
+  line-height: 1.22;
+}
+html body .confirm-dialog .confirm-dialog__description {
+  font-size: 13px; max-width: 65ch; line-height: 1.6; color: var(--gbk-popup-muted);
+  margin-top: 9px;
+}
+html body .confirm-dialog .confirm-dialog__details {
+  margin-top: 18px;
+  gap: 7px;
+}
+html body .confirm-dialog .confirm-dialog__detail {
+  min-height: 61px; padding: 10px 12px;
+  border-color: var(--gbk-popup-line); border-radius: 12px; background: var(--gbk-popup-soft);
+}
+html body .confirm-dialog .confirm-dialog__detail dt { font-size: 10px; color: var(--gbk-popup-muted); }
+html body .confirm-dialog .confirm-dialog__detail dd { font-size: 13px; color: var(--gbk-popup-ink); }
+html body .confirm-dialog .confirm-dialog__actions,
+html body .admin-decision-dialog .admin-dialog-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 14px;
+  border-top: 1px solid var(--gbk-popup-line);
+}
+html body :is(.confirm-dialog__actions, .admin-dialog-actions, .reception-follow-up-dialog .reception-form-actions,
+  .staff-overview-status-dialog footer, .success-modal-actions) > button {
+  min-height: 44px; min-width: 0;
+  padding: 10px 14px; border-radius: var(--gbk-popup-control);
+  font-size: 13px; line-height: 1.35; font-weight: 650;
+  white-space: normal; overflow-wrap: anywhere;
+}
+html body .confirm-dialog :is(.confirm-dialog__cancel) {
+  border-color: var(--gbk-popup-line); color: #53416d; background: #fff;
+}
+html body .confirm-dialog:is(.confirm-dialog--info, .confirm-dialog--success) .confirm-dialog__confirm:not(:disabled),
+html body .admin-decision-dialog .admin-dialog-confirm.is-approve:not(:disabled),
+html body .staff-overview-status-dialog footer .is-primary:not(:disabled),
+html body .success-modal .success-modal-primary:not(:disabled) {
+  background: var(--gbk-popup-primary); color: white; border-color: #6b38c7;
+  box-shadow: 0 6px 14px rgb(95 45 177 / 21%);
+}
+html body :is(.confirm-dialog__confirm, .admin-dialog-confirm, .success-modal-primary, .staff-overview-status-dialog footer .is-primary):hover:not(:disabled) { filter: brightness(.96); }
+/* Warning, danger and error buttons intentionally retain distinct semantic colors. */
+html body .confirm-dialog--warning .confirm-dialog__confirm:not(:disabled) { background: #92580c; }
+html body .confirm-dialog:is(.confirm-dialog--danger, .confirm-dialog--error) .confirm-dialog__confirm:not(:disabled) { background: #a52e3e; }
+html body .confirm-dialog :is(.confirm-dialog__actions button, .confirm-dialog__field input, .confirm-dialog__field textarea):focus-visible,
+html body :is(.admin-decision-dialog, .staff-overview-status-dialog, .reception-follow-up-dialog, .success-modal) button:focus-visible {
+  outline: 2px solid #7047d7; outline-offset: 3px;
+}
+
+/* Shared success seal — the same visual signature for doctor, registration and billing. */
+html body :is(.confirm-dialog--success .confirm-dialog__icon, .success-modal .success-modal-icon,
+  .consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-mark) {
+  width: var(--gbk-popup-seal-size); height: var(--gbk-popup-seal-size);
+  flex: 0 0 auto; margin: 5px auto 17px;
+  display: grid; place-items: center;
+  color: #11714e; border: 1px solid #c3e9d5; border-radius: 50%;
+  background: var(--gbk-popup-seal-bg); box-shadow: var(--gbk-popup-seal-shadow);
+}
+html body .confirm-dialog-overlay .confirm-dialog.confirm-dialog--success {
+  width: min(490px, 100%);
+  background: radial-gradient(ellipse at 50% -18%, #e6f7ee, transparent 48%), #fff;
+}
+html body .confirm-dialog--success .confirm-dialog__hero:not(:has(.confirm-dialog__illustration)) { text-align: center; }
+html body .confirm-dialog--success .confirm-dialog__description { margin-inline: auto; }
+html body .confirm-dialog--success .confirm-dialog__icon svg { width: 34px; height: 34px; }
+html body .confirm-dialog--success .confirm-dialog__actions {
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  border-top: 0; padding-top: 0; gap: 5px;
+}
+html body .confirm-dialog--success .confirm-dialog__confirm { grid-row: 1; min-height: 46px; }
+html body .confirm-dialog--success .confirm-dialog__cancel { border: 0 !important; background: transparent; color: var(--gbk-popup-accent); }
+html body .billing-final-success .confirm-dialog__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body .billing-final-success .confirm-dialog__detail:nth-child(2) dd { font-size: 20px; color: #11714e; }
+
+/* Approved compact consultation completion: floating X, centered title, one receipt. */
+html body .consultation-dialog.consultation-dialog--signature-completion {
+  width: min(476px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  border-radius: var(--gbk-popup-radius); overflow: hidden;
+  background: radial-gradient(ellipse at 50% -20%, #e6f7ee, transparent 48%), #fff;
+}
+html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-layout {
+  max-height: calc(100dvh - 26px); position: relative;
+}
+html body .consultation-dialog--signature-completion .consultation-dialog-layout > header.gbk-popup-success-header {
+  position: absolute; inset: 8px 8px auto auto; padding: 0;
+  background: transparent; color: var(--gbk-popup-muted); border: 0;
+  z-index: 2; box-shadow: none;
+}
+.gbk-popup-sr-only {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; overflow: hidden !important; clip-path: inset(50%);
+  white-space: nowrap; border: 0 !important;
+}
+html body .consultation-dialog--signature-completion .consultation-dialog-layout > header.gbk-popup-success-header > button {
+  display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; min-width: 44px;
+  padding: 0; background: transparent; color: var(--gbk-popup-muted); border: 0;
+  border-radius: 50%; box-shadow: none;
+}
+html body .consultation-dialog--signature-completion .consultation-dialog-layout > header.gbk-popup-success-header > button svg {
+  width: 19px; height: 19px;
+}
+html body .consultation-dialog--signature-completion .consultation-dialog-layout > header.gbk-popup-success-header > button:hover:not(:disabled) { background: #efedf4; }
+html body .consultation-dialog--signature-completion .consultation-dialog-layout > header.gbk-popup-success-header > button:focus-visible { outline: 2px solid var(--gbk-popup-accent); }
+html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-body {
+  background: transparent; padding: 24px var(--gbk-popup-pad) 0; scrollbar-gutter: auto;
+  scroll-padding-block: 12px; min-height: 0;
+}
+html body .consultation-dialog--signature-completion .signature-completion-hero {
+  display: grid; justify-items: center; text-align: center; gap: 0;
+  background: transparent; border: 0; border-radius: 0; padding: 2px 3px 6px;
+}
+html body .consultation-dialog--signature-completion .signature-completion-hero h3 {
+  color: var(--gbk-popup-ink); font-size: clamp(21px, 4.5vw, 26px); font-weight: 720;
+  line-height: 1.2; letter-spacing: -.045em;
+}
+html body .consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-subtitle {
+  margin-top: 7px; font-size: 13px; line-height: 1.5; color: var(--gbk-popup-muted);
+}
+html body .consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-mark svg { width: 38px; height: 38px; }
+.gbk-popup-receipt {
+  min-width: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--gbk-popup-line);
+  background: var(--gbk-popup-soft);
+}
+html body .consultation-dialog--signature-completion .signature-completion-patient {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+  padding: 12px; border: 0; border-radius: 0; background: transparent;
+}
+html body .consultation-dialog--signature-completion .signature-completion-patient .doctor-patient-identity { flex: 1 1 176px; }
+html body .consultation-dialog--signature-completion .signature-completion-patient .doctor-patient-initials {
+  flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; font-size: 15px;
+}
+html body .consultation-dialog--signature-completion .signature-completion-patient dl {
+  flex: 1 0 100%; width: 100%; display: flex; flex-wrap: wrap; gap: 5px 14px; padding: 0; border: 0; margin: 0;
+}
+html body .consultation-dialog--signature-completion .signature-completion-patient dl > div {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px;
+}
+.gbk-popup-signed { color: #11714e; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.gbk-popup-pending { color: var(--gbk-popup-muted); font-size: 11px; margin-inline-start: auto; white-space: nowrap; }
+html body .consultation-dialog--signature-completion .signature-completion-checks {
+  background: transparent; border: 0; border-radius: 0; border-top: 1px solid var(--gbk-popup-line);
+}
+html body .consultation-dialog--signature-completion .signature-completion-checks li {
+  padding: 9px 12px; gap: 8px;
+}
+html body .consultation-dialog--signature-completion .signature-completion-checks .signature-completion-next { background: transparent; }
+html body .consultation-dialog--signature-completion .signature-completion-tick {
+  width: 29px; height: 29px; flex: 0 0 29px; border-radius: 8px;
+}
+html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-layout > footer {
+  background: #fff; border: 0; box-shadow: none;
+  padding: 17px var(--gbk-popup-pad) 14px; gap: 5px 8px;
+}
+html body .consultation-dialog.consultation-dialog--signature-completion footer .button-primary:not(:disabled) {
+  min-height: 46px; border-radius: var(--gbk-popup-control); background: var(--gbk-popup-primary);
+  box-shadow: 0 6px 14px rgb(95 45 177 / 25%);
+}
+html body .consultation-dialog.consultation-dialog--signature-completion footer .button-secondary {
+  background: transparent; border: 0; min-height: 44px; color: var(--gbk-popup-accent);
+}
+html body .consultation-dialog.consultation-dialog--signature-completion footer .button-secondary:hover:not(:disabled) { background: var(--gbk-popup-soft); }
+
+/* Registration completion uses the same seal, receipt and primary/secondary hierarchy. */
+html body .success-modal-overlay .success-modal {
+  width: min(476px, 100%); max-width: 100%; margin: auto; padding: 28px var(--gbk-popup-pad) 17px;
+  background: radial-gradient(ellipse at 50% -18%, #e6f7ee, transparent 48%), #fff;
+}
+html body .success-modal::before { content: none; }
+html body .success-modal .success-modal-close {
+  top: 8px; right: 8px; width: 44px; height: 44px; background: transparent;
+}
+html body .success-modal .success-modal-close:hover { background: #efedf4; }
+html body .success-modal .success-modal-icon svg { width: 38px; height: 38px; }
+html body .success-modal h2 { font-size: clamp(21px, 4.5vw, 26px); line-height: 1.2; letter-spacing: -.045em; }
+html body .success-modal .success-modal-description { margin: 7px auto 16px; font-size: 13px; line-height: 1.5; color: var(--gbk-popup-muted); }
+html body .success-modal .success-patient-card { background: var(--gbk-popup-soft); border-color: var(--gbk-popup-line); border-radius: 12px; padding: 12px; }
+html body .success-modal .success-patient-card strong { font-size: 15px; }
+html body .success-modal .success-patient-avatar { border-radius: 12px; background: #eae2fa; color: var(--gbk-popup-accent); }
+html body .success-modal .success-modal-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin-top: 17px; }
+html body .success-modal .success-modal-primary { grid-row: 1; }
+html body .success-modal .success-modal-secondary { background: transparent; color: var(--gbk-popup-accent); border: 0; }
+html body .success-modal .success-modal-footer { color: var(--gbk-popup-muted); font-size: 11px; margin: 8px 0 0; }
+
+/* Dedicated approval and operational dialogs — same typography, spacing and controls. */
+html body .admin-decision-dialog .admin-dialog-mark { width: 50px; height: 50px; margin-bottom: 13px; }
+html body .admin-decision-dialog .admin-dialog-eyebrow { font-size: 10px; color: var(--gbk-popup-accent); }
+html body .admin-decision-dialog > p { font-size: 13px; line-height: 1.6; color: var(--gbk-popup-muted); }
+html body .admin-decision-dialog .admin-dialog-copy {
+  background: var(--gbk-popup-soft); border: 1px solid var(--gbk-popup-line); border-radius: 12px;
+  padding: 11px 13px; color: var(--gbk-popup-ink);
+}
+html body .admin-decision-dialog .admin-dialog-reason { font-size: 13px; }
+html body .admin-decision-dialog .admin-dialog-reason :is(span, small) { font-size: 11px; }
+html body .admin-decision-dialog .admin-dialog-reason textarea { font-size: 13px; line-height: 1.5; }
+html body .admin-decision-dialog .admin-dialog-error { font-size: 12px; }
+html body .reception-follow-up-dialog-form { gap: 13px; }
+html body .reception-follow-up-dialog-form > p:not(.reception-drawer-error) { font-size: 13px; }
+html body .reception-follow-up-dialog .reception-form-actions { padding-top: 14px; border-top: 1px solid var(--gbk-popup-line); }
+html body .staff-overview-status-dialog .staff-overview-status-person {
+  background: var(--gbk-popup-soft); border: 1px solid var(--gbk-popup-line); border-radius: 12px;
+}
+html body .staff-overview-status-dialog footer { flex-wrap: wrap; border-top: 1px solid var(--gbk-popup-line); padding-top: 14px; }
+html body .staff-overview-status-dialog header .staff-overview-action { min-width: 44px; min-height: 44px; border-radius: var(--gbk-popup-control); }
+
+/* Review and full-size drawers share chrome, not dimensions. Keep domain-specific forms intact. */
+html body .consultation-dialog.consultation-dialog--signature-review {
+  border-radius: var(--gbk-popup-radius); box-shadow: var(--gbk-popup-shadow);
+}
+html body .consultation-dialog--signature-review .consultation-dialog-layout > header { background: var(--gbk-popup-header); }
+html body .consultation-dialog--signature-review .consultation-dialog-layout > footer .button-primary:not(:disabled) { background: var(--gbk-popup-primary); }
+html body :is(.reception-signature-drawer, .patient-billing-drawer, .consultation-dialog--drawer) {
+  border-radius: var(--gbk-popup-radius) 0 0 var(--gbk-popup-radius);
+  box-shadow: var(--gbk-popup-shadow);
+  border-inline-start: 1px solid var(--gbk-popup-line);
+}
+html body :is(.reception-signature-drawer .reception-drawer-header, .patient-billing-drawer .billing-drawer-header) {
+  background: linear-gradient(110deg, #f4effc, #fff 76%); border-bottom: 1px solid var(--gbk-popup-line);
+}
+html body :is(.reception-signature-drawer .reception-drawer-close, .patient-billing-drawer .billing-drawer-close) {
+  min-width: 44px; min-height: 44px; border-radius: var(--gbk-popup-control);
+}
+html body .reception-signature-drawer .reception-drawer-footer { border-top-color: var(--gbk-popup-line); }
+html body .anatomy-dialog:not([data-presenting="true"]) {
+  border-radius: var(--gbk-popup-radius); box-shadow: var(--gbk-popup-shadow); border-color: var(--gbk-popup-line);
+}
+
+/* Anchored menus/date selectors and notifications: consistent surface, no modal behavior. */
+html body :is(.column-visibility__popover, .follow-up-calendar-popover, .profile-dropdown, .follow-up-action-menu) {
+  border-radius: 14px; border-color: var(--gbk-popup-line);
+  box-shadow: 0 12px 35px rgb(26 13 48 / 16%), 0 3px 9px rgb(26 13 48 / 7%);
+}
+html body .follow-up-success-toast {
+  border-radius: 12px; box-shadow: 0 8px 22px rgb(21 104 69 / 12%);
+}
+
+@media (max-width: 560px) {
+  :root { --gbk-popup-radius: 18px; --gbk-popup-pad: 16px; --gbk-popup-seal-size: 68px; }
+  html body .confirm-dialog .confirm-dialog__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body :is(.confirm-dialog__actions, .admin-dialog-actions, .reception-follow-up-dialog .reception-form-actions, .staff-overview-status-dialog footer) > button {
+    flex: 1 1 120px;
+  }
+  html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-body { padding-top: 22px; }
+  html body .consultation-dialog--signature-completion .signature-completion-patient dl { gap: 5px 10px; }
+  html body .consultation-dialog.consultation-dialog--signature-review { border-radius: var(--gbk-popup-radius); }
+  html body :is(.reception-signature-drawer, .patient-billing-drawer, .consultation-dialog--drawer) { border-radius: 0; border-inline-start: 0; }
+}
+@media (max-width: 380px) {
+  html body .confirm-dialog .confirm-dialog__details,
+  html body .staff-overview-status-dialog .staff-overview-status-details { grid-template-columns: minmax(0, 1fr); }
+  html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-layout > footer { grid-template-columns: minmax(0, 1fr); }
+  html body .consultation-dialog--signature-completion .signature-completion-checks li { flex-wrap: wrap; }
+}
+@media (max-height: 540px) {
+  :root { --gbk-popup-pad: 14px; --gbk-popup-seal-size: 56px; }
+  html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-body { padding-top: 12px; }
+  html body .consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-layout > footer { padding-block: 8px; }
+  html body .confirm-dialog .confirm-dialog__actions { position: static; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body :is(.success-modal, .success-modal-overlay, .confirm-dialog, .confirm-dialog-overlay) { animation-duration: .01ms !important; }
+  html body .success-modal .success-modal-icon svg { animation: none; stroke-dashoffset: 0; }
+}

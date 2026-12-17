@@ -18,17 +18,17 @@ export default function NextFollowUpPlan({ plan, onChange, disabled = false, sig
     <header>
       <div><h3 id={id + "-heading"}>Next follow-up <span>Optional</span></h3>
         <p>{signed ? "Choose the next review date." : "Scheduled after signing. Not saved with a draft."}</p></div>
-      {plan.enabled && plan.date && <strong className="next-followup-date">{formatClinicDate(plan.date)}</strong>}
+      {plan.enabled && plan.date && <div className="next-followup-date"><span>Planned follow-up</span><strong>{formatClinicDate(plan.date)}</strong></div>}
     </header>
     <div className="next-followup-choices" role="group" aria-label="Follow-up interval">
-      <button type="button" disabled={disabled} aria-pressed={!plan.enabled} onClick={() => onChange({ ...emptyFollowUpPlan })}>None</button>
+      <button type="button" disabled={disabled} aria-pressed={!plan.enabled} onClick={() => onChange({ ...emptyFollowUpPlan })}><strong>None</strong><small>No follow-up</small></button>
       {choices.map(days => {
         const date = dateAfterClinicDays(today, days);
         return <button type="button" key={days} disabled={disabled} aria-pressed={plan.enabled && plan.date === date}
-          onClick={() => onChange({ ...plan, enabled: true, date })}>{days} days</button>;
+          onClick={() => onChange({ ...plan, enabled: true, date })}><strong>{days} days</strong><small>{formatClinicDate(date)}</small></button>;
       })}
       <button type="button" disabled={disabled} aria-pressed={plan.enabled && !isPreset}
-        onClick={() => onChange({ ...plan, enabled: true, date: "" })}>Custom</button>
+        onClick={() => onChange({ ...plan, enabled: true, date: "" })}><strong>Custom</strong><small>Pick a date</small></button>
     </div>
     {plan.enabled && <div className="next-followup-fields">
       <label htmlFor={id + "-date"}>Review date

@@ -423,3 +423,204 @@
 .doctor-opd .treatment-unsaved { margin: 0; background: #fff7e7; color: #785614; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 .doctor-opd .clinical-orders [hidden] { display: none !important; }
 .doctor-opd .treatment-optional summary:focus-visible { outline: 2px solid #6941c6; outline-offset: 2px; }
+
+/* Phase 7.2B.1 UX: one active draft, persistent actions, compact medication rows. */
+.doctor-opd .rx-draft-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 9px;
+  padding: 10px 12px;
+  background: var(--workspace-panel, #fff);
+  border: 1px solid var(--workspace-border, #e6e1ef);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgb(26 20 50 / 5%);
+}
+.doctor-opd .rx-draft-heading,
+.doctor-opd .rx-draft-toolbar-actions,
+.doctor-opd .rx-current-draft-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+}
+.doctor-opd .rx-draft-heading h5 { font-size: 16px; }
+.doctor-opd .rx-draft-heading small,
+.doctor-opd .rx-draft-hint,
+.doctor-opd .rx-current-draft-footer small {
+  color: var(--workspace-muted);
+  font-size: 12px;
+}
+.doctor-opd .rx-draft-toolbar-actions { justify-content: flex-start; }
+.doctor-opd .rx-draft-toolbar-actions button {
+  min-height: 40px;
+  padding: 8px 13px;
+  white-space: normal;
+}
+.doctor-opd .rx-draft-toolbar-actions .rx-add-medicine { margin-inline-end: auto; }
+.doctor-opd .rx-draft-toolbar-actions .rx-save-draft:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-light);
+}
+.doctor-opd .rx-draft-status {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-size: 12px;
+  font-weight: 700;
+}
+.doctor-opd .rx-draft-status.saved { color: #216246; background: #eaf7ef; }
+.doctor-opd .rx-draft-status.unsaved { color: #80520e; background: #fff2da; }
+.doctor-opd .rx-empty-state {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+  padding: 18px 10px;
+  color: var(--workspace-muted);
+  border: 1px dashed var(--workspace-border);
+  border-radius: 10px;
+  background: var(--workspace-panel, #fff);
+  font-size: 13px;
+}
+.doctor-opd .rx-empty-state strong { color: var(--workspace-text); font-size: 14px; }
+.doctor-opd .rx-row-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--workspace-muted);
+  font-size: 11px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.doctor-opd .prescription-table .prescription-row-actions .rx-remove { color: #a53945; }
+.doctor-opd .prescription-table :is(th, td) { padding-block: 9px; }
+.doctor-opd .rx-current-draft-footer .rx-secondary-sign {
+  border-color: transparent;
+  font-size: 12px;
+  background: transparent;
+}
+@container (max-width: 540px) {
+  .doctor-opd .rx-draft-toolbar { padding: 8px; }
+  .doctor-opd .rx-draft-toolbar-actions button { flex: 1 1 auto; min-height: 36px; padding: 6px 9px; }
+  .doctor-opd .rx-draft-toolbar-actions .rx-add-medicine { margin-inline-end: 0; }
+}
+
+/* Saved-draft discard is destructive, distinct from discarding unsaved edits. */
+.doctor-opd .rx-discard-saved:not(:disabled) { color: #a52e3e; border-color: #e4b7bf; }
+.doctor-opd .rx-discard-saved:hover:not(:disabled) { background: #fff0f2; }
+.clinical-order-badge.discarded { background: #f1eef2; color: #57505e; }
+.rx-discarded-notice { color: #72535b; font-size: 12px; overflow-wrap: anywhere; }
+
+.clinical-order-badge.historical { background: #f1eef2; color: #57505e; }
+
+
+/* Prescription workflow: one editor, one save action, current signed record first. */
+.rx-simple-workspace .rx-simple-current {
+  background: #f7fbf9;
+  border: 1px solid #b9dfcc;
+  border-radius: 12px;
+  padding: 14px;
+  gap: 10px;
+}
+.rx-simple-heading, .rx-simple-savebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rx-simple-heading h5 { font-size: 16px; margin: 0 0 3px; }
+.rx-simple-current .rx-simple-med-name-list {
+  display: grid; gap: 0;
+  border: 1px solid #d8e8df;
+  border-radius: 8px;
+  background: #fff;
+}
+.rx-simple-med-name-list > span {
+  display: grid; gap: 3px; padding: 9px 11px;
+  overflow-wrap: anywhere;
+}
+.rx-simple-med-name-list > span + span { border-top: 1px solid #e1eee7; }
+.rx-simple-current .rx-simple-detail > summary {
+  color: var(--color-primary-hover, #5120b2);
+  cursor: pointer;
+  font-weight: 650;
+}
+.rx-simple-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.rx-simple-current .rx-simple-actions .button-primary,
+.rx-simple-workspace .rx-simple-actions .button-primary {
+  background: var(--color-primary, #6941c6);
+  color: #fff;
+  border: 1px solid var(--color-primary, #6941c6);
+}
+.rx-simple-savebar {
+  background: #f8f7fc; padding: 11px; border-radius: 9px;
+  border: 1px solid var(--workspace-border, #e4dff1);
+}
+.rx-simple-savebar > span { font-size: 13px; color: var(--workspace-muted); flex: 1 1 150px; }
+.rx-simple-ready {
+  display: grid; gap: 4px; padding: 11px 13px; border-radius: 9px;
+  border: 1px solid #b9dfcc; background: #eff9f3; color: #245f45;
+  font-size: 13px;
+}
+.rx-simple-ready strong { font-size: 14px; }
+.rx-simple-manage, .rx-simple-history {
+  border: 1px solid var(--workspace-border, #e4dff1);
+  border-radius: 9px; padding: 0 11px; background: #fff;
+}
+.rx-simple-manage > summary, .rx-simple-history > summary {
+  padding: 10px 0; cursor: pointer; color: var(--workspace-text, #24203a); font-weight: 650;
+}
+.rx-simple-manage > .rx-simple-actions, .rx-simple-history > .clinical-order-history { padding: 0 0 11px; }
+.rx-simple-history > summary span { color: var(--workspace-muted); margin-inline-start: 6px; font-size: 12px; }
+.rx-simple-workspace :is(summary, button):focus-visible { outline: 2px solid var(--color-primary, #6941c6); outline-offset: 2px; }
+@container (max-width: 540px) {
+  .rx-simple-workspace .rx-simple-actions { justify-content: flex-start; }
+  .rx-simple-workspace .rx-simple-actions button { min-height: 40px; }
+}
+
+/* Compact prescription workspace: one row per medicine, no extra draft save bar. */
+.doctor-opd .rx-compact-workspace { padding: 0; border: 0; background: transparent; display: grid; gap: 12px; }
+.rx-compact-workspace .rx-compact-card { min-width: 0; border: 1px solid var(--workspace-border, #e4e0ed); border-radius: 12px; background: var(--workspace-panel, #fff); }
+.rx-compact-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+.rx-compact-header h3 { margin: 0; color: var(--workspace-text, #242038); font-size: 16px; font-weight: 700; }
+.rx-compact-header small { display: block; margin-top: 2px; font-size: 12px; color: var(--workspace-muted, #667085); }
+.rx-compact-actions, .rx-row-icons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rx-compact-workspace .rx-compact-header .button-primary { background: #6540ba; color: #fff; border: 1px solid #6540ba; }
+.rx-compact-table-wrap { overflow-x: auto; max-width: 100%; }
+.rx-compact-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.rx-compact-table th { text-align: left; padding: 9px 11px; font-size: 12px; color: #625b76; font-weight: 650; background: #f5f3f9; border-block: 1px solid #e8e4ee; white-space: nowrap; }
+.rx-compact-table td { padding: 9px 11px; vertical-align: top; border-bottom: 1px solid #e8e4ee; overflow-wrap: anywhere; color: var(--workspace-text, #242038); }
+.rx-compact-table tr:last-child td { border-bottom: 0; }
+.rx-compact-table td:first-child { width: 32%; min-width: 140px; }
+.rx-compact-table td strong { display: block; font-size: 13px; }
+.rx-compact-table td small { display: block; font-size: 12px; line-height: 1.4; color: var(--workspace-muted, #667085); }
+.rx-compact-table td:last-child { min-width: 48px; }
+.rx-compact-details { margin-top: 3px; color: #6540ba; font-size: 11px; }
+.rx-compact-details summary { cursor: pointer; width: fit-content; }
+.rx-compact-details small { white-space: pre-wrap; }
+.rx-compact-workspace .rx-row-icons { flex-wrap: nowrap; }
+.rx-compact-workspace .rx-row-icons button { display: inline-grid; place-items: center; flex: 0 0 36px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid #e6e0ef; border-radius: 7px; background: white; color: #6540ba; cursor: pointer; }
+.rx-row-icons button svg { width: 17px; height: 17px; }
+.rx-compact-workspace .rx-row-icons button.rx-delete-icon { color: #b4233f; }
+.rx-compact-workspace .rx-row-icons button:hover { background: #f5f0ff; }
+.rx-compact-workspace .rx-row-icons button.rx-delete-icon:hover { background: #fff1f2; border-color: #f5cbd3; }
+.rx-compact-empty { margin: 0; padding: 18px 14px; border-top: 1px solid #e8e4ee; color: var(--workspace-muted, #667085); font-size: 13px; }
+.rx-compact-notes { border-top: 1px solid #e8e4ee; padding: 9px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.rx-compact-notes p, .rx-compact-signed-notes { flex-basis: 100%; margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rx-compact-signed-notes { padding: 10px 14px; }
+.rx-compact-workspace .rx-text-action { background: none; border: 0; color: #6540ba; padding: 4px 0; min-height: 32px; font-size: 12px; cursor: pointer; }
+.rx-compact-menu { position: relative; }
+.rx-compact-menu > summary { display: grid; place-items: center; width: 36px; height: 36px; font-size: 22px; color: #625b76; border: 1px solid #e6e0ef; border-radius: 7px; cursor: pointer; list-style: none; }
+.rx-compact-menu > summary::-webkit-details-marker { display: none; }
+.rx-compact-menu > div { position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; min-width: 170px; background: #fff; border: 1px solid #e6e0ef; border-radius: 8px; padding: 4px; box-shadow: 0 8px 22px #25183b1a; }
+.rx-compact-menu > div > button { border: none; color: #b4233f; background: white; width: 100%; text-align: left; padding: 9px; cursor: pointer; }
+.rx-compact-previous > summary { padding: 0 14px 12px; cursor: pointer; color: #6540ba; font-size: 13px; }
+@media (max-width: 650px) {
+  .rx-compact-table th, .rx-compact-table td { padding: 8px; }
+  .rx-compact-table td:first-child { min-width: 120px; }
+  .rx-compact-table { min-width: 520px; }
+}

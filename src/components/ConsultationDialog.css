@@ -203,3 +203,271 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Phase 7.2B.2B — presentation only. Deliberately scoped to the two signing dialogs. */
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) {
+  --dialog-ink: #211c35;
+  --dialog-muted: #555c70;
+  --dialog-line: #e2deeb;
+  --dialog-accent: #6032bb;
+  --dialog-surface: #fff;
+  --dialog-canvas: #f6f5fa;
+  --dialog-soft: #f1ecfb;
+  --dialog-header: linear-gradient(112deg,#252038 0%,#382852 67%,#473067 100%);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid #d9d4e4;
+  border-radius: 17px;
+  background: var(--dialog-surface);
+  color: var(--dialog-ink);
+  max-height: calc(100dvh - 28px);
+  box-shadow: 0 22px 78px rgb(17 12 32 / 37%), 0 4px 13px rgb(23 16 43 / 16%);
+  overflow: hidden;
+}
+.consultation-dialog.consultation-dialog--signature-review { width: min(1120px,calc(100vw - 36px)); }
+.consultation-dialog.consultation-dialog--signature-completion { width: min(590px,calc(100vw - 28px)); }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion)::backdrop {
+  background: rgb(24 18 41 / 63%);
+  backdrop-filter: blur(2px);
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 30px);
+  min-width: 0;
+  overflow: hidden;
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > header {
+  flex: 0 0 auto;
+  gap: 12px;
+  flex-wrap: nowrap;
+  padding: 13px 18px;
+  background: var(--dialog-header);
+  color: white;
+  border-bottom: 0;
+}
+.signature-dialog-title { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.signature-dialog-title-icon {
+  display: grid; place-items: center; width: 41px; height: 41px; flex: 0 0 41px;
+  border: 1px solid #ffffff35; border-radius: 10px; color: #fff; background: #ffffff12;
+}
+.signature-dialog-title-icon svg { width: 23px; height: 23px; }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .signature-dialog-title h2 {
+  font-size: 20px; letter-spacing: -.025em; line-height: 1.3; color: white; overflow-wrap: anywhere; margin: 0;
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > header > button {
+  flex: none; color: #fff; background: #ffffff14; border: 1px solid #ffffff44;
+  border-radius: 8px; padding: 7px 12px; min-height: 36px; box-shadow: none;
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > header > button:hover:not(:disabled) { background: #ffffff25; }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > header > button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-body {
+  flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto;
+  padding: 12px 16px; background: var(--dialog-canvas); overscroll-behavior: contain;
+  scrollbar-gutter: stable; scroll-padding-block: 10px;
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > footer {
+  position: static; flex: 0 0 auto; gap: 8px; padding: 10px 16px;
+  background: var(--dialog-surface); border-top: 1px solid var(--dialog-line);
+  box-shadow: 0 -4px 18px rgb(35 25 57 / 5%);
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > footer button {
+  min-height: 43px; min-width: 0; display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  padding: 8px 15px; border-radius: 9px; font-size: 13px; line-height: 1.3;
+  font-weight: 650; white-space: normal; text-align: center; overflow-wrap: anywhere;
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer .button-primary:not(:disabled) {
+  color: white; background: linear-gradient(110deg,#7045cf,#5123b3); border-color: #602ebe;
+  box-shadow: 0 4px 11px #5b2bac2e;
+}
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer .button-primary:not(:disabled):hover { background: #5123b3; }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer .button-secondary { background: #fff; border: 1px solid #dcd6e9; color: #432975; }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer .button-secondary:hover:not(:disabled) { background: var(--dialog-soft); }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer button:disabled { opacity: .55; cursor: not-allowed; }
+.consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer button svg { width: 18px; height: 18px; flex: none; }
+.signature-review-footer-status { font-size: 12px; color: var(--dialog-muted); margin-inline-end: auto; min-width: 0; overflow-wrap: anywhere; }
+.signature-review-footer-status:empty { display: none; }
+
+/* Review: patient and warnings span the dialog, record/nursing are side by side. */
+.consultation-dialog--signature-review .consultation-review-content {
+  display: grid; gap: 9px; min-width: 0; color: var(--dialog-ink);
+}
+.consultation-dialog--signature-review .consultation-review-content :is(p,dt,dd,li,h3,strong) { overflow-wrap: anywhere; }
+.consultation-dialog--signature-review .signature-review-patient {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px;
+  min-width: 0; padding: 10px 13px; border: 1px solid #dfd6ee; border-radius: 11px;
+  background: linear-gradient(110deg,#f1eafb,#fff 76%); border-left: 3px solid var(--dialog-accent);
+}
+.signature-review-person { display: flex; align-items: center; flex: 1 1 200px; min-width: 0; gap: 10px; }
+.signature-review-avatar { flex: 0 0 43px; width: 43px; height: 43px; display: grid; place-items: center; border-radius: 12px; background: #e5d9fa; color: #5631a0; font-size: 16px; font-weight: 750; }
+.signature-review-person > div { min-width: 0; }
+.consultation-dialog--signature-review .signature-review-person strong { font-size: 18px; line-height: 1.3; }
+.consultation-dialog--signature-review .signature-review-person p { color: var(--dialog-muted); font-size: 12px; margin-top: 3px; }
+.signature-review-patient-meta { display: flex; flex: 0 1 auto; gap: 18px; margin: 0; min-width: 0; flex-wrap: wrap; }
+.signature-review-patient-meta > div { border-inline-start: 1px solid var(--dialog-line); padding-inline-start: 14px; min-width: 0; }
+.signature-review-patient-meta dt { font-size: 11px; color: var(--dialog-muted); }
+.signature-review-patient-meta dd { margin: 3px 0 0; font-weight: 700; font-size: 13px; }
+.signature-review-emergency { padding: 5px 8px; border: 1px solid #efc4c2; background: #fff0f0; border-radius: 999px; color: #9f2f36; font-size: 12px; font-weight: 700; }
+.signature-review-signing-note { display: flex; align-items: flex-start; gap: 7px; padding: 2px 2px; color: var(--dialog-muted); }
+.signature-review-note-icon {
+  display: grid; place-items: center; width: 18px; height: 18px; flex: 0 0 18px; border: 1px solid #c6b9e2;
+  border-radius: 50%; color: #5932a4; font-size: 12px; font-weight: 750;
+}
+.consultation-dialog--signature-review .signature-review-signing-note p { font-size: 12px; line-height: 1.45; }
+.consultation-dialog--signature-review .signature-review-warning {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px; background: #fff8e8;
+  border: 1px solid #e9d4a2; border-left: 3px solid #b47a1b; border-radius: 9px; color: #754c12;
+}
+.signature-review-warning-icon { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 7px; background: #f6e6be; color: #91570d; }
+.signature-review-warning-icon svg { width: 19px; height: 19px; }
+.consultation-dialog--signature-review .signature-review-warning strong { font-size: 13px; }
+.consultation-dialog--signature-review .signature-review-warning p { margin-top: 3px; font-size: 12px; line-height: 1.45; }
+.consultation-dialog--signature-review .signature-review-warning-caution { font-weight: 600; }
+.signature-review-summary-grid { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); align-items: start; gap: 9px; }
+.signature-review-support { display: grid; align-content: start; gap: 9px; min-width: 0; }
+.consultation-dialog--signature-review .consultation-review-section {
+  display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px;
+  border: 1px solid var(--dialog-line); border-radius: 11px; background: #fff;
+  box-shadow: 0 2px 6px rgb(38 27 60 / 3%);
+}
+.signature-review-section-heading { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.signature-review-section-icon { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: var(--dialog-soft); color: #6439b4; display: grid; place-items: center; }
+.signature-review-section-icon svg { width: 19px; height: 19px; }
+.consultation-dialog--signature-review .signature-review-section-heading h3 { margin: 0; font-size: 15px; color: var(--dialog-ink); line-height: 1.3; font-weight: 700; }
+.signature-review-count { margin-inline-start: auto; padding: 3px 7px; border-radius: 999px; border: 1px solid var(--dialog-line); font-size: 11px; font-weight: 650; color: var(--dialog-muted); font-variant-numeric: tabular-nums; }
+.consultation-dialog--signature-review .signature-review-field-sheet { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; border: 1px solid var(--dialog-line); border-radius: 8px; overflow: hidden; }
+.signature-review-field-sheet > div { display: grid; grid-template-columns: minmax(105px,36%) minmax(0,1fr); align-items: stretch; min-width: 0; border-bottom: 1px solid var(--dialog-line); }
+.signature-review-field-sheet > div:last-child { border-bottom: 0; }
+.consultation-dialog--signature-review .signature-review-field-sheet dt {
+  display: flex; align-items: center; padding: 9px 8px;
+  border-inline-end: 1px solid var(--dialog-line); background: #f8f7fb;
+  font-size: 12px; font-weight: 650; line-height: 1.4;
+}
+.consultation-dialog--signature-review .signature-review-field-sheet dd {
+  margin: 0; padding: 9px 10px; font-size: 13px; line-height: 1.45; color: var(--dialog-ink); white-space: pre-wrap; min-width: 0;
+}
+.consultation-dialog--signature-review .signature-review-field-sheet dd.signature-review-missing,
+.consultation-dialog--signature-review .signature-review-missing { color: var(--dialog-muted); font-weight: 400; }
+.signature-review-diagnosis { background: #faf7ff; box-shadow: inset 3px 0 var(--dialog-accent); }
+.consultation-dialog--signature-review .signature-review-diagnosis dt { background: #eee7fa; color: #54318f; }
+.consultation-dialog--signature-review .signature-review-diagnosis dd { font-weight: 650; }
+.consultation-dialog--signature-review .doctor-simple-details { margin: 0; }
+.consultation-dialog--signature-review .doctor-simple-details summary { padding: 8px 10px; font-size: 12px; cursor: pointer; border: 1px solid var(--dialog-line); }
+.consultation-dialog--signature-review .doctor-simple-details[open] .signature-review-field-sheet { margin-top: 7px; }
+.consultation-dialog--signature-review .signature-review-vitals .doctor-opd-vitals {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin: 0; padding: 0; background: transparent; border: 0;
+}
+.consultation-dialog--signature-review .signature-review-vitals .doctor-opd-vitals > div {
+  box-sizing: border-box; min-width: 0; border: 1px solid #e7e2ee; padding: 7px 8px;
+  border-radius: 8px; background: #faf9fc; box-shadow: none;
+}
+.consultation-dialog--signature-review .signature-review-vitals .doctor-opd-vitals .doctor-premium-icon { width: 28px; height: 28px; flex: 0 0 28px; }
+.consultation-dialog--signature-review .signature-review-vitals .doctor-opd-vitals dt { font-size: 11px; color: var(--dialog-muted); line-height: 1.35; }
+.consultation-dialog--signature-review .signature-review-vitals .doctor-opd-vitals dd { font-size: 13px; font-weight: 700; color: var(--dialog-ink); }
+.signature-review-allergy { display: grid; align-items: start; grid-template-columns: minmax(60px,.35fr) minmax(0,1fr); gap: 8px; min-width: 0; font-size: 12px; padding: 8px 9px; border-top: 1px solid var(--dialog-line); color: var(--dialog-ink); }
+.signature-review-allergy span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.consultation-dialog--signature-review .signature-review-followup p { line-height: 1.45; font-size: 12px; }
+.consultation-dialog--signature-review .consultation-review-orders { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 9px; align-items: start; }
+.consultation-dialog--signature-review .consultation-review-related { display: grid; gap: 9px; min-width: 0; }
+.consultation-dialog--signature-review .consultation-review-orders ul { padding-inline-start: 16px; font-size: 13px; }
+.consultation-dialog--signature-review .consultation-review-orders li p { font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+.consultation-dialog--signature-review .consultation-review-orders .prescription-details { min-width: 0; border: 1px solid var(--dialog-line); border-radius: 9px; padding: 9px; }
+.consultation-dialog--signature-review .prescription-details :is(dd,p,li,strong) { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Completion: one clear status hero, patient receipt and verified next actions. */
+.consultation-dialog--signature-completion .doctor-completion { display: grid; gap: 10px; text-align: left; padding: 0; }
+.signature-completion-hero {
+  display: flex; align-items: center; gap: 14px; min-width: 0;
+  padding: 16px 14px; border: 1px solid #cde8de; border-radius: 12px;
+  background: radial-gradient(ellipse at 0% 0%,#d8f3e8 0%,transparent 65%),#f5fbf8;
+}
+.consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-mark {
+  flex: 0 0 59px; width: 59px; height: 59px; margin: 0; border: 1px solid #b9e5d2; border-radius: 18px;
+  color: #11714e; background: #dff5e9; box-shadow: 0 0 0 4px #ffffffb5;
+}
+.consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-mark svg { width: 36px; height: 36px; }
+.consultation-dialog--signature-completion .signature-completion-hero h3 { font-size: 20px; color: #204034; letter-spacing: -.025em; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-subtitle { color: #426456; font-size: 13px; line-height: 1.4; margin: 5px 0 0; }
+.consultation-dialog--signature-completion .signature-completion-patient { padding: 12px; min-width: 0; background: #fff; border: 1px solid var(--dialog-line); border-radius: 10px; gap: 10px; }
+.consultation-dialog--signature-completion .signature-completion-patient .doctor-patient-identity { flex: 1 1 180px; min-width: 0; }
+.consultation-dialog--signature-completion .signature-completion-patient .doctor-patient-identity > div { min-width: 0; overflow-wrap: anywhere; }
+.consultation-dialog--signature-completion .signature-completion-patient .doctor-patient-initials { background: #e9e0fc; color: #5631a0; }
+.signature-completion-patient dl { display: grid; gap: 7px 10px; margin: 0; min-width: 0; padding-inline-start: 10px; border-inline-start: 1px solid var(--dialog-line); }
+.signature-completion-patient dl > div { display: grid; gap: 3px; min-width: 0; }
+.signature-completion-patient dt { color: var(--dialog-muted); font-size: 11px; }
+.signature-completion-patient dd { color: var(--dialog-ink); font-size: 12px; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.consultation-dialog--signature-completion .signature-completion-checks {
+  display: grid; gap: 0; padding: 0; margin: 0; background: #fff; border: 1px solid var(--dialog-line);
+  color: var(--dialog-ink); border-radius: 10px; overflow: hidden; list-style: none;
+}
+.signature-completion-checks li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 12px; border-bottom: 1px solid var(--dialog-line); }
+.signature-completion-checks li:last-child { border-bottom: 0; }
+.signature-completion-checks .signature-completion-next { background: #faf7ff; }
+.signature-completion-next .signature-completion-tick { color: #6032bb; background: #eee7fb; }
+.signature-completion-tick { flex: 0 0 25px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; color: #14724e; background: #e1f4e9; font-size: 14px; font-weight: 750; }
+.signature-completion-checks li > span:last-child { min-width: 0; }
+.signature-completion-checks li strong { font-size: 13px; font-weight: 650; color: var(--dialog-ink); overflow-wrap: anywhere; }
+.consultation-dialog.consultation-dialog--signature-completion .consultation-dialog-layout > footer { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.consultation-dialog.consultation-dialog--signature-completion footer .button-primary { grid-column: 1 / -1; grid-row: 1; }
+.consultation-dialog.consultation-dialog--signature-completion footer > .button-secondary:last-child:nth-child(2) { grid-column: 1 / -1; }
+.consultation-dialog--signature-completion .next-followup-result { min-width: 0; display: grid; gap: 8px; text-align: left; }
+.consultation-dialog--signature-completion .next-followup-plan { min-width: 0; margin: 0; background: #fff; }
+.consultation-dialog--signature-completion .next-followup-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.consultation-dialog--signature-completion .next-followup-choices button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.consultation-dialog--signature-completion .next-followup-fields { grid-template-columns: minmax(0,1fr); }
+.consultation-dialog--signature-completion .next-followup-fields :is(input,textarea) { max-width: 100%; }
+.consultation-dialog--signature-completion .doctor-completion-warning { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Responsive at actual viewport widths; header/footer remain outside the only scroll region. */
+@media (max-width: 900px) {
+  .consultation-dialog--signature-review .signature-review-summary-grid { grid-template-columns: minmax(0,1fr) minmax(0,.95fr); }
+  .consultation-dialog--signature-review .signature-review-field-sheet > div { grid-template-columns: minmax(92px,40%) minmax(0,1fr); }
+}
+@media (max-width: 700px) {
+  .consultation-dialog.consultation-dialog--signature-review,
+  .consultation-dialog.consultation-dialog--signature-completion { width: calc(100vw - 16px); border-radius: 12px; max-height: calc(100dvh - 16px); }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout { max-height: calc(100dvh - 18px); }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > header { padding: 10px 12px; gap: 8px; }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .signature-dialog-title h2 { font-size: 17px; }
+  .signature-dialog-title { gap: 8px; }
+  .signature-dialog-title-icon { flex-basis: 34px; width: 34px; height: 34px; }
+  .signature-dialog-title-icon svg { width: 20px; height: 20px; }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-body { padding: 9px 10px; scrollbar-gutter: auto; }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > footer { padding: 9px 10px; }
+  .consultation-dialog--signature-review .signature-review-summary-grid,
+  .consultation-dialog--signature-review .consultation-review-orders { grid-template-columns: minmax(0,1fr); }
+  .signature-review-patient-meta { flex: 1 1 100%; justify-content: flex-start; gap: 16px; }
+  .signature-review-patient-meta > div { padding-inline-start: 10px; }
+  .consultation-dialog--signature-review .consultation-dialog-layout > footer { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .signature-review-footer-status { grid-column: 1 / -1; margin: 0; }
+  .signature-review-footer-status:empty { display: none; }
+}
+@media (max-width: 380px) {
+  .signature-completion-hero { gap: 9px; padding: 11px 10px; }
+  .consultation-dialog--signature-completion .signature-completion-hero .doctor-completion-mark { flex-basis: 44px; width: 44px; height: 44px; }
+  .consultation-dialog--signature-completion .signature-completion-hero h3 { font-size: 17px; }
+  .signature-completion-patient dl { flex: 1 1 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .consultation-dialog--signature-review .signature-review-field-sheet > div { grid-template-columns: minmax(0,1fr); }
+  .consultation-dialog--signature-review .signature-review-field-sheet dt { border-inline-end: 0; border-bottom: 1px solid var(--dialog-line); padding-block: 6px; }
+  .consultation-dialog--signature-completion .next-followup-choices { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) footer button { padding-inline: 8px; }
+}
+@media (max-height: 540px) and (min-width: 701px) {
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > header { padding-block: 7px; }
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > footer { padding-block: 7px; }
+}
+@media (pointer: coarse) {
+  .consultation-dialog:is(.consultation-dialog--signature-review,.consultation-dialog--signature-completion) .consultation-dialog-layout > :is(header,footer) button { min-height: 44px; }
+}
+
+@media (min-width: 701px) {
+  .consultation-dialog--signature-review .consultation-review-orders.signature-review-orders-compact {
+    grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch;
+  }
+  .consultation-dialog--signature-review .signature-review-orders-compact > .consultation-review-related { display: contents; }
+}
+.consultation-dialog--signature-review .prescription-details .medicine-details dl { min-width: 0; }
+.consultation-dialog--signature-review .prescription-details .medicine-details dl > div { min-width: 0; }
+@media (max-width: 420px) {
+  .consultation-dialog--signature-review .prescription-details .medicine-details dl { grid-template-columns: minmax(0,1fr); }
+}

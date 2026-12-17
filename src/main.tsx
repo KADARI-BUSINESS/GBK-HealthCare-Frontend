@@ -5,6 +5,7 @@ import PortalRouter from './PortalRouter.tsx'
 import { AppDialogProvider } from './components/common/AppDialogProvider.tsx'
 import './WorkspaceSystem.css'
 import './ResponsiveRefinement.css'
+import './PopupSystem.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

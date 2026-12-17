@@ -5,6 +5,8 @@ import type { FollowUpPlan } from "../api/nextFollowUp";
 import { formatClinicDate } from "./common/clinicCalendarDate";
 import ConsultationDialog from "./ConsultationDialog";
 import PrescriptionDetails, { RecordedValue } from "./PrescriptionDetails";
+import { resolvePrescriptionVersions, canSignDraft, prescriptionVersionLabel } from "../api/prescriptionVersions";
+import { prescriptionReviewRecords } from "../api/prescriptionWorkspace";
 
 const recordFields = [
   ["chiefComplaints", "Patient complaints"],
@@ -27,6 +29,18 @@ type Orders = {
   referrals: Referral[] | null;
 };
 
+function ReviewSectionHeading({ label, icon, count }: { label: string; icon: "clinical" | "vitals" | "followup" | "orders"; count?: number }) {
+  const path = icon === "clinical" ? "M8 3h8v4H8z M8 5H5v16h14V5h-3 M8 11h8 M8 15h5"
+    : icon === "vitals" ? "M3 12h5l2-5 4 10 2-5h5 M3 8C3 3 9 2 12 6c3-4 9-3 9 2 M5 16l7 6 7-6"
+    : icon === "followup" ? "M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18 M8 15h4"
+    : "M4 5h16v15H4z M8 9h8 M8 13h8 M8 17h5";
+  return <header className="signature-review-section-heading">
+    <span className="signature-review-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg></span>
+    <h3>{label}</h3>
+    {count !== undefined && <span className="signature-review-count" aria-label={`${count} recorded`}>{count}</span>}
+  </header>;
+}
+
 function ReviewOrders({ label, loading, count, children }: {
   label: string;
   loading: boolean;
@@ -34,7 +48,7 @@ function ReviewOrders({ label, loading, count, children }: {
   children: ReactNode;
 }) {
   return <section className="consultation-review-section">
-    <h3>{label}</h3>
+    <ReviewSectionHeading label={label} icon="orders" count={loading ? undefined : count} />
     {loading ? <p role="status">Loading {label.toLowerCase()}...</p> :
       count === undefined ? <p role="status">Could not load {label.toLowerCase()}.</p> :
       count === 0 ? <p>None recorded.</p> : children}
@@ -78,56 +92,87 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
   }, [encounter.queueEntryId]);
 
   const loading = orders === null;
-  const draftCount = orders?.prescriptions?.filter((prescription) => prescription.status === "DRAFT").length ?? 0;
+  const reviewPrescriptions = orders?.prescriptions?.filter(p => p.status !== "DISCARDED");
+  const draftCount = reviewPrescriptions?.filter((prescription) => prescription.status === "DRAFT").length ?? 0;
   const draftPrescriptions = draftCount > 0;
+  const currentVersion = resolvePrescriptionVersions(reviewPrescriptions ?? []);
+  const versionProblem = Boolean(reviewPrescriptions && (currentVersion.ambiguous
+    || reviewPrescriptions.some(p => p.status === "DRAFT" && !canSignDraft(p, reviewPrescriptions))));
+  // Review only the prescription that will be used. Keep the complete fetched
+  // list in ReviewedOrders so the existing stale-review check is unchanged.
+  const visibleReviewPrescriptions = prescriptionReviewRecords(reviewPrescriptions, currentVersion.current, versionProblem);
   const recordedOptional = optionalFields.filter(([key]) => draft[key]?.trim());
   const missing = recordFields.filter(([key]) => !draft[key]?.trim()).map(([, label]) => label);
   const ordersUnavailable = !loading && (!orders?.prescriptions || !orders?.investigations || !orders?.referrals);
 
-  return <ConsultationDialog title="Review & complete consultation" variant="review" busy={busy} onDismiss={onDismiss}
+  const initials = encounter.patientName.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "P";
+
+  return <ConsultationDialog title="Review & complete consultation" variant="review" presentation="signature-review" busy={busy} onDismiss={onDismiss}
     actions={<>
+      <div className="signature-review-footer-status" role="status">
+        {busy ? "Completing consultation…" : loading ? "Verifying clinical orders…" : ordersUnavailable ? "Clinical orders unavailable" : draftCount > 1 ? "Resolve prescription drafts before signing" : versionProblem ? "Prescription version requires review" : ""}
+      </div>
       <button type="button" className="button-secondary" disabled={busy} onClick={onDismiss}>Return to editing</button>
-      <button type="button" className="button-primary" disabled={busy || loading || ordersUnavailable || draftCount > 1} onClick={() => { if (orders?.prescriptions && orders.investigations && orders.referrals) onConfirm({ prescriptions: orders.prescriptions, investigations: orders.investigations, referrals: orders.referrals }); }}>
+      <button type="button" className="button-primary" disabled={busy || loading || ordersUnavailable || draftCount > 1 || versionProblem} onClick={() => { if (orders?.prescriptions && orders.investigations && orders.referrals) onConfirm({ prescriptions: orders.prescriptions, investigations: orders.investigations, referrals: orders.referrals }); }}>
+        {!busy && <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>}
         {busy ? "Completing…" : "Confirm & complete"}
       </button>
     </>}>
     <div className="consultation-review-content">
-      <section className="consultation-review-identity" aria-label="Patient identity">
-        <strong>{encounter.patientName}</strong>
-        <p>Patient #{encounter.patientId} &middot; Visit #{encounter.patientVisitId}
-          {encounter.patientAge != null && <> &middot; {encounter.patientAge} yrs</>}
-          {encounter.patientGender && <> &middot; {encounter.patientGender}</>}
-          {encounter.emergencyPriority && <> &middot; Emergency priority</>}</p>
-      </section>
-      <p className="consultation-review-notice">Confirming approves the reviewed prescription (if unsigned) and clinical record for signing. The prescription is signed first, then the consultation. Signed records are read-only; use an addendum for clinical corrections.</p>
-      {error && <p className="doctor-opd-error" role="alert">{error}</p>}
-      {(missing.length > 0 || missingVitals.length > 0 || !allergies?.trim() || !vitals) && <div className="doctor-completion-warning" role="status"><strong>Information not recorded or unavailable</strong><p>{[...missing, ...missingVitals, ...(!allergies?.trim() ? ["Allergies"] : []), ...(!vitals ? ["Nursing handoff"] : [])].join(" · ")}. Review before signing; missing information is not evidence of normal findings.</p></div>}
-      {ordersUnavailable && <p className="doctor-opd-error" role="alert">Clinical orders could not be verified. Return to editing and reopen review to retry before signing.</p>}
-      {draftCount > 1 ? <div className="doctor-completion-warning" role="alert"><strong>Multiple prescription drafts</strong><p>Return to editing and resolve the drafts individually before completing this consultation.</p></div> : draftPrescriptions && <p className="consultation-review-notice">One saved prescription draft will be signed on confirmation. Review all medicines and instructions below.</p>}
-      <section className="consultation-review-section">
-        <h3>Nursing vitals &amp; allergies</h3>
-        {vitals ? <>{vitals}<p><strong>Allergies</strong> <RecordedValue value={allergies} /></p></> :
-          <p>Nursing handoff unavailable.</p>}
-      </section>
-      <section className="consultation-review-section">
-        <h3>Clinical summary</h3>
-        <dl className="consultation-review-fields">
-          {recordFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}
+      <section className="consultation-review-identity signature-review-patient" aria-label="Patient identity">
+        <div className="signature-review-person">
+          <span className="signature-review-avatar" aria-hidden="true">{initials}</span>
+          <div><strong>{encounter.patientName}</strong><p>
+            {encounter.patientAge != null ? `${encounter.patientAge} yrs` : "Age not recorded"}
+            {encounter.patientGender && <> &middot; {encounter.patientGender}</>}
+          </p></div>
+        </div>
+        <dl className="signature-review-patient-meta">
+          <div><dt>Patient ID</dt><dd>#{encounter.patientId}</dd></div>
+          <div><dt>Visit ID</dt><dd>#{encounter.patientVisitId}</dd></div>
         </dl>
-        {recordedOptional.length > 0 && <details className="doctor-simple-details" open><summary>Additional recorded clinical details ({recordedOptional.length})</summary><dl className="consultation-review-fields">{recordedOptional.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}</dl></details>}
+        {encounter.emergencyPriority && <span className="signature-review-emergency">Emergency priority</span>}
       </section>
-      <section className="consultation-review-section">
-            <h3>Follow-up</h3>
+      <div className="signature-review-signing-note"><span className="signature-review-note-icon" aria-hidden="true">i</span><p>Review the medicines and consultation details. Confirming signs any saved prescription draft and completes the consultation.</p></div>
+      {error && <p className="doctor-opd-error" role="alert">{error}</p>}
+      {(missing.length > 0 || missingVitals.length > 0 || !allergies?.trim() || !vitals) && <div className="doctor-completion-warning signature-review-warning" role="status">
+        <span className="signature-review-warning-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 2 20h20L12 3z M12 9v5 M12 17v.1" /></svg></span>
+        <div><strong>Information not recorded or unavailable</strong><p>{[...missing, ...missingVitals, ...(!allergies?.trim() ? ["Allergies"] : []), ...(!vitals ? ["Nursing handoff"] : [])].join(" · ")}</p><p className="signature-review-warning-caution">Review before signing; missing information is not evidence of normal findings.</p></div>
+      </div>}
+      {ordersUnavailable && <p className="doctor-opd-error" role="alert">Clinical orders could not be verified. Return to editing and reopen review to retry before signing.</p>}
+      {versionProblem && <p className="doctor-opd-error" role="alert">Prescription version cannot be verified. Return to editing and resolve the prescription history or draft before signing.</p>}
+      {draftCount > 1 ? <div className="doctor-completion-warning" role="alert"><strong>Multiple prescription drafts</strong><p>Return to editing and resolve the drafts individually before completing this consultation.</p></div> : draftPrescriptions && !versionProblem && <p className="consultation-review-notice">{currentVersion.current ? "The updated prescription will become current when you confirm." : "Your prescription draft will be signed when you confirm."}</p>}
+      <div className="signature-review-summary-grid">
+        <div className="signature-review-support">
+          <section className="consultation-review-section signature-review-clinical">
+            <ReviewSectionHeading label="Clinical summary" icon="clinical" />
+            <dl className="consultation-review-fields signature-review-field-sheet">
+              {recordFields.map(([key, label]) => <div key={key} className={key === "diagnosis" ? "signature-review-diagnosis" : undefined}>
+                <dt>{label}</dt><dd className={!draft[key]?.trim() ? "signature-review-missing" : undefined}><RecordedValue value={draft[key]?.trim() ? draft[key] : null} /></dd>
+              </div>)}
+            </dl>
+            {recordedOptional.length > 0 && <details className="doctor-simple-details" open><summary>Additional recorded clinical details ({recordedOptional.length})</summary><dl className="consultation-review-fields signature-review-field-sheet">{recordedOptional.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><RecordedValue value={draft[key]} /></dd></div>)}</dl></details>}
+          </section>
+          <section className="consultation-review-section signature-review-followup">
+            <ReviewSectionHeading label="Follow-up" icon="followup" />
             {encounter.followUpId != null && <p>Linked appointment #{encounter.followUpId} &middot; <RecordedValue value={encounter.followUpDate} />
               {encounter.followUpStatus && <> &middot; {encounter.followUpStatus}</>}</p>}
             {followUpPlan.enabled ? <><p><strong>Next review: {formatClinicDate(followUpPlan.date)}</strong></p>
               {followUpPlan.notes.trim() && <p>{followUpPlan.notes.trim()}</p>}
               <p>Scheduled after signing; the result will be shown separately.</p></> : <p>No next follow-up planned.</p>}
-      </section>
-      <div className="consultation-review-orders">
-        <ReviewOrders label="Prescriptions" loading={loading} count={orders?.prescriptions?.length}>
-          {draftPrescriptions && <p className="consultation-review-notice">The saved draft shown below will be signed before the consultation.</p>}
-          {orders?.prescriptions?.map((prescription) => <PrescriptionDetails key={prescription.id} prescription={prescription} />)}
+          </section>
+        </div>
+        <div className="signature-review-support">
+          <section className="consultation-review-section signature-review-vitals">
+            <ReviewSectionHeading label="Nursing vitals & allergies" icon="vitals" />
+            {vitals || <p className="signature-review-missing">Nursing handoff unavailable.</p>}
+            <div className="signature-review-allergy"><strong>Allergies</strong><span className={!allergies?.trim() ? "signature-review-missing" : undefined}><RecordedValue value={allergies?.trim() ? allergies : null} /></span></div>
+          </section>
+        </div>
+      </div>
+      <div className={`consultation-review-orders${visibleReviewPrescriptions?.length === 0 && orders?.investigations?.length === 0 && orders?.referrals?.length === 0 ? " signature-review-orders-compact" : ""}`}>
+        <ReviewOrders label={versionProblem ? "Prescriptions requiring review" : draftPrescriptions ? "Prescription to sign" : "Current prescription"} loading={loading} count={visibleReviewPrescriptions?.length}>
+          {visibleReviewPrescriptions?.map((prescription) => <PrescriptionDetails key={prescription.id} prescription={prescription} versionLabel={prescriptionVersionLabel(prescription, reviewPrescriptions ?? [])} />)}
         </ReviewOrders>
         <div className="consultation-review-related">
           <ReviewOrders label="Investigations" loading={loading} count={orders?.investigations?.length}>

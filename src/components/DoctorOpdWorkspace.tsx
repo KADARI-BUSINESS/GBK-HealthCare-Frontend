@@ -1,6 +1,6 @@
 import { formatClinicCheckIn, formatQueueElapsed } from "./staff/queueTime";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent, Ref } from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
 import {
   addConsultationAddendum,
   claimDoctorEncounter,
@@ -26,6 +26,7 @@ import PatientEducationPanel from "./anatomy/PatientEducationPanel";
 import ClinicalOrdersPanel, { type OrderDraftBlocker } from "./ClinicalOrdersPanel";
 import ConsultationReview, { type ReviewedOrders } from "./ConsultationReview";
 import { listPrescriptions, listInvestigations, listReferrals, signPrescription } from "../api/clinicalOrders";
+import { resolvePrescriptionVersions, canSignDraft } from "../api/prescriptionVersions";
 import ConsultationDialog from "./ConsultationDialog";
 import NextFollowUpPlan from "./NextFollowUpPlan";
 import { emptyFollowUpPlan, followUpPlanError, scheduleNextFollowUp, type FollowUpPlan, type ScheduledFollowUp } from "../api/nextFollowUp";
@@ -34,7 +35,15 @@ import { notifyDashboardStatsChanged } from "../dashboardStatsCache";
 import { useClinicalDraftGuard, type ClinicalLeaveGuard } from "./common/useClinicalDraftGuard";
 import "./DoctorOpdWorkspace.css";
 import "./DoctorExperience.css";
+import "./SignatureConsultation.css";
 
+type ConsultationTab = "notes" | "prescriptions" | "tests" | "followup";
+const consultationTabs: readonly { id: ConsultationTab; label: string; icon: string }[] = [
+  { id: "notes", label: "Clinical notes", icon: "record" },
+  { id: "prescriptions", label: "Prescription", icon: "pill" },
+  { id: "tests", label: "Tests & referrals", icon: "lab" },
+  { id: "followup", label: "Follow-up", icon: "history" },
+];
 const presentingComplaintsLimit = 1000;
 const commonComplaints = ["Fever", "Cold", "Cough", "Headache", "Diabetes follow-up", "Hypertension follow-up"] as const;
 
@@ -80,10 +89,7 @@ function PatientIdentity({ item, headingRef }: { item: DoctorOpdQueueItem; headi
     <span className="doctor-patient-initials" aria-hidden="true">{patientInitials(item.patientName)}</span>
     <div>
       {headingRef ? <h2 ref={headingRef} tabIndex={-1}>{item.patientName}</h2> : <strong>{item.patientName}</strong>}
-      <small>Patient #{item.patientId}{headingRef && <> &middot; Visit #{item.patientVisitId}</>}
-        {item.patientAge != null && <> &middot; {item.patientAge} yrs</>}
-        {item.patientGender && <> &middot; {item.patientGender}</>}
-      </small>
+      <small>{headingRef ? <>{item.patientAge != null ? `${item.patientAge} yrs` : "Age not recorded"}{item.patientGender && <> &middot; {item.patientGender}</>}</> : <>Patient #{item.patientId}{item.patientAge != null && <> &middot; {item.patientAge} yrs</>}{item.patientGender && <> &middot; {item.patientGender}</>}</>}</small>
     </div>
   </div>;
 }
@@ -166,6 +172,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   const queueSearchInput = useRef<HTMLInputElement>(null);
   const encounterHeading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<DoctorOpdQueueItem | null>(null);
+  const [consultationTab, setConsultationTab] = useState<ConsultationTab>("notes");
   const [consultation, setConsultation] = useState<DoctorConsultation | null>(
     null,
   );
@@ -284,6 +291,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   }
 
   async function open(item: DoctorOpdQueueItem) {
+    setConsultationTab("notes");
     resetNextFollowUp();
     setCompletionNotice(null);
     setSelected(item);
@@ -480,6 +488,9 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       }
       const unsigned = prescriptions.filter(p => p.status === "DRAFT");
       if (unsigned.length > 1) throw new Error("Resolve multiple prescription drafts before completing the consultation.");
+      if (resolvePrescriptionVersions(prescriptions).ambiguous || unsigned.some(p => !canSignDraft(p, prescriptions))) {
+        throw new Error("Prescription version cannot be verified. Reopen the encounter and resolve the prescription history or draft.");
+      }
       stage = "Saving clinical record";
       const saved = await saveConsultationDraft(queueId, draft);
       if (saved.queueEntryId !== queueId || saved.patientVisitId !== visitId || saved.consultationStatus === "SIGNED") {
@@ -489,7 +500,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       setDraft(consultationDraft(saved));
       if (unsigned.length === 1) {
         stage = "Signing prescription";
-        const signedPrescription = await signPrescription(queueId, unsigned[0].id);
+        const signedPrescription = await signPrescription(queueId, unsigned[0].id, unsigned[0].discardToken!);
         if (signedPrescription.id !== unsigned[0].id || signedPrescription.patientVisitId !== visitId || signedPrescription.status !== "SIGNED") {
           throw new Error("Prescription signing could not be confirmed. Review the refreshed prescription status.");
         }
@@ -498,9 +509,9 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       stage = "Verifying signed prescriptions";
       const confirmed = await listPrescriptions(queueId);
       const expected: typeof prescriptions = prescriptions.map(p => p.status === "DRAFT" ? { ...p, status: "SIGNED" } : p);
-      // Ignore only the signing timestamp; all reviewed medicine details must remain unchanged.
-      const comparable = (records: typeof prescriptions) => records.map(p => ({ ...p, signedAt: null }));
-      if (JSON.stringify(comparable(confirmed)) !== JSON.stringify(comparable(expected)) || confirmed.some(p => p.status !== "SIGNED")) {
+      // Signing clears the draft-only token; ignore it and the signing timestamp, not medicine details.
+      const comparable = (records: typeof prescriptions) => records.map(p => Object.entries(p).filter(([key]) => key !== "signedAt" && key !== "discardToken"));
+      if (resolvePrescriptionVersions(confirmed).ambiguous || JSON.stringify(comparable(confirmed)) !== JSON.stringify(comparable(expected)) || confirmed.some(p => p.status !== "SIGNED" && p.status !== "DISCARDED")) {
         throw new Error("Prescription status or details changed. Review the refreshed orders before continuing.");
       }
       stage = "Signing consultation";
@@ -515,7 +526,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
       setConsultation(signed);
       setDraft(consultationDraft(signed));
       setReviewing(false);
-      setCompletionNotice({ encounter: selected, signed, hasPrescription: prescriptions.length > 0 });
+      setCompletionNotice({ encounter: selected, signed, hasPrescription: prescriptions.some(p => p.status === "DRAFT" || p.status === "SIGNED") });
       setOrderRefreshRevision(value => value + 1);
       requestAnimationFrame(() => { if (workspaceScroll.current) workspaceScroll.current.scrollTop = 0; });
       setSelected(current => current?.queueEntryId === selected.queueEntryId
@@ -549,7 +560,19 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     setCountRevision(current => current + 1);
     await refresh().catch(() => setError("Consultation signed. Queue refresh failed. Select Refresh to retry."));
   }
+  function selectConsultationTab(tab: ConsultationTab) {
+    setConsultationTab(tab);
+    requestAnimationFrame(() => {
+      const scroller = workspaceScroll.current;
+      const documentation = scroller?.querySelector<HTMLElement>(".signature-documentation");
+      if (!scroller || !documentation) return;
+      // Reset a long tab to the start of its document, not the patient context.
+      const documentTop = scroller.scrollTop + documentation.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (scroller.scrollTop > documentTop) scroller.scrollTop = Math.max(0, documentTop);
+    });
+  }
   function openTreatmentSection(section: "prescriptions" | "investigations" | "referrals") {
+    setConsultationTab(section === "prescriptions" ? "prescriptions" : "tests");
     requestAnimationFrame(() => {
       const target = document.getElementById(`doctor-treatment-${section}`);
       if (target instanceof HTMLDetailsElement) target.open = true;
@@ -562,7 +585,7 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
     setCompletionNotice(null);
     if (orders) openTreatmentSection("prescriptions");
     else {
-      requestAnimationFrame(() => { if (workspaceScroll.current) workspaceScroll.current.scrollTop = 0; });
+      selectConsultationTab("notes");
     }
   }
   async function persistNextFollowUp(visitId: number, patientId: number, plan: FollowUpPlan) {
@@ -653,6 +676,27 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
         onChange={(event) => updateDraft(key, event.target.value)}
         disabled={busy || !selected || !["IN_CONSULTATION", "ON_HOLD"].includes(selected.status)} />
     </label>;
+  }
+
+  function renderSignatureField(key: keyof ConsultationDraft, label: string, placeholder: string, icon: string, extra?: ReactNode) {
+    const fieldId = `signature-field-${key}`;
+    return <div className={`signature-writing-row${key === "diagnosis" ? " signature-diagnosis" : ""}`}>
+      <label className="signature-writing-label" htmlFor={fieldId}>
+        <ConsultationIcon name={icon} />
+        <span><strong>{label}</strong>
+          {key === "chiefComplaints" && <small id="doctor-complaint-count">{draft.chiefComplaints.length} / {presentingComplaintsLimit}</small>}
+          {key === "diagnosis" && <small>Required to sign</small>}
+        </span>
+      </label>
+      <div className="signature-writing-body">
+        <textarea id={fieldId} name={key} rows={2} placeholder={placeholder}
+          maxLength={key === "chiefComplaints" ? presentingComplaintsLimit : 20000}
+          aria-describedby={key === "chiefComplaints" ? "doctor-complaint-count" : undefined} value={draft[key]}
+          onChange={event => updateDraft(key, event.target.value)}
+          disabled={busy || !selected || !["IN_CONSULTATION", "ON_HOLD"].includes(selected.status)} />
+        {extra}
+      </div>
+    </div>;
   }
 
   function updateDraft(key: keyof ConsultationDraft, value: string) {
@@ -772,21 +816,22 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   const actionPending = busy || pendingQueueActions.size > 0;
   const signBlockReason = actionPending ? "Consultation update in progress."
     : orderBlocker === "saving" ? "Saving treatment. Please wait."
-    : orderBlocker === "medicine-editor" ? "Finish or cancel the medicine editor."
-    : orderBlocker === "prescription" ? "Save or clear unsaved medicines."
+    : orderBlocker === "medicine-editor" ? "Save the medicine or cancel medicine entry."
+    : orderBlocker === "prescription" ? "Finish the prescription before completing the consultation."
     : orderBlocker === "investigation" ? "Save or clear the unfinished test."
     : orderBlocker === "referral" ? "Save or clear the unfinished referral."
     : selected.status !== "IN_CONSULTATION" ? "Resume consultation before signing."
     : !draft.diagnosis.trim() ? "Enter a diagnosis before signing."
     : followUpPlan.enabled && !followUpPlan.date ? "Choose a follow-up date or select None." : "";
-  const pendingTreatmentSection = orderBlocker === "prescription" ? "prescriptions"
+  const pendingTreatmentSection = orderBlocker === "prescription" || orderBlocker === "medicine-editor" ? "prescriptions"
     : orderBlocker === "investigation" ? "investigations"
     : orderBlocker === "referral" ? "referrals" : null;
   return (
-    <section className="doctor-opd doctor-opd-focused doctor-experience-workspace" aria-label="Encounter workspace">
+    <section className="doctor-opd doctor-opd-focused doctor-experience-workspace signature-consultation" aria-label="Encounter workspace">
       <div className="doctor-opd-workspace">
         <header className="doctor-opd-workspace-header">
           <PatientIdentity item={selected} headingRef={encounterHeading} />
+          <div className="signature-patient-meta"><div><small>Patient ID</small><strong>#{selected.patientId}</strong></div><div><small>Visit ID</small><strong>#{selected.patientVisitId}</strong></div><div><small>Check-in</small><strong>{formatClinicCheckIn(selected.checkedInAt)}</strong></div></div>
           <div className="doctor-patient-status">
             <span className={`doctor-opd-status ${selected.status.toLowerCase().replaceAll("_", "-")}`}>{queueStatuses[selected.status]}{selected.status === "ON_HOLD" && " · Paused"}</span>
             {selected.emergencyPriority && <span className="doctor-opd-priority">Emergency priority</span>}
@@ -840,8 +885,8 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                     <h3><ConsultationIcon name="shield" />Allergies</h3>
                     <p>{intake ? display(intake.intake.allergies) : busy ? "Loading allergies…" : "Allergy information unavailable."}</p>
                   </div>
-                  <PatientEducationPanel compact />
                 </section>
+                <div className="signature-education"><PatientEducationPanel compact /></div>
               <section className="doctor-experience-history" aria-label="Clinical history and nursing details">
               <details key={selected.queueEntryId} className="doctor-opd-panel" open={Boolean(intake?.intake.nursingNotes?.trim() || intake?.intake.medicationReconciliation?.trim())}>
                 <summary>Nursing details{intake?.intake.nursingNotes?.trim() || intake?.intake.medicationReconciliation?.trim() ? " · Notes available" : ""}</summary>
@@ -919,32 +964,56 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
               </details>
               </section>
                 </aside>
-                <div className="doctor-opd-documentation">
-              <section className="doctor-opd-panel consultation-form-panel">
+                <div className="doctor-opd-documentation signature-documentation">
+                  <nav className="signature-tabs" role="tablist" aria-label="Consultation sections">
+                    {consultationTabs.map((tab, index) => <button key={tab.id} type="button" id={`signature-tab-${tab.id}`}
+                      role="tab" aria-selected={consultationTab === tab.id} aria-controls={`signature-panel-${tab.id}`}
+                      tabIndex={consultationTab === tab.id ? 0 : -1}
+                      onClick={() => selectConsultationTab(tab.id)}
+                      onKeyDown={event => {
+                        const nextIndex = event.key === "ArrowRight" ? (index + 1) % consultationTabs.length
+                          : event.key === "ArrowLeft" ? (index + consultationTabs.length - 1) % consultationTabs.length
+                          : event.key === "Home" ? 0 : event.key === "End" ? consultationTabs.length - 1 : -1;
+                        if (nextIndex < 0) return;
+                        event.preventDefault();
+                        const next = consultationTabs[nextIndex].id;
+                        selectConsultationTab(next);
+                        document.getElementById(`signature-tab-${next}`)?.focus();
+                      }}><ConsultationIcon name={tab.icon} />{tab.label}</button>)}
+                  </nav>
+              <section className="doctor-opd-panel consultation-form-panel signature-tab-panel" id="signature-panel-notes" role="tabpanel" aria-labelledby="signature-tab-notes" hidden={consultationTab !== "notes"}>
                 {!consultation ? (
                   <p role="status">{busy ? "Loading consultation…" : "Consultation unavailable. Reopen the encounter to try again."}</p>
                 ) : consultation.consultationStatus === "SIGNED" ? (
                   <>
-                    <div className="doctor-signed-heading"><ConsultationIcon name="record" /><div><h3>Signed clinical record</h3><p>Clinical essentials · Read-only</p></div></div>
-                    <div className="doctor-opd-signed-grid">
-                      {([ ["Patient complaints", consultation.chiefComplaints], ["Examination findings", consultation.generalExamination], ["Diagnosis", consultation.diagnosis], ["Treatment & advice", consultation.treatmentPlan] ] as const).map(([label, value]) => <div key={label}><strong>{label}</strong><p>{display(value)}</p></div>)}
-                    </div>
+                    <header className="signature-mast">
+                      <div className="signature-mast-title"><ConsultationIcon name="record" /><div>
+                        <h3>Signed clinical record</h3>
+                        <small>{consultation.signedAt ? `Signed ${formatClinicCheckIn(consultation.signedAt)}` : "Consultation signed"}</small>
+                      </div></div>
+                      <span className="signature-mast-status signature-mast-signed"><span aria-hidden="true">✓</span> Signed · Read-only</span>
+                    </header>
+                    <dl className="signature-writing-sheet signature-signed-sheet">
+                      {([
+                        ["Chief complaints", consultation.chiefComplaints, "person"],
+                        ["Examination findings", consultation.generalExamination, "exam"],
+                        ["Diagnosis", consultation.diagnosis, "diagnosis"],
+                        ["Treatment & advice", consultation.treatmentPlan, "pill"],
+                      ] as const).map(([label, value, icon]) => <div key={label} className={`signature-writing-row${icon === "diagnosis" ? " signature-diagnosis" : ""}`}>
+                        <dt className="signature-writing-label"><ConsultationIcon name={icon} /><span><strong>{label}</strong></span></dt>
+                        <dd className={`signature-writing-body signature-signed-value${value?.trim() ? "" : " signature-not-recorded"}`}>{value?.trim() ? display(value) : "Not recorded"}</dd>
+                      </div>)}
+                    </dl>
                     <details className="doctor-simple-details">
                       <summary>Additional clinical details</summary>
                       <div className="doctor-opd-signed-grid">
                         {([ ["History of present illness", consultation.presentIllness], ["Clinical assessment", consultation.assessment], ["Heart examination", consultation.heartExamination], ["Lungs examination", consultation.lungsExamination], ["Abdominal examination", consultation.abdomenExamination], ["Rectal examination", consultation.rectalExamination], ["Additional notes", consultation.doctorNotes] ] as const).map(([label, value]) => <div key={label}><strong>{label}</strong><p>{display(value)}</p></div>)}
                       </div>
                     </details>
-                    <p className="doctor-opd-nurse-meta">
-                      Signed{" "}
-                      {consultation.signedAt
-                        ? formatClinicCheckIn(consultation.signedAt)
-                        : ""}
-                      . The signed record is read-only.
-                    </p>
-                    <section id="doctor-next-followup">{signedFollowUpContent()}</section>
-                    <div className="doctor-opd-addenda">
-                      <h4>Auditable addenda</h4>
+                    <details className="doctor-simple-details signature-addenda">
+                      <summary><span>Auditable addenda <span className="signature-summary-count">({addenda.length})</span></span><span>{addendumText.trim() ? "Unsaved correction" : "Add correction"}</span></summary>
+                      <div className="doctor-opd-addenda">
+                      <p className="signature-addenda-note">Add a dated correction or clarification without changing the signed record.</p>
                       {addenda.map((item) => (
                         <article key={item.id}>
                           <small>
@@ -972,35 +1041,32 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                           className="button-secondary"
                           disabled={busy || !addendumText.trim()}
                         >
-                          Addendum
+                          Save addendum
                         </button>
                       </form>
-                    </div>
+                      </div>
+                    </details>
                   </>
                 ) : (
                   <form id="doctor-consultation-form" onSubmit={(event) => void saveDraft(event)}>
                     <div className="doctor-simple-record">
-                      <header className="doctor-simple-heading doctor-experience-editor-heading"><div><h3>Today's consultation</h3></div>
-                        <div className="doctor-experience-shortcuts">
-                          <button type="button" className="button-secondary" disabled={actionPending} onClick={() => openTreatmentSection("prescriptions")}><ConsultationIcon name="pill" />Medicines</button>
-                          <button type="button" className="button-secondary" disabled={actionPending} onClick={() => openTreatmentSection("investigations")}><ConsultationIcon name="lab" />Tests</button>
-                        </div>
+                      <header className="signature-mast">
+                        <div className="signature-mast-title"><ConsultationIcon name="record" /><h3>Clinical documentation</h3></div>
+                        <span className="signature-mast-status" role="status">{Object.keys(draft).some(key => draft[key as keyof ConsultationDraft] !== (consultation[key as keyof ConsultationDraft] ?? "")) ? "Unsaved changes" : success === "Consultation draft saved." ? "Draft saved" : "Draft"}</span>
                       </header>
-                      <div className="doctor-opd-form-grid doctor-simple-fields">
-                        <div className="doctor-experience-complaints">
-                          {renderClinicalField(["chiefComplaints", "Chief complaints", "Symptoms or reason for today's visit"])}
+                      <div className="signature-writing-sheet">
+                        {renderSignatureField("chiefComplaints", "Chief complaints", "Symptoms or reason for today's visit", "person", <>
                           <div className="doctor-experience-chips" aria-label="Common complaints">
                             {commonComplaints.map(complaint => <button key={complaint} type="button"
                               disabled={!canSave || actionPending || appendComplaint(draft.chiefComplaints, complaint) === draft.chiefComplaints}
                               onClick={() => setDraft(current => ({ ...current, chiefComplaints: appendComplaint(current.chiefComplaints, complaint) }))}>{complaint}</button>)}
                           </div>
                           {reportedComplaints?.trim() && !draft.chiefComplaints.trim() && reportedComplaints.length <= presentingComplaintsLimit && <button type="button" className="doctor-copy-complaints" disabled={!canSave || actionPending} onClick={() => updateDraft("chiefComplaints", reportedComplaints)}>Use patient-reported complaints</button>}
-                        </div>
-                        {renderClinicalField(["generalExamination", "Examination findings", "Relevant findings from your examination"])}
-                        {renderClinicalField(["diagnosis", "Diagnosis", "Working or confirmed diagnosis"])}
-                        <div className="doctor-experience-advice">{renderClinicalField(["treatmentPlan", "Treatment & advice", "Treatment plan, precautions and patient advice"])}</div>
+                        </>)}
+                        {renderSignatureField("generalExamination", "Examination findings", "Relevant findings from your examination", "exam")}
+                        {renderSignatureField("diagnosis", "Diagnosis", "Working or confirmed diagnosis", "diagnosis")}
+                        {renderSignatureField("treatmentPlan", "Treatment & advice", "Treatment plan, precautions and patient advice", "pill")}
                       </div>
-                      <div id="doctor-next-followup"><NextFollowUpPlan plan={followUpPlan} onChange={updateFollowUpPlan} disabled={!canSave || actionPending} /></div>
                       <details key={selected.queueEntryId} className="doctor-simple-details">
                         <summary>Additional clinical details <span>{(["presentIllness", "assessment", "heartExamination", "lungsExamination", "abdomenExamination", "rectalExamination", "doctorNotes"] as const).filter(key => draft[key].trim()).length ? "· Contains recorded details" : "· Optional"}</span></summary>
                         <div className="doctor-opd-form-grid doctor-simple-extra">
@@ -1019,10 +1085,11 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                   </form>
                 )}
               </section>
-              <section className="doctor-opd-panel doctor-unified-treatment">
+              <section className="doctor-opd-panel doctor-unified-treatment signature-orders-host" hidden={consultationTab !== "prescriptions" && consultationTab !== "tests"}>
                 <ClinicalOrdersPanel
                   key={`${selected.queueEntryId}-${orderRefreshRevision}`}
                   queueEntryId={selected.queueEntryId}
+                  activeSection={consultationTab === "tests" ? "tests" : "prescriptions"}
                   encounterStatus={selected.status}
                   checkoutStatus={consultation?.checkoutStatus}
                   patientName={selected.patientName}
@@ -1030,18 +1097,25 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
                   onDraftActivity={setOrderBlocker}
                 />
               </section>
+              <section id="signature-panel-followup" role="tabpanel" aria-labelledby="signature-tab-followup" className="signature-tab-panel signature-followup" hidden={consultationTab !== "followup"}>
+                <header className="signature-mast"><div className="signature-mast-title"><ConsultationIcon name="history" /><h3>Follow-up plan</h3></div><span className="signature-mast-status">{scheduledFollowUp ? "Scheduled" : followUpPlan.enabled ? "Planned" : "Optional"}</span></header>
+                <div id="doctor-next-followup">
+                  {!consultation ? <p className="signature-empty">Consultation unavailable.</p> : consultation.consultationStatus === "SIGNED" ? signedFollowUpContent()
+                    : <NextFollowUpPlan plan={followUpPlan} onChange={updateFollowUpPlan} disabled={!canSave || actionPending} />}
+                </div>
+              </section>
                 </div>
               </div>
         </div>
         <div className="doctor-opd-form-actions" aria-label="Consultation actions">
           <button type="button" className="button-secondary" onClick={backToQueue} disabled={actionPending}><ConsultationIcon name="back" />Back to queue</button>
-          <span className={`doctor-draft-status${dirty ? " workspace-draft-state" : ""}`} role="status">{dirty ? "Unsaved changes" : success === "Consultation draft saved." ? "Draft saved" : ""}</span>
+          <span className={`doctor-draft-status${dirty ? " workspace-draft-state" : ""}`} role="status">{dirty ? "Unsaved changes" : consultation?.consultationStatus === "SIGNED" ? "Signed clinical record · Read-only" : success === "Consultation draft saved." ? "Draft saved" : ""}</span>
           {canSave && <>
             {signBlockReason && <div className="doctor-sign-blocker" role="status" id="doctor-sign-blocker">
               <span>{signBlockReason}</span>
-              {pendingTreatmentSection && !actionPending && <button type="button" className="button-secondary" onClick={() => openTreatmentSection(pendingTreatmentSection)}>Go to {pendingTreatmentSection === "prescriptions" ? "medicines" : pendingTreatmentSection === "investigations" ? "tests" : "referrals"}</button>}
+              {pendingTreatmentSection && !actionPending && consultationTab !== (pendingTreatmentSection === "prescriptions" ? "prescriptions" : "tests") && <button type="button" className="button-secondary" onClick={() => openTreatmentSection(pendingTreatmentSection)}>Go to {pendingTreatmentSection === "prescriptions" ? "medicines" : pendingTreatmentSection === "investigations" ? "tests" : "referrals"}</button>}
             </div>}
-            <button type="submit" form="doctor-consultation-form" className="button-secondary" disabled={actionPending}><ConsultationIcon name="save" />Save consultation draft</button>
+            {consultationTab !== "prescriptions" && <button type="submit" form="doctor-consultation-form" className="button-secondary" disabled={actionPending}><ConsultationIcon name="save" />Save consultation notes</button>}
             <button type="button" className="button-primary" onClick={() => { setError(""); setReviewing(true); }}
               aria-describedby={signBlockReason ? "doctor-sign-blocker" : undefined}
               disabled={Boolean(signBlockReason)}><ConsultationIcon name="sign" />Review &amp; complete</button>
@@ -1058,19 +1132,31 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
             ...(intake.intake.weightKg == null ? ["Weight"] : []),
           ] : []}
           followUpPlan={followUpPlan} busy={busy} error={error} onDismiss={() => setReviewing(false)} onConfirm={(orders) => void sign(orders)} />}
-        {completionNotice && <ConsultationDialog key={`completion-${completionNotice.signed.patientVisitId}`} title="Consultation completed" variant="review" busy={busy} onDismiss={() => viewCompletedRecord()}
-          actions={<><button type="button" className="button-secondary" disabled={busy} onClick={() => viewCompletedRecord()}>View signed record</button>{!showCompletedPlanner && !scheduledFollowUp && <button type="button" className="button-secondary" disabled={busy} onClick={() => setShowCompletedPlanner(true)}>Plan follow-up</button>}<button type="button" className="button-primary" disabled={busy} onClick={() => void returnAfterCompletion()}>Back to consultation queue →</button></>}>
+        {completionNotice && <ConsultationDialog key={`completion-${completionNotice.signed.patientVisitId}`} title="Consultation completed" variant="review" presentation="signature-completion" busy={busy} onDismiss={() => viewCompletedRecord()}
+          actions={<>
+            <button type="button" className="button-primary" disabled={busy} onClick={() => void returnAfterCompletion()}>Back to consultation queue <span aria-hidden="true">→</span></button>
+            <button type="button" className="button-secondary" disabled={busy} onClick={() => viewCompletedRecord()}><ConsultationIcon name="record" />View signed record</button>
+            {!showCompletedPlanner && !scheduledFollowUp && <button type="button" className="button-secondary" disabled={busy} onClick={() => setShowCompletedPlanner(true)}><ConsultationIcon name="history" />Plan follow-up</button>}
+          </>}>
           <div className="doctor-completion">
-            <div className="doctor-completion-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="m13 24 7 7 15-15" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
-            <h3>Clinical record signed successfully</h3>
-            <p className="doctor-completion-subtitle">Your consultation is complete.</p>
-            <div className="doctor-completion-identity"><PatientIdentity item={completionNotice.encounter} /><small>Visit #{completionNotice.signed.patientVisitId}</small></div>
-            <ul className="doctor-completion-checks">
-              <li>✓ Clinical record signed</li>
-              {completionNotice.hasPrescription && <li>✓ Prescription signing verified</li>}
-              {completionNotice.encounter.followUpId != null && <li>✓ Linked follow-up completed</li>}
-              {completionNotice.signed.checkoutStatus === "PENDING" && <li>✓ Checkout ready for review</li>}
-            </ul>
+            <div className="signature-completion-hero">
+              <div className="doctor-completion-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="m13 24 7 7 15-15" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+              <div><h3>Consultation completed</h3><p className="doctor-completion-subtitle">Clinical record successfully signed. It is now read-only.</p></div>
+            </div>
+            <div className="gbk-popup-receipt">
+              <div className="doctor-completion-identity signature-completion-patient">
+                <PatientIdentity item={completionNotice.encounter} />
+                <span className="gbk-popup-signed"><span aria-hidden="true">✓</span> Signed</span>
+                <dl><div><dt>Visit</dt><dd>#{completionNotice.signed.patientVisitId}</dd></div>
+                  {completionNotice.signed.signedAt && <div><dt>Signed at</dt><dd>{formatClinicCheckIn(completionNotice.signed.signedAt)}</dd></div>}
+                </dl>
+              </div>
+              {(completionNotice.hasPrescription || completionNotice.encounter.followUpId != null || completionNotice.signed.checkoutStatus === "PENDING") && <ul className="doctor-completion-checks signature-completion-checks" aria-label="Verified actions and next steps">
+                {completionNotice.hasPrescription && <li><span className="signature-completion-tick" aria-hidden="true">✓</span><span><strong>Prescription signing verified</strong></span></li>}
+                {completionNotice.encounter.followUpId != null && <li><span className="signature-completion-tick" aria-hidden="true">✓</span><span><strong>Linked follow-up completed</strong></span></li>}
+                {completionNotice.signed.checkoutStatus === "PENDING" && <li className="signature-completion-next"><span className="signature-completion-tick" aria-hidden="true">→</span><span><strong>Checkout ready for review</strong></span><small className="gbk-popup-pending">Pending</small></li>}
+              </ul>}
+            </div>
             {showCompletedPlanner && signedFollowUpContent(true)}
             {error && <p className="doctor-opd-error" role="alert">{error}</p>}
           </div>
