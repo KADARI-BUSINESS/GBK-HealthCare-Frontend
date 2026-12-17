@@ -51,8 +51,10 @@ export default function VisitClinicalHistory({ visit, section = "all" }: { visit
         <dl className="clinical-detail-grid">
           <div><dt>Patient-reported complaint</dt><dd>{history.patientReportedComplaints || "Not recorded"}</dd></div>
           {history.consultationStatus && <div><dt>Consultation status</dt><dd>{readableStatus(history.consultationStatus)}</dd></div>}
-          <div><dt>Assessment</dt><dd>{history.assessment || "—"}</dd></div>
-          <div><dt>Doctor notes</dt><dd>{history.doctorNotes || "—"}</dd></div>
+          {!visit.consultationRestricted && <>
+            <div><dt>Assessment</dt><dd>{history.assessment || "—"}</dd></div>
+            <div><dt>Doctor notes</dt><dd>{history.doctorNotes || "—"}</dd></div>
+          </>}
           {history.checkoutStatus && <div><dt>Checkout status</dt><dd>{readableStatus(history.checkoutStatus)}</dd></div>}
           {intake && <>
             <div><dt>Allergies</dt><dd>{intake.allergies || "Not recorded"}</dd></div>

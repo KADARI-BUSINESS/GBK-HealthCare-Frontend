@@ -43,6 +43,7 @@ export type PatientVisit = {
   diagnosis?: string | null;
   treatmentPlan?: string | null;
   createdAt?: string | null;
+  consultationRestricted?: boolean;
   clinicalHistory?: ClinicalHistory;
 };
 
@@ -299,7 +300,7 @@ function PatientHistoryWorkspace({
   const filteredVisits = orderedVisits.filter(visit => matchesHistoryVisit(visit, visitSearch, formatDate(visit.visitDate)));
   const records = prioritizeFollowUps(selectedVisit ? followUpsByVisit[selectedVisit.id] ?? [] : []);
   const consultationStatus = selectedVisit?.clinicalHistory?.consultationStatus;
-  const canSchedule = selectedVisit?.id === latestVisitId && (!consultationStatus || consultationStatus === "SIGNED") && !followUpLoadError && !blocksNewFollowUp(records);
+  const canSchedule = !selectedVisit?.consultationRestricted && selectedVisit?.id === latestVisitId && (!consultationStatus || consultationStatus === "SIGNED") && !followUpLoadError && !blocksNewFollowUp(records);
 
   function chooseVisit(id: number) {
     setRequestedVisitId(id);
@@ -401,8 +402,8 @@ function PatientHistoryWorkspace({
                       {filteredVisits.map(visit => (
                         <button type="button" key={visit.id} className="history-visit-option" aria-current={selectedVisit?.id === visit.id ? "true" : undefined} onClick={() => chooseVisit(visit.id)}>
                           <span className="history-visit-option-top"><strong>Visit #{visit.visitNumber}</strong><span>{formatDate(visit.visitDate)}</span></span>
-                          <small>ID #{visit.id} · {visit.clinicalHistory?.consultationStatus ? readableHistoryStatus(visit.clinicalHistory.consultationStatus) : "Status not recorded"}</small>
-                          <span className="history-option-diagnosis">{visit.diagnosis?.trim() || "Diagnosis not recorded"}</span>
+                          <small>ID #{visit.id} · {visit.consultationRestricted ? "Clinical details restricted" : visit.clinicalHistory?.consultationStatus ? readableHistoryStatus(visit.clinicalHistory.consultationStatus) : "Status not recorded"}</small>
+                          <span className="history-option-diagnosis">{visit.consultationRestricted ? "Awaiting consultation signing" : visit.diagnosis?.trim() || "Diagnosis not recorded"}</span>
                           <span className="history-option-followup">{followUpLabel(visit.id)}</span>
                         </button>
                       ))}
@@ -413,7 +414,7 @@ function PatientHistoryWorkspace({
                       <header className="history-selected-header">
                         <div><h3>Visit #{selectedVisit.visitNumber} <span>· {formatDate(selectedVisit.visitDate)}</span></h3><p>Visit ID #{selectedVisit.id} · {selectedVisit.doctor || "Doctor not recorded"}</p></div>
                         <div className="history-selected-badges">
-                          <span className="history-status" data-tone={selectedVisit.clinicalHistory?.consultationStatus === "SIGNED" ? "success" : "neutral"}>{selectedVisit.clinicalHistory?.consultationStatus ? `Consultation: ${readableHistoryStatus(selectedVisit.clinicalHistory.consultationStatus)}` : "Consultation status not recorded"}</span>
+                          <span className="history-status" data-tone={selectedVisit.clinicalHistory?.consultationStatus === "SIGNED" ? "success" : "neutral"}>{selectedVisit.consultationRestricted ? "Clinical details restricted" : selectedVisit.clinicalHistory?.consultationStatus ? `Consultation: ${readableHistoryStatus(selectedVisit.clinicalHistory.consultationStatus)}` : "Consultation status not recorded"}</span>
                           <span className="history-status" data-tone={selectedVisit.clinicalHistory?.checkoutStatus === "COMPLETE" ? "success" : "neutral"}>{selectedVisit.clinicalHistory?.checkoutStatus ? `Checkout: ${readableHistoryStatus(selectedVisit.clinicalHistory.checkoutStatus)}` : "Checkout status not recorded"}</span>
                         </div>
                       </header>
@@ -422,9 +423,10 @@ function PatientHistoryWorkspace({
                       </nav>
                       <div className="history-selected-body" key={selectedVisit.id}>
                         {!filteredVisits.some(visit => visit.id === selectedVisit.id) && <p className="schedule-selection-notice" role="status">Currently viewing Visit #{selectedVisit.visitNumber}, outside the search results. Select a matching visit to change records.</p>}
+                        {selectedVisit.consultationRestricted && <p className="schedule-selection-notice" role="status">Another doctor is preparing this consultation. Clinical findings are available after signing, subject to your access permissions.</p>}
                         {visitSection === "summary" && <>
                           <div className="history-allergy-note" role="note"><strong>Allergies · this visit</strong><p>{selectedVisit.clinicalHistory?.nursingIntake?.allergies?.trim() || (selectedVisit.clinicalHistory?.nursingIntake ? "Not recorded" : "No signed nursing allergy information available")}</p></div>
-                          <dl className="clinical-detail-grid history-summary-grid">
+                          {!selectedVisit.consultationRestricted && <><dl className="clinical-detail-grid history-summary-grid">
                             <div><dt>Presenting complaints</dt><dd>{selectedVisit.chiefComplaints?.trim() || "Not recorded"}</dd></div>
                             <div><dt>General examination</dt><dd>{selectedVisit.generalExamination?.trim() || "Not recorded"}</dd></div>
                             <div><dt>Diagnosis</dt><dd>{selectedVisit.diagnosis?.trim() || "Not recorded"}</dd></div>
@@ -438,11 +440,11 @@ function PatientHistoryWorkspace({
                             {selectedVisit.rectalExamination?.trim() && <div><dt>Rectal examination</dt><dd>{selectedVisit.rectalExamination}</dd></div>}
                             <div><dt>Recorded visit follow-up notes</dt><dd>{selectedVisit.followUpNotes || "Not recorded"}</dd></div>
                             {selectedVisit.followUpDate && <div><dt>Recorded visit follow-up date</dt><dd>{formatDate(selectedVisit.followUpDate)}</dd></div>}
-                          </dl></details>
+                          </dl></details></>}
                           <button className="history-followup-link" type="button" onClick={() => setVisitSection("followups")}><span>{followUpLabel(selectedVisit.id)}</span><span>View follow-ups →</span></button>
                         </>}
                         {visitSection === "nursing" && <VisitClinicalHistory visit={selectedVisit} section="nursing" />}
-                        {visitSection === "orders" && <VisitClinicalHistory visit={selectedVisit} section="orders" />}
+                        {visitSection === "orders" && !selectedVisit.consultationRestricted && <VisitClinicalHistory visit={selectedVisit} section="orders" />}
                         {visitSection === "followups" && <div className="history-followup-content">
                           {followUpLoadError ? <p role="alert">Follow-up details unavailable. <button className="records-quiet-button" onClick={onRetryVisits} type="button">Try again</button></p> : <>
                             {records.length === 0 && <p className="history-list-empty">No follow-up scheduled for this visit.</p>}
@@ -539,13 +541,13 @@ function PatientHistoryWorkspace({
                     <details className="patient-report-item" key={visit.id}>
                       <summary>
                         <span><strong>Visit #{visit.visitNumber}</strong><small>{formatDate(visit.visitDate)} · Visit ID #{visit.id}</small></span>
-                        <span>Prepare encrypted report</span>
+                        <span>{visit.consultationRestricted ? "Report unavailable until signing" : "Prepare encrypted report"}</span>
                       </summary>
-                      <PatientClinicalReportEmail
+                      {visit.consultationRestricted ? <p className="schedule-selection-notice" role="status">Clinical report unavailable until the consultation is signed.</p> : <PatientClinicalReportEmail
                         patient={patient}
                         visit={{ ...visit, visitDate: visit.visitDate ?? "" }}
                         accessToken={accessToken}
-                      />
+                      />}
                     </details>
                   ))}
                 </div>

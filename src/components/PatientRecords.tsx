@@ -133,6 +133,7 @@ function isPatientVisit(value: unknown): value is PatientVisit {
     && isNullableString(visit.visitDate)
     && textFields.every((field) => visit[field] === undefined || isNullableString(visit[field]))
     && measurementFields.every((field) => isNullableMeasurement(visit[field]))
+    && (visit.consultationRestricted === undefined || typeof visit.consultationRestricted === "boolean")
     && (visit.clinicalHistory === undefined || isVisitClinicalHistory(visit.clinicalHistory, visit.id!));
 }
 
