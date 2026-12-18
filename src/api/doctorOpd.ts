@@ -1,5 +1,7 @@
 import { API_BASE_URL } from "../config/api";
 import { authenticatedFetch } from "../auth/session";
+import { readQueueSummary, type QueueSummary } from "./demoReadiness";
+import { requireNotesToken, verifyConsultationReview } from "./clinicalWorkflow";
 
 export type DoctorOpdQueueItem = {
   queueEntryId: number; patientVisitId: number; patientId: number; patientName: string; patientAge: number;
@@ -16,10 +18,15 @@ export type ConsultationDraft = {
 export type DoctorConsultation = ConsultationDraft & {
   queueEntryId: number; patientVisitId: number; encounterStatus: string | null;
   consultationStatus: string | null; signedAt: string | null; checkoutStatus: string | null;
+  readonly notesToken?: string;
   readonly patientReportedComplaints?: string | null;
+  readonly doctorId?: number | null;
+  readonly doctorFullName?: string | null;
+  readonly doctorMedicalRegistrationNumber?: string | null;
 };
 export type NursingIntake = {
-  intake: { sharedVitalsOrigin?: import("./nursing").SharedVitalsOrigin | null; bpSystolic: number | null; bpDiastolic: number | null; pulseRate: number | null; temperatureC: number | null; respiratoryRate: number | null; oxygenSaturation: number | null; heightCm: number | null; weightKg: number | null; bmi: number | null; allergies: string | null; medicationReconciliation: string | null; nursingNotes: string | null; recordedAt: string; signedAt: string | null };
+  patientVisitId?: number;
+  intake: { recordState?: string; sharedVitalsOrigin?: import("./nursing").SharedVitalsOrigin | null; bpSystolic: number | null; bpDiastolic: number | null; pulseRate: number | null; temperatureC: number | null; respiratoryRate: number | null; oxygenSaturation: number | null; heightCm: number | null; weightKg: number | null; bmi: number | null; allergies: string | null; medicationReconciliation: string | null; nursingNotes: string | null; recordedAt: string; signedAt: string | null };
   nurseStaffId: number; nurseName: string; handoffAt: string;
 };
 // History uses the legacy visit temperature in Fahrenheit under the API field temperatureC.
@@ -31,7 +38,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init, headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers },
   });
   if (!response.ok) {
-    let message = `Doctor OPD request failed (HTTP ${response.status}).`;
+    let message = response.status === 409 ? "The saved record or orders changed, or the operation conflicts. Reopen the encounter and review the latest details." : `Doctor OPD request failed (HTTP ${response.status}).`;
     try { const body = await response.json() as { detail?: string; message?: string }; message = body.detail || body.message || message; } catch { /* keep HTTP status */ }
     throw new Error(message);
   }
@@ -44,6 +51,10 @@ export async function getDoctorTodaysVisitCount(signal: AbortSignal): Promise<nu
   return typeof todaysVisits === "number" && Number.isSafeInteger(todaysVisits) && todaysVisits >= 0 ? todaysVisits : null;
 }
 
+export async function getDoctorQueueSummary(signal?: AbortSignal): Promise<QueueSummary> {
+  return readQueueSummary(await request<unknown>("/queue/summary", { signal }));
+}
+
 export const getDoctorOpdQueue = (signal?: AbortSignal) => request<DoctorOpdQueueItem[]>("/queue", { signal });
 export const claimDoctorEncounter = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/claim`, { method: "POST" });
 export const startDoctorConsultation = (id: number) => request<DoctorOpdQueueItem>(`/queue/${id}/start`, { method: "POST" });
@@ -52,7 +63,16 @@ export const resumeDoctorConsultation = (id: number) => request<DoctorOpdQueueIt
 export const getDoctorNursingIntake = (id: number) => request<NursingIntake>(`/queue/${id}/nursing-intake`);
 export const getRelevantPatientHistory = (id: number) => request<HistoricalVisit[]>(`/queue/${id}/history`);
 export const getConsultation = (id: number) => request<DoctorConsultation>(`/queue/${id}/consultation`);
-export const saveConsultationDraft = (id: number, draft: ConsultationDraft) => request<DoctorConsultation>(`/queue/${id}/consultation`, { method: "PUT", body: JSON.stringify(draft) });
-export const signConsultation = (id: number) => request<DoctorConsultation>(`/queue/${id}/sign`, { method: "POST" });
+export const saveConsultationDraft = (id: number, draft: ConsultationDraft, expectedNotesToken: unknown) =>
+  request<DoctorConsultation>(`/queue/${id}/consultation`, { method: "PUT", body: JSON.stringify({ draft, expectedNotesToken: requireNotesToken(expectedNotesToken) }) });
+
+export async function getConsultationReview(queueId: number, visitId: number, expectedNotesToken: unknown, signal?: AbortSignal) {
+  const payload = await request<unknown>(`/queue/${queueId}/completion-review`, { signal });
+  return verifyConsultationReview(payload, queueId, visitId, expectedNotesToken);
+}
+
+export const signConsultation = (id: number, draft: ConsultationDraft, expectedNotesToken: unknown, reviewToken: unknown) =>
+  request<DoctorConsultation>(`/queue/${id}/sign`, { method: "POST",
+    body: JSON.stringify({ draft, expectedNotesToken: requireNotesToken(expectedNotesToken), reviewToken: requireNotesToken(reviewToken) }) });
 export const getConsultationAddenda = (id: number) => request<ConsultationAddendum[]>(`/queue/${id}/addenda`);
 export const addConsultationAddendum = (id: number, text: string) => request<ConsultationAddendum>(`/queue/${id}/addenda`, { method: "POST", body: JSON.stringify({ text }) });

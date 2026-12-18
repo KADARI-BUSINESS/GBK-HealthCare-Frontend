@@ -1,0 +1,86 @@
+/* Screen-only queue counters; the printed record remains hidden on screen. */
+.gbk-clinical-print { display: none; }
+.gbk-queue-totals { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; margin: 2px 0 9px; font-size: 12px; color: var(--opd-muted, #5b6078); }
+.gbk-queue-totals strong { color: var(--opd-ink, #152238); font-size: 15px; }
+
+@page gbkClinicalPage { size: A4; margin: 12mm; }
+
+@media print {
+  html:has(.gbk-clinical-print), body:has(.gbk-clinical-print) {
+    height: auto !important; min-height: 0 !important; overflow: visible !important;
+  }
+  body:has(.gbk-clinical-print) { display: block !important; background: white !important; margin: 0 !important; }
+  body:has(.gbk-clinical-print) > :not(.gbk-clinical-print) { display: none !important; }
+  .rx-print-document.gbk-clinical-print {
+    --gbk-print-ink: #172137;
+    --gbk-print-plum: #39265d;
+    --gbk-print-muted: #495569;
+    --gbk-print-border: #dadde7;
+    --gbk-print-fill: #f5f3f9;
+    display: block !important; position: static !important; width: auto !important; max-width: none !important;
+    height: auto !important; min-height: 0 !important; overflow: visible !important;
+    page: gbkClinicalPage; padding: 0 !important; margin: 0 !important; border: 0 !important;
+    background: white; color: var(--gbk-print-ink);
+    font: 10.5pt/1.43 "Segoe UI", Arial, sans-serif;
+    overflow-wrap: anywhere;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  body:has(.gbk-clinical-print) .gbk-clinical-print,
+  body:has(.gbk-clinical-print) .gbk-clinical-print * { visibility: visible !important; box-sizing: border-box; }
+  .rx-print-document.gbk-clinical-print h1 { color: var(--gbk-print-ink); font-size: 22pt; line-height: 1.15; font-weight: 750; letter-spacing: -.5pt; margin: 0; }
+  .rx-print-document.gbk-clinical-print h2 { color: var(--gbk-print-plum); font-size: 11.5pt; font-weight: 700; margin: 0 0 2mm; line-height: 1.25; break-after: avoid; }
+  .rx-print-document.gbk-clinical-print p { margin: 1.4mm 0; white-space: pre-wrap; }
+  .gbk-clinical-print-header { border-top: 2.4mm solid var(--gbk-print-plum); padding: 2.6mm 0 3mm; border-bottom: 1px solid var(--gbk-print-border); break-inside: avoid; }
+  .gbk-print-brand-row, .gbk-print-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6mm; }
+  .gbk-print-brand-row { margin-bottom: 2.5mm; }
+  .gbk-clinical-print-header p.gbk-print-brand { font-size: 14pt; font-weight: 800; color: var(--gbk-print-plum); letter-spacing: -.3pt; margin: 0; }
+  .gbk-print-brand span { font-weight: 600; }
+  .gbk-print-signed { color: #175a43; background: #edf7f1; border: 1px solid #b9d7c9; border-radius: 2mm; padding: 1mm 2.4mm; font-size: 8pt; font-weight: 700; white-space: nowrap; letter-spacing: .25pt; }
+  .gbk-print-date { text-align: right; flex-shrink: 0; font-size: 9pt; }
+  .gbk-print-date span { display: block; font-weight: 400; color: var(--gbk-print-muted); font-size: 8pt; }
+  .gbk-print-date strong { display: block; font-weight: 600; }
+  .gbk-print-identities {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2mm 6mm;
+    padding: 3mm 3.5mm; margin: 3mm 0 4mm; background: var(--gbk-print-fill);
+    border: 1px solid #ded9e8; border-radius: 2mm; break-inside: avoid;
+  }
+  .gbk-clinical-print dt { font-size: 8.5pt; font-weight: 600; line-height: 1.3; color: var(--gbk-print-muted); margin: 0; }
+  .gbk-clinical-print dd { margin: 0; white-space: pre-wrap; }
+  .gbk-print-identities dd { font-weight: 600; }
+  .gbk-print-patient dd { font-size: 12pt; color: var(--gbk-print-ink); line-height: 1.25; }
+  .gbk-print-patient small { display: block; font-size: 9pt; color: var(--gbk-print-muted); font-weight: 400; }
+  .gbk-print-section { margin: 3.5mm 0 0; }
+  .gbk-clinical-print .gbk-print-section-heading { border-left: 1.2mm solid var(--gbk-print-plum); padding-left: 2mm; }
+  .gbk-clinical-print p.gbk-print-handoff { font-size: 8.7pt; color: var(--gbk-print-muted); margin: 0 0 2mm; }
+  .gbk-clinical-print p.gbk-print-scope { border: 1px solid #d5cbdc; background: #f7f5fa; border-radius: 1mm; padding: 1.5mm 2mm; font-size: 9pt; }
+  .gbk-print-vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--gbk-print-border); border-radius: 2mm; background: var(--gbk-print-border); margin: 0 0 2mm; overflow: hidden; break-inside: avoid; }
+  .gbk-print-vitals > div { min-width: 0; background: #faf9fc; padding: 2mm 2.4mm; }
+  .gbk-print-vitals dd { font-weight: 700; font-size: 10.5pt; line-height: 1.28; margin-top: .6mm; color: var(--gbk-print-ink); }
+  .gbk-print-clinical-notes { margin: 0; }
+  /* Inline labels save height. A long value stays in normal document flow. */
+  .gbk-print-clinical-notes > div { border-bottom: 1px solid #e3e5eb; padding: 1.1mm 0; }
+  .gbk-print-clinical-notes dt { display: inline; font-size: 9.5pt; color: var(--gbk-print-muted); font-weight: 700; }
+  .gbk-print-clinical-notes dt::after { content: ": "; white-space: pre; }
+  .gbk-print-clinical-notes dd { display: inline; font-size: 10.5pt; color: var(--gbk-print-ink); }
+  .gbk-print-allergies > div { border: 0; padding: .8mm 0; }
+  .gbk-print-allergies dt { color: #854814; }
+  .gbk-print-priority { border-left: 1mm solid #74629a; background: #f5f3f9; padding: 1mm 3mm; margin-bottom: 1mm; }
+  .gbk-print-priority > div:last-child { border: 0; }
+  .gbk-print-priority dt { color: var(--gbk-print-plum); }
+  .gbk-print-priority dd { font-weight: 600; }
+  .gbk-clinical-print p.gbk-print-missing { font-size: 8.8pt; line-height: 1.4; color: var(--gbk-print-muted); margin: 1.5mm 0 0; }
+  .gbk-print-addenda p { font-size: 9.4pt; margin: 0; }
+  .gbk-print-notes { margin: 2mm 0; }
+  .gbk-print-notes strong { font-size: 9pt; }
+  .gbk-print-warning { border: 1.5px solid #7e331b; padding: 2mm; background: #fff4ed; color: #6d2c18; font-weight: 700; }
+  .gbk-print-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9.5pt; margin: 0; }
+  .gbk-print-table th, .gbk-print-table td { border-bottom: 1px solid var(--gbk-print-border); text-align: left; padding: 2mm 2mm; vertical-align: top; overflow-wrap: anywhere; }
+  .gbk-print-table th { color: var(--gbk-print-plum); background: var(--gbk-print-fill); border-top: 1px solid var(--gbk-print-border); font-size: 9pt; font-weight: 700; }
+  .gbk-print-table th:first-child { width: 41%; }
+  .gbk-print-table th:last-child { width: 9%; }
+  .gbk-print-table thead { display: table-header-group; }
+  .gbk-print-table tr { break-inside: avoid; }
+  .gbk-print-table small { display: block; font-size: 8.8pt; white-space: pre-wrap; color: var(--gbk-print-muted); }
+  .gbk-print-table .gbk-print-instructions { margin-top: 1mm; }
+  .gbk-print-footer { border-top: 1px solid #c9c4d4; margin-top: 4mm; padding-top: 2mm; color: var(--gbk-print-muted); font-size: 8.3pt; line-height: 1.35; break-inside: avoid; }
+}

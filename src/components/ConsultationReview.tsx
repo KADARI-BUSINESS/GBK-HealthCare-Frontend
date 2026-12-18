@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { listInvestigations, listPrescriptions, listReferrals, type Investigation, type Prescription, type Referral } from "../api/clinicalOrders";
+import { getConsultationReview } from "../api/doctorOpd";
+import type { ConsultationReviewSnapshot } from "../api/clinicalWorkflow";
 import type { ConsultationDraft, DoctorOpdQueueItem } from "../api/doctorOpd";
 import type { FollowUpPlan } from "../api/nextFollowUp";
 import { formatClinicDate } from "./common/clinicCalendarDate";
@@ -21,13 +22,7 @@ const optionalFields = [
   ["doctorNotes", "Additional notes"],
 ] as const satisfies readonly (readonly [keyof ConsultationDraft, string])[];
 
-export type ReviewedOrders = { prescriptions: Prescription[]; investigations: Investigation[]; referrals: Referral[] };
-
-type Orders = {
-  prescriptions: Prescription[] | null;
-  investigations: Investigation[] | null;
-  referrals: Referral[] | null;
-};
+export type ReviewedOrders = ConsultationReviewSnapshot;
 
 function ReviewSectionHeading({ label, icon, count }: { label: string; icon: "clinical" | "vitals" | "followup" | "orders"; count?: number }) {
   const path = icon === "clinical" ? "M8 3h8v4H8z M8 5H5v16h14V5h-3 M8 11h8 M8 15h5"
@@ -55,9 +50,10 @@ function ReviewOrders({ label, loading, count, children }: {
   </section>;
 }
 
-export default function ConsultationReview({ encounter, draft, vitals, allergies, missingVitals = [], followUpPlan, busy, error, onDismiss, onConfirm }: {
+export default function ConsultationReview({ encounter, draft, expectedNotesToken, vitals, allergies, missingVitals = [], followUpPlan, busy, error, onDismiss, onConfirm }: {
   encounter: DoctorOpdQueueItem;
   draft: ConsultationDraft;
+  expectedNotesToken?: string;
   vitals: ReactNode;
   allergies: string | null | undefined;
   missingVitals?: string[];
@@ -67,31 +63,25 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
   onDismiss: () => void;
   onConfirm: (orders: ReviewedOrders) => void;
 }) {
-  const [orders, setOrders] = useState<Orders | null>(null);
+  const [orders, setOrders] = useState<ReviewedOrders | null>(null);
+  const [reviewError, setReviewError] = useState("");
 
   useEffect(() => {
     let active = true;
-    const id = encounter.queueEntryId;
+    setOrders(null);
+    setReviewError("");
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 12000);
-    const { signal } = controller;
-    void Promise.allSettled([listPrescriptions(id, signal), listInvestigations(id, signal), listReferrals(id, signal)])
-      .then(([prescriptions, investigations, referrals]) => {
-        window.clearTimeout(timeout);
-        if (active) setOrders({
-          prescriptions: prescriptions.status === "fulfilled" && Array.isArray(prescriptions.value) ? prescriptions.value : null,
-          investigations: investigations.status === "fulfilled" && Array.isArray(investigations.value) ? investigations.value : null,
-          referrals: referrals.status === "fulfilled" && Array.isArray(referrals.value) ? referrals.value : null,
-        });
-      });
-    return () => {
-      active = false;
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [encounter.queueEntryId]);
+    void getConsultationReview(encounter.queueEntryId, encounter.patientVisitId, expectedNotesToken, controller.signal)
+      .then(review => { if (active) setOrders(review); })
+      .catch(cause => {
+        if (active) setReviewError(cause instanceof Error ? cause.message : "Could not verify the clinical review.");
+      })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [encounter.queueEntryId, encounter.patientVisitId, expectedNotesToken]);
 
-  const loading = orders === null;
+  const loading = orders === null && !reviewError;
   const reviewPrescriptions = orders?.prescriptions?.filter(p => p.status !== "DISCARDED");
   const draftCount = reviewPrescriptions?.filter((prescription) => prescription.status === "DRAFT").length ?? 0;
   const draftPrescriptions = draftCount > 0;
@@ -103,7 +93,7 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
   const visibleReviewPrescriptions = prescriptionReviewRecords(reviewPrescriptions, currentVersion.current, versionProblem);
   const recordedOptional = optionalFields.filter(([key]) => draft[key]?.trim());
   const missing = recordFields.filter(([key]) => !draft[key]?.trim()).map(([, label]) => label);
-  const ordersUnavailable = !loading && (!orders?.prescriptions || !orders?.investigations || !orders?.referrals);
+  const ordersUnavailable = !loading && (!orders || Boolean(reviewError));
 
   const initials = encounter.patientName.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "P";
 
@@ -113,7 +103,7 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
         {busy ? "Completing consultation…" : loading ? "Verifying clinical orders…" : ordersUnavailable ? "Clinical orders unavailable" : draftCount > 1 ? "Resolve prescription drafts before signing" : versionProblem ? "Prescription version requires review" : ""}
       </div>
       <button type="button" className="button-secondary" disabled={busy} onClick={onDismiss}>Return to editing</button>
-      <button type="button" className="button-primary" disabled={busy || loading || ordersUnavailable || draftCount > 1 || versionProblem} onClick={() => { if (orders?.prescriptions && orders.investigations && orders.referrals) onConfirm({ prescriptions: orders.prescriptions, investigations: orders.investigations, referrals: orders.referrals }); }}>
+      <button type="button" className="button-primary" disabled={busy || loading || ordersUnavailable || draftCount > 1 || versionProblem} onClick={() => { if (orders && !reviewError) onConfirm(orders); }}>
         {!busy && <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>}
         {busy ? "Completing…" : "Confirm & complete"}
       </button>
@@ -133,13 +123,13 @@ export default function ConsultationReview({ encounter, draft, vitals, allergies
         </dl>
         {encounter.emergencyPriority && <span className="signature-review-emergency">Emergency priority</span>}
       </section>
-      <div className="signature-review-signing-note"><span className="signature-review-note-icon" aria-hidden="true">i</span><p>Review the medicines and consultation details. Confirming signs any saved prescription draft and completes the consultation.</p></div>
+      <div className="signature-review-signing-note"><span className="signature-review-note-icon" aria-hidden="true">i</span><p>Review the medicines and consultation details. Confirming signs any saved prescription draft and completes the consultation together.</p></div>
       {error && <p className="doctor-opd-error" role="alert">{error}</p>}
       {(missing.length > 0 || missingVitals.length > 0 || !allergies?.trim() || !vitals) && <div className="doctor-completion-warning signature-review-warning" role="status">
         <span className="signature-review-warning-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 2 20h20L12 3z M12 9v5 M12 17v.1" /></svg></span>
         <div><strong>Information not recorded or unavailable</strong><p>{[...missing, ...missingVitals, ...(!allergies?.trim() ? ["Allergies"] : []), ...(!vitals ? ["Nursing handoff"] : [])].join(" · ")}</p><p className="signature-review-warning-caution">Review before signing; missing information is not evidence of normal findings.</p></div>
       </div>}
-      {ordersUnavailable && <p className="doctor-opd-error" role="alert">Clinical orders could not be verified. Return to editing and reopen review to retry before signing.</p>}
+      {ordersUnavailable && <p className="doctor-opd-error" role="alert">{reviewError || "Clinical orders could not be verified. Return to editing and reopen review to retry before signing."}</p>}
       {versionProblem && <p className="doctor-opd-error" role="alert">Prescription version cannot be verified. Return to editing and resolve the prescription history or draft before signing.</p>}
       {draftCount > 1 ? <div className="doctor-completion-warning" role="alert"><strong>Multiple prescription drafts</strong><p>Return to editing and resolve the drafts individually before completing this consultation.</p></div> : draftPrescriptions && !versionProblem && <p className="consultation-review-notice">{currentVersion.current ? "The updated prescription will become current when you confirm." : "Your prescription draft will be signed when you confirm."}</p>}
       <div className="signature-review-summary-grid">

@@ -1,10 +1,11 @@
 import { API_BASE_URL } from "../config/api";
 import { authenticatedFetch } from "../auth/session";
 import { clinicCalendarDate } from "../components/common/clinicCalendarDate";
+import { readVisitFollowUps } from "./clinicalWorkflow";
 
 export type FollowUpPlan = { enabled: boolean; date: string; notes: string };
 export const emptyFollowUpPlan: FollowUpPlan = { enabled: false, date: "", notes: "" };
-export type ScheduledFollowUp = { id: number; visitId: number; patientId: number; followUpDate: string; followUpNotes: string | null; status: string };
+export type ScheduledFollowUp = { id: number; visitId: number; patientId: number; followUpDate: string; followUpNotes: string | null; status: string; checkedInVisitId?: number | null };
 
 export function followUpPlanError(plan: FollowUpPlan, today: string): string {
   if (!plan.enabled) return "";
@@ -39,4 +40,11 @@ export async function scheduleNextFollowUp(visitId: number, patientId: number, p
     throw new Error("The server did not confirm the expected follow-up. Retry the same plan or review Patient Records.");
   }
   return data;
+}
+
+
+export async function getVisitFollowUps(visitId: number, patientId: number): Promise<ScheduledFollowUp[]> {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/visits/${visitId}/follow-ups`, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Could not verify the saved follow-up. Reopen the visit or use Patient Records.");
+  return readVisitFollowUps(await response.json(), visitId, patientId);
 }

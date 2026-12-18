@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useAppDialogs } from "./common/AppDialogContext";
 import MedicineDrawer from "./MedicineDrawer";
+import { PrintablePrescription } from "./ClinicalPrints";
+import { verifyPrintablePrescription } from "../api/demoReadiness";
 import PrescriptionDetails, { RecordedValue } from "./PrescriptionDetails";
 import type { FormEvent } from "react";
 import {
@@ -69,9 +71,10 @@ type Props = {
   checkoutStatus: string | null | undefined;
   patientName: string;
   patientId: number;
+  patientVisitId: number;
   onDraftActivity: (blocker: OrderDraftBlocker | null) => void;
 };
-function ClinicalOrdersPanel({ queueEntryId, activeSection, encounterStatus, checkoutStatus, patientName, patientId, onDraftActivity }: Props) {
+function ClinicalOrdersPanel({ queueEntryId, activeSection, encounterStatus, checkoutStatus, patientName, patientId, patientVisitId, onDraftActivity }: Props) {
   const dialogs = useAppDialogs();
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [ordersLoaded, setOrdersLoaded] = useState(false);
@@ -80,6 +83,7 @@ function ClinicalOrdersPanel({ queueEntryId, activeSection, encounterStatus, che
   const [medicineEditor, setMedicineEditor] = useState<{ index: number | null; item: PrescriptionItem; base: Prescription | undefined } | null>(null);
   const [printing, setPrinting] = useState<{ prescription: Prescription; label: string } | null>(null);
   const operation = useRef(false);
+  const printMounted = useRef(false);
   const discardPromptPending = useRef(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -94,9 +98,10 @@ function ClinicalOrdersPanel({ queueEntryId, activeSection, encounterStatus, che
     return () => onDraftActivity(null);
   }, [blocker, onDraftActivity]);
   useEffect(() => {
+    printMounted.current = true;
     const clearPrint = () => setPrinting(null);
     window.addEventListener("afterprint", clearPrint);
-    return () => window.removeEventListener("afterprint", clearPrint);
+    return () => { printMounted.current = false; window.removeEventListener("afterprint", clearPrint); };
   }, []);
 
   async function printPrescription(prescription: Prescription) {
@@ -106,8 +111,8 @@ function ClinicalOrdersPanel({ queueEntryId, activeSection, encounterStatus, che
     setError("");
     try {
       const fresh = await listPrescriptions(queueEntryId);
-      const verified = fresh.find(p => p.id === prescription.id && p.patientVisitId === prescription.patientVisitId && p.status === "SIGNED");
-      if (!verified) throw new Error("Signed prescription could not be verified.");
+      const verified = verifyPrintablePrescription(patientVisitId, prescription.id, fresh);
+      if (!printMounted.current) return;
       const label = prescriptionVersionLabel(verified, fresh);
       flushSync(() => setPrinting({ prescription: verified, label }));
       window.print();
@@ -447,12 +452,7 @@ function ClinicalOrdersPanel({ queueEntryId, activeSection, encounterStatus, che
         </div>
       </div>
       {printing && createPortal(
-        <section className="rx-print-document" aria-label="Printable signed prescription">
-          <h1>GBK HealthCare</h1>
-          <h2>{printing.label === "CURRENT SIGNED" ? "Current signed prescription" : "Historical signed prescription — not for dispensing as the current prescription"}</h2>
-          <p>{patientName} &middot; Patient #{patientId} &middot; Visit #{printing.prescription.patientVisitId} &middot; Doctor #{printing.prescription.doctorId}</p>
-          <PrescriptionDetails prescription={printing.prescription} versionLabel={printing.label} />
-        </section>, document.body)}
+        <PrintablePrescription prescription={printing.prescription} label={printing.label} patientName={patientName} patientId={patientId} />, document.body)}
       <div id="signature-panel-tests" role="tabpanel" aria-labelledby="signature-tab-tests" hidden={activeSection !== "tests"}>
         <header className="signature-mast"><div className="signature-mast-title"><span className="signature-order-mark" aria-hidden="true">+</span><div><h3>Tests &amp; referrals</h3><small>{investigations.length} {investigations.length === 1 ? "test" : "tests"} · {referrals.length} {referrals.length === 1 ? "referral" : "referrals"}</small></div></div><div className="signature-mast-badges">{consultationSigned && <span className="signature-mast-status">{checkoutLabel}</span>}<span className="signature-mast-status">{investigationEditorOpen || referralEditorOpen ? "Entry in progress" : ordersLoaded ? "Orders" : error ? "Unavailable" : "Loading"}</span></div></header>
         <div className="signature-order-sections">
