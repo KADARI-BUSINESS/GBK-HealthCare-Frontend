@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node --experimental-strip-types --test tests/prescription-versions-phase72b.test.mjs tests/prescription-workspace-phase72b.test.mjs tests/demo-readiness-phase74-75.test.mjs tests/clinical-workflow-phase73.test.mjs tests/checkout-presentation.test.mjs",
+    "verify:demo": "npm test && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {

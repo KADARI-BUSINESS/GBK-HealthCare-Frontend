@@ -245,3 +245,26 @@
   min-height: 40px;
   padding-inline: 10px;
 }
+
+/* GBK OPD premium queue â€” presentation only */
+.opd-queue-workspace { gap:12px; }
+.opd-queue-heading { align-items:center; flex-wrap:wrap; }
+.opd-queue-heading h2 { font-size:26px; color:#172033; }
+.opd-queue-controls { flex-wrap:wrap; }
+.opd-queue-metrics article { gap:6px; padding:12px 16px; border-radius:12px; box-shadow:0 2px 6px #17203308; }
+.opd-queue-metrics strong { color:#172033; font-variant-numeric:tabular-nums; }
+.opd-queue-stage { background:#f5f6fa; border-color:#e2e5ed; padding:12px; }
+.opd-queue-stage header { padding-bottom:8px; gap:6px; }
+.opd-queue-stage[data-stage="waiting"] header { border-color:#d6a44b; }
+.opd-queue-stage li { padding:12px; gap:6px; border-radius:12px; box-shadow:0 2px 5px #17203308; }
+.opd-queue-stage li:has(.opd-queue-emergency) { border-inline-start:3px solid #b4233c; }
+.opd-queue-patient strong { color:#172033; font-size:15px; }
+.opd-queue-doctor { margin:0; }
+.opd-queue-status { width:fit-content; max-width:100%; padding:4px 8px; border-radius:6px; background:#f1eafa; overflow-wrap:anywhere; }
+.opd-queue-action { width:100%; box-sizing:border-box; background:#f5f0ff; border-color:#ded2f6; }
+.opd-queue-action:hover { background:#eae0fc; }
+.opd-queue-stage-empty { padding:16px 8px; text-align:center; border:1px dashed #d7dce7; border-radius:10px; }
+.opd-queue-table th,.opd-queue-table td { vertical-align:middle; }
+.opd-queue-table thead th { font-size:12px; color:#475569; }
+.opd-queue-table tbody tr:hover { background:#faf9fd; }
+.opd-queue-notice { margin:0; padding:10px 14px; border:1px solid #b9dfcb; background:#f0fdf4; color:#166534; border-radius:10px; }

@@ -830,7 +830,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
   return (
     <section className="nursing-workspace" aria-labelledby={selected ? undefined : "nursing-title"}>
       {!selected && <div className="nursing-intro">
-        <div><h2 id="nursing-title">Nursing queue</h2><p>Record vitals and prepare patients for consultation.</p></div>
+        <div><h2 id="nursing-title">OPD queue</h2><p>Nursing intake and handoff to the assigned doctor.</p></div>
         <div className="nursing-signature-actions">
           {onReturnToOverview ? <button type="button" disabled={blocked} onClick={async () => {
             if (encounterNavigationPending.current) return;
@@ -854,9 +854,19 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
       {selected && (uncertain || !canEdit) && <div className="nursing-recovery-actions"><button type="button" onClick={() => void refresh()} disabled={busy !== null || dialog !== null}>{uncertain ? "Check server status" : "Refresh intake status"}</button>{!uncertain && <button type="button" disabled={blocked} onClick={backToEncounters}>{onReturnToOverview && selected?.patientVisitId === targetVisitId ? "Back to Overview" : "Back to queue"}</button>}</div>}
       {error && <p className="staff-inline-error" role="alert">{error}</p>}
       {success && <div className="nursing-success nursing-dismissible"><span role="status">{success}</span><button type="button" className="nursing-notice-dismiss" aria-label="Dismiss success notification" onClick={() => setSuccess("")}>×</button></div>}
+      {!selected && !directIntake && <section className="nursing-premium-metrics" aria-label="Nursing queue summary">
+        {[
+          ["☷", "Active encounters", queue.length, "Authorized nursing queue"],
+          ["◷", "Waiting for intake", queue.filter(item => item.status === "WAITING").length, "Not yet claimed"],
+          ["↗", "My active intakes", queue.filter(item => ownsClaim(item, staffId)).length, "Continue saved intake"],
+          ["!", "Emergency priority", queue.filter(item => item.emergencyPriority).length, "Across active encounters"],
+        ].map(([symbol, label, count, note], index) => <article key={label} className={`nursing-premium-metric metric-${index}`}>
+          <span aria-hidden="true" className="nursing-metric-symbol">{symbol}</span><div><span>{label}</span><strong>{queueState === "ready" ? count : "—"}</strong><small>{note}</small></div>
+        </article>)}
+      </section>}
       <div className="nursing-layout" data-intake-open={selected !== null}>
         {!directIntake && <section className="nursing-queue-panel" aria-label="Shared nursing queue">
-          <header><h3>Patient queue</h3><span>{queueState === "ready" ? `${queue.length} active` : queueState === "loading" ? "Loading" : "Unavailable"}</span></header>
+          <header><div><h3>Nursing queue</h3><p className="nursing-panel-caption">Record measurements and send patients to the doctor.</p></div><span>{queueState === "ready" ? `${queue.length} active` : queueState === "loading" ? "Loading" : "Unavailable"}</span></header>
           {queueState === "loading" ? <p className="nursing-state">Loading shared queue…</p>
             : queueState === "unavailable" ? <p className="nursing-state">The queue could not be loaded. Select Refresh queue to try again.</p>
               : queue.length === 0 ? <p className="nursing-state">No encounters are waiting for nursing.</p>
@@ -869,7 +879,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                     <div className="nursing-queue-filters" role="group" aria-label="Encounter filters">
                       {([ ["all", "All patients"], ["emergency", "Emergency"], ["routine", "Routine"], ["mine", "My encounters"] ] as const)
                         .map(([value, label]) => <button type="button" key={value} aria-pressed={priorityFilter === value}
-                          onClick={() => setPriorityFilter(value)}>{label}</button>)}
+                          onClick={() => setPriorityFilter(value)}>{label}<span className="premium-filter-count">{value === "all" ? queue.length : value === "emergency" ? queue.filter(item => item.emergencyPriority).length : value === "routine" ? queue.filter(item => !item.emergencyPriority).length : queue.filter(item => ownsClaim(item, staffId)).length}</span></button>)}
                     </div>
                     <label className="nursing-doctor-filter">Assigned doctor
                       <select value={doctorFilter} onChange={(event) => setDoctorFilter(event.target.value)}>
@@ -887,7 +897,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                       <thead><tr><th scope="col">Patient / visit</th><th scope="col">Assigned doctor</th>
                         <th scope="col">Check-in / elapsed</th><th scope="col">Intake status</th><th scope="col">Action</th></tr></thead>
                       <tbody>{visibleQueue.map((item) => <tr key={item.queueEntryId}
-                        className={item.patientVisitId === targetVisitId ? "is-target" : undefined}>
+                        className={[item.patientVisitId === targetVisitId ? "is-target" : "", item.emergencyPriority ? "is-emergency" : ""].filter(Boolean).join(" ")}>
                         <th scope="row" data-label="Patient"><span className="nursing-patient-cell">
                           <span className="nursing-patient-initials" aria-hidden="true">{patientInitials(item.patientName)}</span>
                           <span><strong>{item.patientName}</strong><small>Patient #{item.patientId} · Visit #{item.patientVisitId}</small>{item.emergencyPriority ? <span className="nursing-priority"><i aria-hidden="true" />Emergency</span> : <small className="nursing-routine">Routine</small>}</span>
@@ -900,6 +910,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                         <td data-label="Action">{queueAction(item)}</td>
                       </tr>)}</tbody>
                     </table>}
+                  <footer className="premium-nursing-footer"><span>Showing {visibleQueue.length} of {queue.length} active encounters</span><span>Check-in times in IST</span></footer>
                 </>}
         </section>}
 
@@ -909,7 +920,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
               <div className="nursing-patient-identity">
                 <span className="nursing-patient-initials" aria-hidden="true">{patientInitials(selected.patientName)}</span>
                 <div>
-                  <h3 ref={intakeHeading} tabIndex={-1}>{selected.patientName}</h3>
+                  <span className="intake-eyebrow">CLINICAL INTAKE</span><h3 ref={intakeHeading} tabIndex={-1}>{selected.patientName}</h3>
                   <p>Patient #{selected.patientId} &middot; Visit #{selected.patientVisitId}{selected.patientAge != null && ` · ${selected.patientAge} years`}{selected.patientGender && ` · ${selected.patientGender}`}</p>
                 </div>
               </div>
@@ -971,9 +982,10 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                         <button type="button" disabled={blocked} onClick={() => setSharedRevision(value => value + 1)}>Retry shared vitals</button></>}
                     </section>}
                     <div className="nursing-clinical-grid">
+                      {encounterDetails}
                       <fieldset className="nursing-intake-fields" aria-label="Clinical measurements and notes" disabled={blocked || !canEdit}>
                         <div className="nursing-vitals">
-                          <h4>Vital signs</h4><p className="nursing-vitals-caption">Record measured values. Leave unmeasured values blank.</p>
+                          <div className="intake-section-heading"><span className="intake-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12h5l3-7 4 14 3-7h5" /></svg></span><div><h4>Vital signs</h4><p className="nursing-vitals-caption">Record measured values only.</p></div></div>
                           {sharedQueueId !== null && !shared && !sharedResult?.error && !hasEditedMeasurements
                             && <button type="button" className="nursing-check-shared" disabled={!sharedResult}
                               onClick={() => setSharedRevision(value => value + 1)}>
@@ -991,7 +1003,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                             {vitals.slice(3, 5).map(vitalInput)}
                           </div>
                           <div className="nursing-body-measurements" role="group" aria-label="Height, weight and calculated BMI">
-                            <h4>Height, weight &amp; BMI</h4>
+                            <h4 className="intake-body-heading">Body measurements</h4>
                             <div className="nursing-vitals-grid">
                               {vitalInput(height)}
                               {vitalInput(vitals[5])}
@@ -999,9 +1011,9 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                             </div>
                           </div>
                         </div>
-                        <details className="nursing-additional-notes" key={selected.queueEntryId}>
-                          <summary>Additional clinical notes{hasAdditionalNotes && <span>Information recorded</span>}</summary>
-                          <div className="nursing-notes-content">
+                        <details open className="nursing-additional-notes" key={selected.queueEntryId}>
+                          <summary>Clinical notes{hasAdditionalNotes && <span>Information recorded</span>}</summary>
+                          <div className="nursing-notes-content"><p className="intake-notes-hint">Document relevant history for the doctor. Leave unknown information blank.</p>
                             {intakeNotes.map(([key, label, rows]) => <label className="nursing-textarea" key={key}>{label}
                               <textarea name={key} value={draft[key]} maxLength={10000} rows={rows}
                                 onChange={(event) => { const value = event.target.value; setDraft((currentDraft) => ({ ...currentDraft, [key]: value })); }} />
@@ -1012,7 +1024,6 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
                           <strong>Saved intake history</strong>{history.map((record) => <span key={record.recordId}>Revision {record.revision} &middot; {record.recordState} &middot; {formatClinicCheckIn(record.recordedAt)}</span>)}
                         </div>}
                       </fieldset>
-                      {encounterDetails}
                     </div>
                     {hasUnsaved && canEdit && <p className="workspace-draft-state" role="status">Unsaved intake changes</p>}
                   </div>
@@ -1030,7 +1041,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
       </div>
       <ConfirmDialog
         open={dialog !== null && Boolean(selected)}
-        title={dialog === "shared" ? "Use existing vitals and send to Doctor?" : dialog === "handoff" ? "Send to the assigned Doctor?" : "Release nursing claim?"}
+        title={dialog === "shared" ? "Use existing vitals and send to Doctor?" : dialog === "handoff" ? "Send patient to doctor?" : "Release nursing claim?"}
         description={dialog === "shared"
           ? "Confirm that the original measurements are suitable for this consultation and that allergies and medications have been reviewed. The original signed intake remains unchanged. This closes nursing intake for this visit."
           : dialog === "handoff"
@@ -1041,7 +1052,7 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
         icon={dialog !== "release" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 12h15" /><path d="m13 5 7 7-7 7" />
         </svg> : undefined}
-        illustration={dialog !== "release" ? <img src="/illustrations/nursing-handoff-doctor.webp" alt="" /> : undefined}
+
         details={selected ? [
           { label: "Patient", value: selected.patientName, icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="8" r="3.3" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
@@ -1053,8 +1064,8 @@ function NursingWorkspace({ staffId, leaveGuard, targetVisitId, onHandoffComplet
             <circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 11l2 2 3.5-4" />
           </svg> }] : []),
         ] : []}
-        cancelLabel={dialog !== "release" ? "Cancel" : "Keep claim"}
-        confirmLabel={dialog !== "release" ? "Confirm send to Doctor" : "Release claim"}
+        cancelLabel={dialog !== "release" ? "Review intake" : "Keep claim"}
+        confirmLabel={dialog !== "release" ? "Confirm & send" : "Release claim"}
         confirmIcon={dialog !== "release" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 12h15" /><path d="m13 5 7 7-7 7" />
         </svg> : undefined}

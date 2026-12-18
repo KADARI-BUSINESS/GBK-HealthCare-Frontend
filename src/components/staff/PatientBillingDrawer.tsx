@@ -6,10 +6,11 @@ type Props = {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  closeDisabled?: boolean;
   children: ReactNode;
 };
 
-export default function PatientBillingDrawer({ open, title, subtitle, onClose, children }: Props) {
+export default function PatientBillingDrawer({ open, title, subtitle, onClose, closeDisabled = false, children }: Props) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -32,7 +33,7 @@ export default function PatientBillingDrawer({ open, title, subtitle, onClose, c
       ref={dialog}
       className="patient-billing-drawer"
       aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (!closeDisabled) onClose(); }}
     >
       <div className="billing-drawer-frame">
         <header className="billing-drawer-header">
@@ -40,7 +41,7 @@ export default function PatientBillingDrawer({ open, title, subtitle, onClose, c
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button className="billing-drawer-close" type="button" aria-label="Close billing drawer" onClick={onClose}>×</button>
+          <button className="billing-drawer-close" type="button" aria-label="Close billing drawer" disabled={closeDisabled} onClick={onClose}>×</button>
         </header>
         <div className="billing-drawer-body">{children}</div>
       </div>
