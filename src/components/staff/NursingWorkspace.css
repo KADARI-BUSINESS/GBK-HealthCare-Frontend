@@ -1105,7 +1105,7 @@
 
 .nursing-workspace .nursing-bp-group h5 span { font-size:12px; font-weight:500; color:#64748b; margin-left:4px; }
 
-/* Signature Nursing V1.1 — compact queue and aligned clinical controls. */
+/* Signature Nursing V1.1 â€” compact queue and aligned clinical controls. */
 .staff-shell--clinical .nursing-workspace .nursing-intro {
   padding: 0; margin: 0 0 8px; min-height: 0; gap: 10px;
 }
@@ -1275,3 +1275,30 @@
 .staff-shell--clinical .nursing-workspace .nursing-form-actions {background:#fff;border-top:1px solid #e1e5ee;padding:10px 14px}
 @media(max-width:1100px){.staff-shell--clinical .nursing-workspace .nursing-intake-fields {grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.staff-shell--clinical .nursing-workspace .nursing-vitals-grid {grid-template-columns:minmax(0,1fr)}.staff-shell--clinical .nursing-workspace .nursing-bp-group {grid-column:1}.staff-shell--clinical .nursing-workspace .nursing-clinical-grid .nursing-complaint {grid-template-columns:minmax(0,1fr)}.staff-shell--clinical .nursing-workspace .nursing-complaint .nursing-encounter-status {grid-column:1;grid-row:auto;border:0;padding:0}}
+
+/* Pre-SaaS 01B: theme-aware responsive intake foundation */
+.staff-shell--clinical .nursing-workspace .nursing-patient-context {background:color-mix(in srgb, var(--color-primary) 42%, #171527);color:#fff;}
+.staff-shell--clinical .nursing-workspace .nursing-patient-context .nursing-patient-initials {background:color-mix(in srgb, var(--color-primary) 55%, #343047);color:#fff;}
+.staff-shell--clinical .nursing-workspace .intake-eyebrow {color:#fff;}
+.staff-shell--clinical .nursing-workspace .intake-section-icon {background:var(--color-primary-light);color:var(--color-primary-hover);}
+.staff-shell--clinical .nursing-workspace .nursing-intake-panel {background:#f1f5f9;}
+.staff-shell--clinical .nursing-workspace .nursing-clinical-grid .nursing-complaint {border-left-color:var(--color-primary);}
+.staff-shell--clinical .nursing-workspace .nursing-bmi {background:var(--color-primary-light);color:var(--color-primary-hover);}
+.staff-shell--clinical .nursing-workspace .nursing-form-actions .handoff:enabled {background:var(--color-primary);color:var(--color-primary-text);border-color:var(--color-primary);}
+@media (max-width: 768px) {
+  .staff-shell--clinical .nursing-workspace :is(.nursing-intake-panel,.nursing-clinical-grid,.nursing-intake-fields,.nursing-vitals,.nursing-additional-notes,.nursing-patient-identity) {min-width:0;max-width:100%;box-sizing:border-box;}
+  .staff-shell--clinical .nursing-workspace .nursing-intake-fields {grid-template-columns:minmax(0,1fr);}
+  .staff-shell--clinical .nursing-workspace .nursing-vitals-grid {grid-template-columns:minmax(0,1fr);}
+  .staff-shell--clinical .nursing-workspace .nursing-bp-group {grid-column:1;}
+  .staff-shell--clinical .nursing-workspace .nursing-vital-field input {min-height:44px;font-size:16px;max-width:100%;}
+  .staff-shell--clinical .nursing-workspace .nursing-notes-content textarea {min-height:80px;font-size:16px;max-width:100%;}
+  .staff-shell--clinical .nursing-workspace .nursing-form-actions {display:flex;flex-wrap:wrap;gap:8px;}
+  .staff-shell--clinical .nursing-workspace .nursing-form-actions button {flex:1 1 140px;min-height:44px;white-space:normal;}
+  .staff-shell--clinical .nursing-workspace .nursing-form-actions .handoff {flex-basis:100%;}
+  .staff-shell--clinical .nursing-workspace .nursing-queue-tools :is(input,select,button) {min-height:44px;max-width:100%;}
+  .staff-shell--clinical .nursing-workspace .nursing-patient-context {overflow-wrap:anywhere;padding:12px;}
+}
+.staff-shell--clinical .nursing-workspace .nursing-patient-context :is(p,dt) {color:#fff;}
+.staff-shell--clinical .nursing-workspace .nursing-vital-field input:focus {outline-color:var(--color-primary);}
+.staff-shell--clinical .nursing-workspace .nursing-check-shared:enabled {color:var(--color-primary-hover);}
+.staff-shell--clinical .nursing-workspace .nursing-shared-vitals button.nursing-shared-primary {background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-text);}

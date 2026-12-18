@@ -1,0 +1,38 @@
+/* 01D.2: shared appearance tokens, including native and body-level dialogs. */
+:root[data-theme]:not([data-theme="royal-violet"]) {
+  --gbk-popup-accent: var(--color-primary-hover);
+  --gbk-popup-primary: linear-gradient(110deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 92%, var(--sidebar-bg)));
+  --gbk-popup-header: linear-gradient(112deg, var(--sidebar-bg), color-mix(in srgb, var(--sidebar-bg) 75%, var(--color-primary)));
+  --gbk-popup-scrim: rgb(24 32 43 / 58%);
+  --gbk-popup-shadow: 0 30px 60px rgb(17 24 39 / 27%), 0 5px 18px rgb(17 24 39 / 16%);
+  --gbk-popup-line: #e2e8f0;
+  --gbk-popup-soft: #f6f7f9;
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.confirm-dialog--info) { --confirm-accent: var(--color-primary-hover) !important; --confirm-accent-soft: var(--color-primary-light) !important; --confirm-accent-ink: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .confirm-dialog--info .confirm-dialog__icon { background: var(--color-primary-light) !important; color: var(--color-primary-hover) !important; border-color: var(--color-primary-border) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .confirm-dialog--info .confirm-dialog__eyebrow { color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.confirm-dialog:is(.confirm-dialog--info,.confirm-dialog--success) .confirm-dialog__confirm, .success-modal .success-modal-primary, .consultation-dialog footer .button-primary):not(:disabled) { background: var(--color-primary) !important; color: var(--color-primary-text) !important; border-color: var(--color-primary) !important; box-shadow: 0 5px 12px color-mix(in srgb,var(--color-primary) 20%,transparent) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.confirm-dialog:is(.confirm-dialog--info,.confirm-dialog--success) .confirm-dialog__confirm, .success-modal .success-modal-primary, .consultation-dialog footer .button-primary):hover:not(:disabled) { filter: brightness(.94); }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.confirm-dialog--success .confirm-dialog__cancel,.success-modal .success-modal-secondary) { color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.confirm-dialog,.success-modal,.consultation-dialog) :is(button,input,select,textarea):focus-visible { outline-color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.confirm-dialog-overlay,.success-modal-overlay) { background: var(--gbk-popup-scrim) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.consultation-dialog,.billing-confirm-native-layer)::backdrop { background: var(--gbk-popup-scrim) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .staff-overview .staff-overview-action.is-primary { background: var(--color-primary) !important; color: var(--color-primary-text) !important; border-color: var(--color-primary) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .staff-overview .staff-overview-action.is-primary:hover:not(:disabled) { filter: brightness(.94); }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell { --workspace-canvas: var(--staff-theme-canvas,#f5f7fa); }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell :is(.premium-records .records-page-heading,.pf-hero,.signature-mast) { background: radial-gradient(ellipse at 95% 0%,color-mix(in srgb,var(--color-primary) 45%,var(--sidebar-bg)),transparent 60%),linear-gradient(110deg,var(--sidebar-bg),color-mix(in srgb,var(--sidebar-bg) 75%,var(--color-primary))) !important; color: white; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell :is(.records-page-heading .records-eyebrow,.records-page-heading > div > p:last-child,.pr-hero-count span,.pf-hero p,.pf-hero span,.signature-mast-title small,.signature-mast-status) { color: #f1f5f9 !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell :is(.premium-records .patient-avatar,.premium-records .records-table th,.premium-followups .records-table th) { background: var(--color-primary-light) !important; color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell :is(.premium-records .records-history-button,.premium-followups .pf-patient-link,.pf-status-card:not(.pf-overdue,.pf-completed) strong,.history-visit-option-top > span,.history-additional-details summary) { color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body :is(.premium-followups .pf-status-card,.staff-schedule-card)[aria-pressed=true] { background: var(--color-primary-light) !important; border-color: var(--color-primary-hover) !important; box-shadow: inset 0 0 0 1px var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .followup-date-presets button[aria-pressed=true] { background: var(--color-primary-light) !important; border-color: var(--color-primary-hover) !important; color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell :is(.history-visit-option[aria-current=true],.history-detail-nav button[aria-pressed=true],.history-followup-link) { background: var(--color-primary-light) !important; border-color: var(--color-primary-border) !important; color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell .premium-records .pr-clickable-row:hover td { background: var(--color-primary-light) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .app-shell :is(.signature-consultation .doctor-opd-workspace-header,.signature-consultation .signature-education) { background: linear-gradient(110deg,var(--color-primary-light),white 80%) !important; border-color: var(--color-primary-border); }
+:root[data-theme]:not([data-theme="royal-violet"]) body .consultation-dialog { --dialog-accent: var(--color-primary-hover); --dialog-soft: var(--color-primary-light); --dialog-header: var(--gbk-popup-header); --dialog-canvas: var(--staff-theme-canvas,#f6f7f9); }
+:root[data-theme]:not([data-theme="royal-violet"]) body .consultation-dialog .signature-review-patient { background: linear-gradient(110deg,var(--color-primary-light),white 76%) !important; border-color: var(--color-primary-border); }
+:root[data-theme]:not([data-theme="royal-violet"]) body .consultation-dialog .signature-review-avatar { background: var(--color-primary-light) !important; color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .consultation-dialog footer .button-secondary { color: var(--color-primary-hover) !important; }
+:root[data-theme]:not([data-theme="royal-violet"]) body .success-modal .success-patient-avatar { background: var(--color-primary-light) !important; color: var(--color-primary-hover) !important; }
+
+.appearance-actions { flex-wrap: wrap; }

@@ -189,3 +189,40 @@ svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+:root[data-theme="sapphire-gold"] {
+  --color-primary: #C5A46D; --color-primary-text: #14243D;
+  --color-primary-light: #F3EBDD; --color-primary-hover: #14243D;
+  --sidebar-bg: #14243D; --sidebar-surface: color-mix(in srgb, #14243D 90%, white);
+  --sidebar-border: color-mix(in srgb, #14243D 65%, white);
+  --sidebar-text: #ffffff; --sidebar-muted: #e2e8f0;
+  --sidebar-hover-bg: color-mix(in srgb, #14243D 78%, white);
+  --sidebar-active-bg: #C5A46D; --sidebar-active-text: #14243D;
+  --sidebar-indicator: #C5A46D; --sidebar-logo-bg: #C5A46D;
+  --sidebar-workspace-bg: #14243D; --sidebar-workspace-border: var(--sidebar-border);
+  --staff-theme-decoration: #C5A46D; --staff-theme-canvas: #F5F7FA;
+}
+:root[data-theme="teal-copper"] {
+  --color-primary: #123B40; --color-primary-text: #FFFFFF;
+  --color-primary-light: #F4E5DE; --color-primary-hover: #123B40;
+  --sidebar-bg: #123B40; --sidebar-surface: color-mix(in srgb, #123B40 90%, white);
+  --sidebar-border: color-mix(in srgb, #123B40 65%, white);
+  --sidebar-text: #ffffff; --sidebar-muted: #e2e8f0;
+  --sidebar-hover-bg: color-mix(in srgb, #123B40 78%, white);
+  --sidebar-active-bg: #B97860; --sidebar-active-text: #123B40;
+  --sidebar-indicator: #B97860; --sidebar-logo-bg: #B97860;
+  --sidebar-workspace-bg: #123B40; --sidebar-workspace-border: var(--sidebar-border);
+  --staff-theme-decoration: #B97860; --staff-theme-canvas: #F5F8F7;
+}
+:root[data-theme="imperial-ruby"] {
+  --color-primary: #8B304B; --color-primary-text: #FFFFFF;
+  --color-primary-light: #F4E3E8; --color-primary-hover: #381925;
+  --sidebar-bg: #381925; --sidebar-surface: color-mix(in srgb, #381925 90%, white);
+  --sidebar-border: color-mix(in srgb, #381925 65%, white);
+  --sidebar-text: #ffffff; --sidebar-muted: #e2e8f0;
+  --sidebar-hover-bg: color-mix(in srgb, #381925 78%, white);
+  --sidebar-active-bg: #D6A28F; --sidebar-active-text: #381925;
+  --sidebar-indicator: #D6A28F; --sidebar-logo-bg: #D6A28F;
+  --sidebar-workspace-bg: #381925; --sidebar-workspace-border: var(--sidebar-border);
+  --staff-theme-decoration: #D6A28F; --staff-theme-canvas: #FAF7F8;
+}

@@ -538,7 +538,7 @@ function App() {
           ) : activeSection === "consultation-queue" ? (
             null
           ) : (
-            <AppearanceSettings selectedTheme={accentTheme} onSelectTheme={(theme) => setAccentTheme(theme)} onReset={() => setAccentTheme(DEFAULT_ACCENT_THEME)} />
+            <AppearanceSettings selectedTheme={accentTheme} onSelectTheme={(theme) => { setAccentTheme(theme); setActiveSection("dashboard"); }} onClose={() => setActiveSection("dashboard")} />
           )}
         </main>
 

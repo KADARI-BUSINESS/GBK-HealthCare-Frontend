@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { StaffProfile } from "../../auth/staffSession";
+import StaffAppearance from "./StaffAppearance";
 import StaffOverview from "./StaffOverview";
 import ReceptionWorkspace from "./ReceptionWorkspace";
 import BillingWorkspace from "./BillingWorkspace";
@@ -263,7 +264,7 @@ export default function StaffShell({ profile, error, signingOut, onSignOut }: {
             <StaffIcon path="M12 5v14M5 12h14" /><span>New patient</span>
           </button>}
           <div className="staff-task-header-account" inert={overlay}>
-            <strong>{profile.fullName}</strong><span className="staff-task-avatar" aria-hidden="true">{initials}</span>
+            <StaffAppearance name={profile.fullName} initials={initials} disabled={overlay || signingOut || dialogs.isOpen} />
           </div>
         </header>
         <div className="staff-task-content" inert={overlay}>

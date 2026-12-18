@@ -1,0 +1,8 @@
+.staff-task-header-account .staff-appearance-trigger {display:flex;align-items:center;gap:8px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:2px;min-height:44px;border-radius:10px;}
+.staff-appearance-trigger:focus-visible,.staff-appearance-toolbar button:focus-visible {outline:2px solid var(--color-primary);outline-offset:2px;}
+.staff-appearance-trigger:disabled {cursor:not-allowed;opacity:.65;}
+.staff-appearance-dialog {box-sizing:border-box;width:min(960px,calc(100% - 24px));max-width:960px;max-height:calc(100dvh - 24px);padding:16px;border:1px solid var(--color-border);border-radius:18px;background:#fff;color:var(--color-text);overflow:auto;}
+.staff-appearance-dialog::backdrop {background:rgba(15,23,42,.55);}
+.staff-appearance-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-weight:700;}
+.staff-appearance-toolbar button {min-height:44px;padding:8px 16px;border:1px solid var(--color-border);border-radius:10px;background:#fff;color:var(--color-text);font:inherit;cursor:pointer;}
+@media(max-width:480px){.staff-appearance-dialog{padding:10px;border-radius:12px;}.staff-appearance-toolbar{font-size:14px;}}

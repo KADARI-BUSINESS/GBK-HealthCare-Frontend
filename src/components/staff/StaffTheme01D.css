@@ -1,0 +1,194 @@
+/* Pre-SaaS 01D: non-default staff accent overrides. Semantic status colours remain independent. */
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell.staff-shell--clinical.staff-task-shell {--staff-sidebar:var(--sidebar-bg);--staff-active:var(--sidebar-active-bg);--staff-primary:var(--color-primary-hover);--staff-canvas:var(--staff-theme-canvas,#f7f8fc);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar {background:radial-gradient(ellipse at top,var(--sidebar-surface),transparent 55%),var(--sidebar-bg);color:var(--sidebar-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar :is(.staff-task-brand small,.staff-task-identity small,svg) {color:var(--sidebar-muted);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar nav a[aria-current="page"] {background:var(--sidebar-active-bg);color:var(--sidebar-active-text);border-color:var(--sidebar-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar nav a[aria-current="page"] svg {color:var(--sidebar-active-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar nav a[aria-current="page"]::before {background:var(--sidebar-active-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar :is(.staff-task-mark,.staff-task-avatar) {background:var(--sidebar-logo-bg);color:var(--sidebar-active-text);border-color:var(--sidebar-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-sidebar .staff-task-mark svg {color:var(--sidebar-active-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-header-account .staff-task-avatar {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-header .staff-global-new-patient {background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-header .staff-global-new-patient:hover:enabled {background:var(--color-primary-hover);border-color:var(--color-primary-hover);color:white;}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-toggle:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form .billing-total {background:linear-gradient(120deg,var(--sidebar-bg),var(--color-primary-hover));color:white;}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-drawer-header {background:linear-gradient(110deg,var(--color-primary-light),white 80%);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-action,:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-switch button {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-action:is(:hover, :active),:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-switch button:hover {border-color:var(--color-primary-border);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-metric-icon {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-switch button[aria-pressed="true"] {border-color:var(--color-primary-border);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-metrics button[aria-pressed="true"] {border-color:var(--color-primary-border);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-search:focus-within {outline:2px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-tabs button[aria-pressed="true"] {color:var(--color-primary-hover);border-bottom-color:var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-grid tbody tr:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-avatar {color:var(--color-primary-hover);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-stage {color:var(--color-primary-hover);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-grid .staff-overview-action {border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-pagination button {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-table .signature-pagination button:hover:not(:disabled) {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview-table-mode .signature-tabs button[aria-pressed="true"] .signature-tab-count {background:var(--color-primary-light);color:var(--color-primary-hover);}
+@media screen {
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-queue-panel > header > span {color:var(--color-primary-hover);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-filters :is(button,select):hover,:root[data-theme]:not([data-theme="royal-violet"]) .billing-pagination button:hover:not(:disabled),:root[data-theme]:not([data-theme="royal-violet"]) .billing-drawer-close:hover {border-color:var(--color-primary-border);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-table-wrap .records-table tbody tr:hover td {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-queue-panel .billing-row-action,:root[data-theme]:not([data-theme="royal-violet"]) .billing-drawer-tabs button[aria-pressed="true"] {background:var(--color-primary,var(--color-primary));border-color:var(--color-primary,var(--color-primary));color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-workspace :is(button,input,select):focus-visible,:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer :is(button,input,select):focus-visible {outline:2px solid var(--color-primary,var(--color-primary));}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-drawer-tabs {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-tab-content > button,:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer :is(.billing-form,.billing-payment-form) > button[type=submit] {border:1px solid var(--color-primary,var(--color-primary));background:var(--color-primary,var(--color-primary));color:var(--color-primary-text);}
+}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-billing-intro {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-payment-methods button[aria-pressed=true] {border-color:var(--color-primary);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-billing-details summary {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-invoice dl .outstanding {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .bill-review > button[type=submit] {border:1px solid var(--color-primary,var(--color-primary));background:var(--color-primary,var(--color-primary));color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-form-fields > button.billing-secondary {border:1px dashed var(--color-primary-border);color:var(--color-primary-hover);}
+@media screen {
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form label.signature-charge-card:has(input:checked) {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form label.signature-charge-card input {accent-color:var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-charge-card:focus-within {outline:2px solid var(--color-primary-border);}
+}
+@media screen {
+:root[data-theme]:not([data-theme="royal-violet"]) .bill-segments {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .bill-segments label.signature-charge-card:has(:checked) {color:var(--color-primary,var(--color-primary-hover));border-color:var(--color-primary-border);}
+}
+@media screen {
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-consult-switch:has(input:checked) {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-consult-switch input:checked + .signature-switch-track {background:var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-consult-switch:focus-within {outline:2px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-stepper button {border:1px solid var(--color-primary-border);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .signature-existing-payment > button[type=submit],:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-tab-content > button[type=button] {background:var(--color-primary);color:var(--color-primary-text);}
+}
+@media screen {
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-checkout-stage-card {border:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-checkout-stage-card h3 {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-checkout-spinner {border:4px solid var(--color-primary-border);border-top-color:var(--color-primary);}
+}
+:root[data-theme]:not([data-theme="royal-violet"]) .premium-billing-metric i {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .premium-billing-segments button[aria-pressed=true] {border-bottom-color:var(--color-primary);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .premium-billing-avatar {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell .signature-billing-v3 .billing-row-action {background:var(--color-primary-light);color:var(--color-primary-hover);border:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .bill-review {border:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .signature-billing-v3 .premium-billing-metric {border-top:3px solid var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .signature-billing-v3 .records-table thead th {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .signature-billing-v3 .records-table tbody tr:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form .bill-review {border:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form label.signature-charge-card {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form label.signature-charge-card:has(input:checked) {background:var(--color-primary-light);border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-form label.signature-consult-switch {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-confirm-native-layer .confirm-dialog__detail:nth-child(2) {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .billing-confirm-native-layer .confirm-dialog__detail:nth-child(2) dd {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-queue-filters button[aria-pressed="true"] {border-color:var(--color-primary-border);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-queue-table tbody tr:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-queue-table tbody tr.is-target {background:var(--color-primary-light);box-shadow:inset 3px 0 var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-patient-initials {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-queue-table td button {border:1px solid var(--color-primary);background:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-target-action {border:1px solid var(--color-primary);background:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-form-actions button {border:1px solid var(--color-primary-border);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-form-actions .handoff {border-color:var(--color-primary);background:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace :is(button, input, select, textarea):focus-visible {outline:2px solid var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-signature-route .nursing-view-switch button,:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-recovery-actions button {border:1px solid var(--color-primary-border);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-signature-route .nursing-view-switch button:hover,:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-recovery-actions button:hover:enabled {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-queue-table td button {background:var(--color-primary-light);color:var(--color-primary-hover);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-queue-table td button:hover:enabled {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-clinical-grid .nursing-complaint {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-vitals-grid > :is(.nursing-vital-field,.nursing-bp-group) {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-form-actions .handoff {background:var(--color-primary);border-color:var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-shared-vitals button.nursing-shared-primary {background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-check-shared {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-metric-symbol {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-queue-filters button[aria-pressed=true] {border-bottom:2px solid var(--color-primary);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-queue-table td button {background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .nursing-workspace .nursing-queue-table td button:hover:enabled {background:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .premium-filter-count {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell .nursing-workspace .nursing-queue-table td:last-child button {background:var(--color-primary-light);color:var(--color-primary-hover);border:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-clinical-grid .nursing-complaint {border:1px solid var(--color-primary-border);border-left:4px solid var(--color-primary);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-vitals h4,:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-additional-notes summary {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-patient-context {background:linear-gradient(110deg,var(--color-primary-light),#fff 70%);border-bottom:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-premium-metric {border-top:3px solid var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-queue-table tbody tr:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-patient-context {background:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-patient-context .nursing-patient-initials {background:var(--color-primary);color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-clinical-grid .nursing-complaint {border-left:3px solid var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .intake-section-icon {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-vital-field input:focus {outline:2px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-bmi {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-shell--clinical .nursing-workspace .nursing-patient-context {background:color-mix(in srgb, var(--color-primary) 42%, var(--color-primary));color:var(--color-primary-text);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-premium .reception-recent-table tbody tr:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-premium .reception-recent-initials {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-premium-drawer .reception-premium-extra {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-premium-drawer :is(summary,input,select,textarea,button):focus-visible,:root[data-theme]:not([data-theme="royal-violet"]) .reception-premium :is(input,button):focus-visible {outline:2px solid var(--color-primary);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-drawer-icon,:root[data-theme]:not([data-theme="royal-violet"]) .signature-patient-avatar {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-patient-card {background:var(--color-primary-light);border:1px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-segments {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .signature-segments button[aria-pressed="true"] {color:var(--color-primary-hover);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-workspace .reception-visit-context:not(:empty) {border:1px solid var(--color-primary-border);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-attendance-choice {border:1px solid var(--color-primary-border);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-directory-table tbody tr:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .reception-vitals-link {color:var(--color-primary-hover);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-button,:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-switch button,:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-back,:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-action {color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-switch button[aria-pressed="true"] {border-color:var(--color-primary-border);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-stage {border:1px solid var(--color-primary-border);background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-stage header {border-bottom:2px solid var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-stage header span {background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-reconciliation {border-color:var(--color-primary-border);background:var(--color-primary-light);color:var(--color-primary-hover);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-action {background:var(--color-primary-light);border-color:var(--color-primary-border);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-action:hover {background:var(--color-primary-light);}
+:root[data-theme]:not([data-theme="royal-violet"]) .opd-queue-table tbody tr:hover {background:var(--color-primary-light);}
+
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-task-shell .billing-row-action, :root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .bill-review > button[type=submit], :root[data-theme]:not([data-theme="royal-violet"]) .patient-billing-drawer .billing-tab-content > button[type=button] {color:var(--color-primary-text);}
+
+
+/* 01D.1: theme-aware shared Staff dialogs, including body-level portals. */
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview {
+  --sov-primary: var(--color-primary);
+  --sov-primary-hover: var(--color-primary-hover);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview .staff-overview-action.is-primary {
+  background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-text);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) .staff-overview .staff-overview-action.is-primary:hover:enabled {
+  background: var(--color-primary-hover); border-color: var(--color-primary-hover); color: white;
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) {
+  --gbk-popup-accent: var(--color-primary-hover);
+  --gbk-popup-primary: linear-gradient(110deg, color-mix(in srgb, var(--color-primary) 92%, white), var(--color-primary));
+  --gbk-popup-scrim: rgb(24 32 43 / 58%);
+  --gbk-popup-shadow: 0 30px 60px rgb(17 24 39 / 27%), 0 5px 18px rgb(17 24 39 / 16%);
+  --gbk-popup-line: #e2e8f0;
+  --gbk-popup-soft: #f6f7f9;
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .confirm-dialog--info {
+  --confirm-accent: var(--color-primary-hover);
+  --confirm-accent-soft: var(--color-primary-light);
+  --confirm-accent-ink: var(--color-primary-hover);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) :is(.confirm-dialog--info, .confirm-dialog--success) .confirm-dialog__confirm:not(:disabled),
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .success-modal .success-modal-primary:not(:disabled),
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .staff-overview-status-dialog footer .is-primary:not(:disabled) {
+  background: var(--gbk-popup-primary); color: var(--color-primary-text); border-color: var(--color-primary);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--color-primary) 21%, transparent);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .confirm-dialog:not(.confirm-dialog--success) .confirm-dialog__cancel {
+  color: #334155;
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) :is(.confirm-dialog--success .confirm-dialog__cancel, .success-modal .success-modal-secondary) {
+  color: var(--color-primary-hover);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) :is(.confirm-dialog, .success-modal, .staff-overview-status-dialog, .reception-follow-up-dialog) :is(button,input,textarea,select):focus-visible {
+  outline-color: var(--color-primary-hover);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .success-modal .success-patient-avatar {
+  background: var(--color-primary-light); color: var(--color-primary-hover);
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) :is(.reception-signature-drawer .reception-drawer-header, .patient-billing-drawer .billing-drawer-header) {
+  background: linear-gradient(110deg, var(--color-primary-light), white 76%);
+}
+/* Payment amounts are financial/semantic, not brand accents. */
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .billing-confirm-native-layer .confirm-dialog__detail:nth-child(2),
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .billing-final-success .confirm-dialog__detail:nth-child(2) {
+  background: #e8f6f1; border-color: #c3e9d5;
+}
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .billing-confirm-native-layer .confirm-dialog__detail:nth-child(2) dd,
+:root[data-theme]:not([data-theme="royal-violet"]) body:has(.staff-shell) .billing-final-success .confirm-dialog__detail:nth-child(2) dd {
+  color: #11714e;
+}

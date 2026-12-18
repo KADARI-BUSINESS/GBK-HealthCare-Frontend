@@ -5,21 +5,24 @@ import "./AppearanceSettings.css";
 type AppearanceSettingsProps = {
   selectedTheme: AccentThemeId;
   onSelectTheme: (theme: AccentThemeId) => void;
-  onReset: () => void;
+  onClose: () => void;
 };
-const featured = ["royal-violet", "ocean-blue", "emerald-green", "graphite-black"] as const;
+const featured = ["royal-violet", "ocean-blue", "emerald-green", "graphite-black", "sapphire-gold", "teal-copper", "imperial-ruby"] as const;
 const palette = {
   "royal-violet": ["#201a38", "#6941c6", "#ede9fe"],
   "ocean-blue": ["#0d1b2a", "#2563eb", "#dbeafe"],
   "emerald-green": ["#10241d", "#047857", "#d1fae5"],
   "graphite-black": ["#17191e", "#475569", "#e2e8f0"],
+  "sapphire-gold": ["#14243D", "#C5A46D", "#F3EBDD"],
+  "teal-copper": ["#123B40", "#123B40", "#F4E5DE"],
+  "imperial-ruby": ["#381925", "#8B304B", "#F4E3E8"],
 } as const;
 function colors(id: AccentThemeId) {
   const theme = ACCENT_THEMES.find(t => t.id === id)!;
   return featured.includes(id as typeof featured[number]) ? palette[id as typeof featured[number]] : ["#20202c", theme.primary, "#f1f1f5"];
 }
 function name(id: AccentThemeId) { return ACCENT_THEMES.find(t => t.id === id)!.name; }
-export default function AppearanceSettings({ selectedTheme, onSelectTheme, onReset }: AppearanceSettingsProps) {
+export default function AppearanceSettings({ selectedTheme, onSelectTheme, onClose }: AppearanceSettingsProps) {
   const [preview, setPreview] = useState(selectedTheme);
   const [previousTheme, setPreviousTheme] = useState(selectedTheme);
   if (previousTheme !== selectedTheme) {
@@ -29,7 +32,7 @@ export default function AppearanceSettings({ selectedTheme, onSelectTheme, onRes
   const [dark, accent, tint] = colors(preview);
   const options: AccentThemeId[] = [...featured];
   if (!options.includes(selectedTheme)) options.push(selectedTheme);
-  const previewStyle = { "--preview-dark": dark, "--preview-accent": accent, "--preview-tint": tint, "--preview-text": ACCENT_THEMES.find(t => t.id === preview)!.text } as CSSProperties;
+  const previewStyle = { "--preview-dark": dark, "--preview-accent": accent, "--preview-tint": tint, "--preview-decoration": preview === "teal-copper" ? "#B97860" : preview === "imperial-ruby" ? "#D6A28F" : accent, "--preview-text": ACCENT_THEMES.find(t => t.id === preview)!.text } as CSSProperties;
   return (
     <section className="appearance-settings" aria-labelledby="appearance-title">
       <header className="appearance-heading">
@@ -62,7 +65,7 @@ export default function AppearanceSettings({ selectedTheme, onSelectTheme, onRes
       </div>
       <footer className="appearance-footer">
         <p className="appearance-storage-note" role="status">{preview !== selectedTheme ? "Preview selected. Apply to save." : `Current theme: ${name(selectedTheme)} · Saved in this browser when storage is available.`}</p>
-        <div className="appearance-actions"><button type="button" className="appearance-reset" onClick={() => {setPreview(DEFAULT_ACCENT_THEME); onReset();}}>Reset to default</button><button type="button" className="appearance-apply" disabled={preview === selectedTheme} onClick={() => onSelectTheme(preview)}>✓ Apply theme</button></div>
+        <div className="appearance-actions"><button type="button" className="appearance-reset" onClick={onClose}>Close</button><button type="button" className="appearance-reset" onClick={() => setPreview(DEFAULT_ACCENT_THEME)}>Reset to default</button><button type="button" className="appearance-apply" disabled={preview === selectedTheme} onClick={() => onSelectTheme(preview)}>✓ Apply theme</button></div>
       </footer>
     </section>
   );

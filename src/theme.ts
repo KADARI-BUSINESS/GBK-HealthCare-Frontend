@@ -9,6 +9,9 @@ export const ACCENT_THEMES = [
   { id: "teal-fresh", name: "Teal Fresh", primary: "#159C9C", text: "#000000" },
   { id: "royal-indigo", name: "Royal Indigo", primary: "#4654B8", text: "#FFFFFF" },
   { id: "graphite-black", name: "Graphite Slate", primary: "#475569", text: "#FFFFFF" },
+  { id: "sapphire-gold", name: "Sapphire Gold", primary: "#C5A46D", text: "#14243D" },
+  { id: "teal-copper", name: "Teal Copper", primary: "#123B40", text: "#FFFFFF" },
+  { id: "imperial-ruby", name: "Imperial Ruby", primary: "#8B304B", text: "#FFFFFF" },
 ] as const;
 
 export type AccentThemeId = (typeof ACCENT_THEMES)[number]["id"];
