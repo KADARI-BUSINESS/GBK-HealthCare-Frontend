@@ -50,7 +50,7 @@ function ReviewOrders({ label, loading, count, children }: {
   </section>;
 }
 
-export default function ConsultationReview({ encounter, draft, expectedNotesToken, vitals, allergies, missingVitals = [], followUpPlan, busy, error, onDismiss, onConfirm }: {
+type ConsultationReviewProps = {
   encounter: DoctorOpdQueueItem;
   draft: ConsultationDraft;
   expectedNotesToken?: string;
@@ -62,14 +62,19 @@ export default function ConsultationReview({ encounter, draft, expectedNotesToke
   error: string;
   onDismiss: () => void;
   onConfirm: (orders: ReviewedOrders) => void;
-}) {
+};
+
+export default function ConsultationReview(props: ConsultationReviewProps) {
+  const key = JSON.stringify([props.encounter.queueEntryId, props.encounter.patientVisitId, props.expectedNotesToken]);
+  return <ConsultationReviewContent key={key} {...props} />;
+}
+
+function ConsultationReviewContent({ encounter, draft, expectedNotesToken, vitals, allergies, missingVitals = [], followUpPlan, busy, error, onDismiss, onConfirm }: ConsultationReviewProps) {
   const [orders, setOrders] = useState<ReviewedOrders | null>(null);
   const [reviewError, setReviewError] = useState("");
 
   useEffect(() => {
     let active = true;
-    setOrders(null);
-    setReviewError("");
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     void getConsultationReview(encounter.queueEntryId, encounter.patientVisitId, expectedNotesToken, controller.signal)

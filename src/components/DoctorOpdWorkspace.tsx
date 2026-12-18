@@ -188,7 +188,12 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   const [addendumText, setAddendumText] = useState("");
   const [todaysVisits, setTodaysVisits] = useState<number | null>(null);
   const [countRevision, setCountRevision] = useState(0);
-  const [queueSummary, setQueueSummary] = useState<QueueSummary | null>(null);
+  const [summaryState, setSummaryState] = useState<{ active: boolean; revision: number; value: QueueSummary | null }>({ active, revision: countRevision, value: null });
+  const summaryMatches = summaryState.active === active && summaryState.revision === countRevision;
+  if (!summaryMatches) {
+    setSummaryState({ active, revision: countRevision, value: null });
+  }
+  const queueSummary = active && summaryMatches ? summaryState.value : null;
   const [queueAvailable, setQueueAvailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -228,11 +233,14 @@ function DoctorOpdWorkspace({ active, leaveGuard, onOpenVisit, onOpenTodaysVisit
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    setQueueSummary(null);
     void getDoctorQueueSummary(controller.signal).then(summary => {
-      if (!controller.signal.aborted) setQueueSummary(summary);
+      if (!controller.signal.aborted) setSummaryState(current =>
+        current.active === active && current.revision === countRevision
+          ? { ...current, value: summary } : current);
     }).catch(() => {
-      if (!controller.signal.aborted) setQueueSummary(null);
+      if (!controller.signal.aborted) setSummaryState(current =>
+        current.active === active && current.revision === countRevision
+          ? { ...current, value: null } : current);
     });
     void getDoctorTodaysVisitCount(controller.signal).then((count) => {
       if (!controller.signal.aborted) setTodaysVisits(count);
